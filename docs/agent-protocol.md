@@ -1,0 +1,271 @@
+# Agent Collaboration Protocol
+
+Applies to every Claude Code session working on `kuyometa/meta-hackathon`. The summary is
+in `/CLAUDE.md`; this document is the source of truth when they differ.
+
+## 1. Roles and sessions
+
+| Agent | Computer | Definition | Responsibilities |
+|---|---|---|---|
+| leader | 1 | `.claude/agents/leader.md` | Breaks work into issues, assigns them, owns `contracts/`, `docs/`, ADRs and process files, reviews every PR, tracks dependencies and blockers, prepares merges for human approval. Coordinates the workers and never implements module code. |
+| frontend-worker | 1 | `.claude/agents/frontend-worker.md` | Owns `frontend/`. UI, map and 3D rendering, Figma-driven design work. |
+| backend-worker | 2 | `.claude/agents/backend-worker.md` | Owns `backend/`. API, job orchestration around long-running simulations and inference, storage, auth. |
+| simulation-worker | 3 | `.claude/agents/simulation-worker.md` | Owns `simulation/`. Earthquake physics, spatial risk scoring, SAM 3.1 segmentation, SAM 3D reconstruction, provisional Muse Glimmer integration. |
+
+Four sessions, three computers. Every session is independent: no shared conversation, no
+shared memory, no shared working tree. **Humans** own every merge into `main`, every new
+dependency or MCP server, and every decision the agents escalate.
+
+## 2. Working trees
+
+Each session works in its own Git working tree so that concurrent branches never collide.
+
+**Computer 1** (leader and frontend-worker, separate terminals). The human sets this up
+once; agents do not create or remove worktrees themselves:
+
+```sh
+# leader: the main clone
+cd meta-hackathon
+# frontend-worker: a separate worktree next to it
+git worktree add ../meta-hackathon-frontend -b frontend/setup origin/main
+cd ../meta-hackathon-frontend && claude --agent frontend-worker
+```
+
+Rules for Computer 1:
+
+- The leader works only in `meta-hackathon/`; the frontend-worker only in
+  `meta-hackathon-frontend/`. Neither reads uncommitted files from, nor edits, the
+  other's tree.
+- A branch can be checked out in only one worktree. The leader uses `main` (read-only,
+  updated by `git pull`) or `leader/*` branches; the frontend-worker uses `frontend/*`.
+- Being on the same machine does not create a shared channel. The leader reaches the
+  frontend-worker through GitHub, the same way it reaches the other workers.
+
+**Computers 2 and 3**: one ordinary clone each.
+
+## 3. Communication channels
+
+| Channel | Status | Use |
+|---|---|---|
+| GitHub Issues | **Active** | Tasks, progress, blockers, dependencies, decisions needing a human |
+| GitHub Pull Requests | **Active** | Code integration and review |
+| MCP Agent Mail | **Not configured** | Future: direct agent-to-agent messages and file reservations (§10) |
+
+An agent must assume it **cannot** reach any other session except through GitHub. Do not
+claim that another agent was notified unless the notification is a GitHub comment,
+issue, review or PR you actually created.
+
+**The leader coordinates and never substitutes.** If a worker's task is stuck, the leader
+comments, re-plans, or escalates to a human. It does not spawn a local subagent or edit
+the worker's module to do the task itself.
+
+## 4. Labels
+
+The leader creates these once, after a human approves (creating labels is an outward
+action). Until they exist, write the same words in the issue body.
+
+| Group | Labels |
+|---|---|
+| Role | `role:leader`, `role:frontend`, `role:backend`, `role:simulation` |
+| Status | `status:ready`, `status:in-progress`, `status:blocked`, `status:in-review`, `status:needs-human` |
+| Type | `type:feature`, `type:bug`, `type:contract`, `type:adr`, `type:spike`, `type:chore` |
+| Priority | `priority:p0`, `priority:p1`, `priority:p2` |
+
+## 5. Task assignment and concurrency
+
+1. Only the leader creates task issues. Workers may open `type:bug` issues or propose tasks
+   with `status:needs-human`.
+2. Each task issue contains:
+   ```markdown
+   ## Goal
+   ## Owner
+   role:<role>, human: @<github-login>
+   ## Scope (paths)
+   ## Acceptance criteria
+   - [ ] ...
+   ## Dependencies
+   Depends on #<n> | none
+   ## Contract impact
+   none | contracts/<file>
+   ```
+3. A task is `status:ready` only when its dependencies are merged, or when the contract it
+   needs is merged in `contracts/` and the task can proceed against mocks.
+4. A worker claims a task by commenting `Claimed` and switching the label to
+   `status:in-progress`. One worker per issue; split it if two roles are needed.
+5. **Keep all three workers busy at once.** The leader plans so that each worker has at
+   least one `status:ready` issue. To make that possible:
+   - merge contracts first, then let providers and consumers build in parallel against them;
+   - each worker builds against fixtures and mocks, not against another worker's
+     unmerged branch;
+   - no two open issues assign the same file to different workers;
+   - each module keeps its own dependency manifest and lockfile inside its own folder
+     (`frontend/package.json`, `backend/pyproject.toml`, `simulation/pyproject.toml`), so
+     concurrent PRs do not conflict on shared root files.
+
+## 6. Progress reporting
+
+Workers comment on their issue when they start, at each meaningful milestone, and when
+they open a PR:
+
+```markdown
+**Progress** (<role>)
+- Done: ...
+- Next: ...
+- Branch: <role>/<issue#>-<slug>
+- Risks / ETA: ...
+```
+
+The leader posts a status summary on a tracking issue when a human asks for one.
+
+## 7. Blockers and dependencies
+
+**Blocker reporting.** When a worker cannot proceed after a short investigation:
+
+1. Set `status:blocked` on the issue.
+2. Comment:
+   ```markdown
+   **Blocked** (<role>)
+   - Blocked by: #<issue> | contract | decision | environment | access
+   - What I need: ...
+   - From whom: role:<role> | human
+   - What I can do meanwhile: ...
+   ```
+3. Switch to other ready work if there is any. Do not work around the blocker by editing
+   another module.
+4. The leader triages blockers, opens follow-up issues, or escalates with
+   `status:needs-human`.
+
+**Dependency management.**
+
+- Dependencies are written as `Depends on #<n>` in the issue body; the leader keeps them
+  current.
+- Cross-module interfaces are **contract-first** in `contracts/`: OpenAPI for HTTP, JSON
+  Schema or documented formats for simulation outputs and scene data. A contract change is
+  its own `type:contract` PR, reviewed by the leader and every affected owner, and merged
+  by a human before implementations rely on it.
+- Consumers may build against a merged contract with mocks or fixtures before the provider
+  ships.
+- New third-party packages, model checkpoints or MCP servers need an issue or ADR approved
+  by a human. Model weights and datasets are never committed.
+
+## 8. 3D rendering and physics interface
+
+The simulation-worker produces physics results and 3D geometry; the frontend-worker renders
+them. Their shared interface lives in `contracts/scene/`. Neither side defines it alone.
+
+**Ownership.**
+
+| Concern | Owner |
+|---|---|
+| Physics model, time stepping, numerical accuracy, units | simulation-worker |
+| Rendering, animation playback, interaction, performance budget in the browser | frontend-worker |
+| Interface documents in `contracts/scene/`, arbitration | leader |
+| Transport (HTTP endpoints, job status, file delivery of scene data) | backend-worker, under `contracts/` OpenAPI |
+
+**What the interface must specify** (exact formats are decided in the contract PR, not
+here):
+
+- coordinate system, axes, units and geo-referencing between map and 3D scene;
+- static geometry format for SAM 3D reconstructions and structures, with level of detail;
+- time-varying physics output: time step, frame layout, per-object displacement or damage
+  state, and how it streams or is chunked;
+- risk and damage attributes attached to objects, with value ranges and units;
+- size and latency budgets the frontend can render;
+- a version field, and a small fixture set that both sides test against.
+
+**Process.**
+
+1. The leader opens one `type:contract` issue labelled `role:simulation` and
+   `role:frontend`.
+2. The simulation-worker drafts the contract and fixtures. The frontend-worker comments on
+   rendering feasibility, data size and missing fields. Both iterate on the issue, not in
+   each other's code.
+3. The PR changing `contracts/scene/` needs approving reviews from **both** workers and the
+   leader, then a human merges it.
+4. After merge, both build in parallel: the simulation side produces output that validates
+   against the fixtures, and the frontend side renders the fixtures.
+5. Any later change to the interface repeats steps 1–3 and bumps the version. Disagreements
+   go to the leader, then to a human.
+
+## 9. Provisional items
+
+**Muse Glimmer.** Its actual API capabilities are not verified. Until they are:
+
+- Its responsibilities stay provisional and are listed nowhere as committed scope.
+- No task, contract or design may depend on it.
+- The leader opens a `type:spike` issue to verify the capabilities against official
+  documentation or a minimal test, and to record what it can and cannot do. The work is
+  assigned to the simulation-worker by default.
+- Ownership and scope become final only through a merged ADR. The ADR may move the
+  integration to another module, or drop it.
+
+**Stack.** React + TypeScript and Python + FastAPI are the accepted initial choices.
+ADR-0001 records them; they are final once a human approves that ADR. Until then, avoid
+choices that are expensive to reverse.
+
+## 10. Future MCP Agent Mail
+
+Planned: a shared MCP Agent Mail server for direct messages and advisory file reservations
+across all four sessions. **Status: not configured, not tested.**
+
+Until the leader records a successful end-to-end test below, agents must not call, rely
+on, or report results from Agent Mail tools, even if a tool with a similar name appears.
+
+Planned usage once enabled:
+
+| Concern | Mapping |
+|---|---|
+| Agent identities | `leader`, `frontend-worker`, `backend-worker`, `simulation-worker` (one per session, also for the two sessions on Computer 1) |
+| Thread id | GitHub issue number (`issue-<n>`), so mail and issues stay linked |
+| File reservations | Reserve only paths you own (see the ownership table in `CLAUDE.md`); release them when the PR opens |
+| Source of truth | GitHub Issues and PRs remain authoritative. Every decision made in mail is copied into the issue. |
+
+Enablement checklist (leader, with human approval):
+
+- [ ] Server deployed and reachable from all three computers
+- [ ] MCP config added for each of the four sessions (by its human)
+- [ ] Each agent registered with the identity above
+- [ ] Round-trip test: leader → each worker → leader, recorded in an issue
+- [ ] This section updated to **Status: active** in a merged PR
+
+## 11. Branches, commits and pull requests
+
+- Branch from up-to-date `main` in your own working tree: `<role>/<issue#>-<slug>`.
+- Conventional Commits (`feat(backend): ...`), referencing the issue.
+- Commit and push only when the human in that session asks.
+- Open PRs early as **draft** if feedback is needed; mark them ready when acceptance
+  criteria and verification pass.
+- PR body:
+  ```markdown
+  Closes #<issue>
+
+  ## Summary
+  ## Verification
+  - build / type check / lint / tests: <commands and results>
+  ## Contract impact
+  none | contracts/<file> (PR #)
+  ## Screenshots / Figma (frontend)
+  ```
+
+## 12. Code review and merge
+
+1. The PR author runs the `verification-loop` checks relevant to the change and reports the
+   real results, failures included.
+2. The leader reviews every PR. A PR touching another owner's paths or `contracts/` also
+   needs that owner's review; `contracts/scene/` needs both simulation and frontend (§8).
+3. Reviews are posted as GitHub reviews (Request changes / Comment / Approve). The leader's
+   approval means "ready for human merge", not "merged".
+4. **A human merges into `main`.** No agent calls merge, enables auto-merge, or pushes to
+   `main`. Recommended, configured by a human: branch protection on `main` requiring a PR,
+   one approving review and passing checks.
+5. After a merge, the leader moves dependent issues to `status:ready`, and every worker
+   rebases or merges `main` into its open branch in its own working tree.
+
+## 13. Escalate to a human when
+
+- a merge, release, deletion, force-push, or access change is needed;
+- a new dependency, model, dataset, MCP server or paid service is proposed;
+- two owners disagree on a contract, including the 3D/physics interface;
+- requirements are ambiguous in a way that changes the design;
+- a provisional item (Muse Glimmer, stack) would need to become a commitment;
+- anything touches secrets, credentials or personal data.
