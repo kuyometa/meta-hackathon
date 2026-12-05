@@ -12,11 +12,11 @@ import { errorText, nameOfTwin } from '../agent/agentCopy';
 import { Chip } from '../confirm/Chip';
 import { useSession } from '../../state/session';
 import { useTwin } from '../../state/useTwin';
+import { IntensitySlider } from './IntensitySlider';
 import { LazyPlayer } from './LazyPlayer';
 import { RunResults } from '../results/RunResults';
 import {
   defaultLevel,
-  LEVELS,
   buildRunRequest,
   sortModules,
   trainingNote,
@@ -137,11 +137,7 @@ export function SimulateFlow({
       <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
         TRAINING SHAKE
       </Text>
-      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Shake strength">
-        {LEVELS.map((l) => (
-          <Chip key={l.key} label={`${l.label} · ${l.g} g`} selected={level === l.key} onPress={() => setLevel(l.key)} />
-        ))}
-      </View>
+      <IntensitySlider value={level} onChange={setLevel} disabled={busy} />
       <Text style={[typography.caption, { color: colors.textMuted }]}>{trainingNote(level)}</Text>
 
       <Pressable

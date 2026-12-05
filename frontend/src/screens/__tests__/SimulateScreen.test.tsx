@@ -28,13 +28,16 @@ describe('Simulate (mock API)', () => {
   it('lists modules: earthquake available, the others coming soon', async () => {
     await setup();
     expect(screen.getByLabelText('Fire, coming soon')).toBeOnTheScreen();
-    expect(screen.getByRole('radio', { name: 'Moderate · 0.5 g' })).toBeOnTheScreen();
-    expect(screen.getByText(/Not an earthquake prediction/)).toBeOnTheScreen();
+    expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toBeOnTheScreen();
+    expect(screen.getByText(/Training scenario, not an earthquake prediction/)).toBeOnTheScreen();
   });
 
-  it('the demo room pre-selects Strong, runs it and shows the results, then hands the run on', async () => {
+  it('the demo room starts at intensity VIII, runs it and shows the results, then hands the run on', async () => {
     const { handed } = await setup();
-    expect(screen.getByRole('radio', { name: 'Strong · 0.8 g' })).toBeChecked();
+    expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toHaveAccessibilityValue({ text: 'Intensity VIII, Severe' });
+    expect(
+      screen.getByText('Intensity VIII · Severe shaking (about 0.36 g at floor level). Training scenario, not an earthquake prediction.'),
+    ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
     const result = within(await screen.findByTestId('run-result'));
     expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
@@ -49,15 +52,22 @@ describe('Simulate (mock API)', () => {
     expect(handed[0].run.engine).toBe('physics_mujoco');
   });
 
-  it('an unrecorded level offers the labelled demo run instead of a relabelled one', async () => {
-    await setup();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Moderate · 0.5 g' }));
+  it('the slider sets the shake the run asks for (#155)', async () => {
+    const api = new MockSafeTwinApi();
+    const asked: ModuleRunRequest[] = [];
+    const real = api.runModule.bind(api);
+    api.runModule = (id, req) => {
+      asked.push(req);
+      return real(id, req);
+    };
+    await setup(api);
+    const slider = screen.getByTestId('intensity-slider');
+    await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(screen.getByText(/^Intensity VII · Very strong shaking \(about 0\.25 g/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
-    expect(await screen.findByText(/recorded run only for the Strong training shake/)).toBeOnTheScreen();
-    expect(screen.queryByTestId('run-result')).toBeNull();
-
-    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.useDemo }));
-    expect(await screen.findByText(simulateCopy.demoNote)).toBeOnTheScreen();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(asked[0].scenario?.id).toBe('shake_training_mmi7_v1');
+    expect(asked[0].scenario?.groundMotion?.amplitudeM).toBe(0.0276);
   });
 
   it('a retryable error offers Try again, and the retry succeeds', async () => {
