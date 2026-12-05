@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.adapters.fal_sam import FalClient
 from app.api.v1 import router as v1_router
 from app.assets import AssetStore
+from app.attributes import AttributeModel
 from app.config import Settings, get_settings
 from app.contracts import DEMO_SESSION_ID, fixture
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
@@ -38,6 +39,7 @@ def create_app(
     *,
     fal_factory: FalFactory | None = None,
     executor: Executor | None = None,
+    attribute_model: AttributeModel | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(
@@ -48,6 +50,9 @@ def create_app(
         redoc_url=None,
     )
     app.state.settings = settings
+    # Glimmer attribute estimates (#56). None until the Glimmer adapter (#28) provides one:
+    # every estimate then comes from the labelled category fallback.
+    app.state.attribute_model = attribute_model
 
     @app.middleware("http")
     async def add_request_id(
