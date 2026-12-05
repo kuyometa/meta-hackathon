@@ -92,7 +92,7 @@ def glimmer_payload(
     deadline = time.monotonic() + timeout_s
     ctx = context(twin, run)
     prompt = build_prompt(twin, run)
-    schema = output.output_schema()
+    schema = output.output_schema(ctx)
     problem = ""
     for attempt in range(2):
         remaining = deadline - time.monotonic()

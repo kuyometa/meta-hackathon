@@ -328,3 +328,69 @@ def test_dry_run_prints_the_request_size_without_a_server(capsys, clean_env) -> 
     assert record.main(["analysis", "--dry-run"]) == 0
     line = capsys.readouterr().out
     assert "prompt chars=" in line and "max_tokens=2000" in line
+
+
+# --- reasoning before the JSON (llama-server --reasoning-format none, #28) ---------------------
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ('{"answer": "4"}', '{"answer": "4"}'),
+        (
+            'We need JSON. Probably {"answer":4,"explanation":"x"} or so.\n\n'
+            'Output JSON.{"answer": "4"}',
+            '{"answer": "4"}',
+        ),
+        ('Thinking... {"a": {"b": [1, {"c": 2}]}}  ', '{"a": {"b": [1, {"c": 2}]}}'),
+        ("no json here", "no json here"),
+        ('{"cut": "off', '{"cut": "off'),
+    ],
+)
+def test_the_json_after_the_reasoning_is_the_reply(content: str, expected: str) -> None:
+    from app.adapters.glimmer import final_json
+
+    assert final_json(content) == expected
+
+
+def test_the_client_returns_the_json_that_ends_a_reasoned_reply() -> None:
+    server = FakeServer('Short reasoning about {"x": 1}. Output JSON.{"headline": "ok"}')
+    assert server.client().chat("sys", "user", timeout_s=5) == '{"headline": "ok"}'
+
+
+def test_the_schema_is_sent_as_the_server_can_enforce_it() -> None:
+    """$refs inlined and no string patterns: either breaks llama-server's grammar (#28)."""
+    from app.agent.output import output_schema
+
+    server = FakeServer("{}")
+    server.client().chat("sys", "user", timeout_s=5, schema=output_schema())
+    sent = server.requests[0]["response_format"]["json_schema"]["schema"]
+    text = json.dumps(sent)
+    assert "$ref" not in text and "$defs" not in text
+    assert '"pattern"' not in text
+    assert sent["properties"]["headline"]["maxLength"] == 90  # lengths and enums stay
+    observation = sent["properties"]["observations"]["items"]
+    assert observation["additionalProperties"] is False
+    assert set(observation["properties"]) == {"objectId", "text", "basis", "confidence"}
+    recommendation = sent["properties"]["recommendations"]["items"]
+    assert recommendation["additionalProperties"] is False
+    assert "pattern" in json.dumps(output_schema())  # the reply is still checked with them
+
+
+def test_the_run_schema_allows_exactly_the_runs_ids_actions_and_sources() -> None:
+    """The grammar can't use patterns, so the run's values are enums (#28)."""
+    from app.agent.output import output_schema
+
+    ctx = context(*demo())
+    schema = output_schema(ctx)
+    rec = schema["$defs"]["Recommendation"]["properties"]
+    ids = rec["targetObjectId"]["anyOf"][0]["enum"]
+    assert ids == sorted(ctx.object_ids)
+    assert set(rec["actionType"]["enum"]) <= set(ctx.actions)
+    assert rec["sourceRefs"]["items"]["enum"] == sorted(ctx.source_ids)
+    obs = schema["$defs"]["Observation"]["properties"]["objectId"]
+    assert obs["anyOf"][0]["enum"] == ids
+    assert (
+        output_schema()["$defs"]["Recommendation"]["properties"]["targetObjectId"]
+        != (rec["targetObjectId"])
+    )  # without a run, the generic schema

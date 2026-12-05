@@ -13,6 +13,7 @@ The served model is text-only (no vision projector is loaded), so an image is ne
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import httpx
@@ -71,7 +72,7 @@ class GlimmerClient:
         if schema is not None:
             body["response_format"] = {
                 "type": "json_schema",
-                "json_schema": {"name": "reply", "strict": True, "schema": schema},
+                "json_schema": {"name": "reply", "strict": True, "schema": grammar_schema(schema)},
             }
         else:
             body["response_format"] = {"type": "json_object"}
@@ -93,7 +94,76 @@ class GlimmerClient:
             raise GlimmerError("Glimmer reply is empty")
         if choice.get("finish_reason") == "length":
             raise GlimmerError("Glimmer reply was cut off at max_tokens")
-        return content
+        return final_json(content)
+
+
+def grammar_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """The schema as llama-server can turn it into a grammar (#28, measured on Computer 1).
+
+    * ``$ref`` inlined (:func:`inline_refs`);
+    * no ``pattern``: a string ``pattern`` breaks the server's grammar, after which Glimmer
+      invents keys until it runs out of tokens. Lengths and enums stay. The full schema,
+      patterns included, is still enforced on the reply by ``app.agent.output``.
+    """
+
+    def drop_patterns(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {k: drop_patterns(v) for k, v in node.items() if k != "pattern"}
+        if isinstance(node, list):
+            return [drop_patterns(v) for v in node]
+        return node
+
+    return drop_patterns(inline_refs(schema))
+
+
+def inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
+    """The schema with every local ``$ref`` replaced by its ``$defs`` entry (#28).
+
+    llama-server's schema-to-grammar drops ``additionalProperties: false`` behind a
+    ``$ref``: Glimmer then invents keys inside each observation until it runs out of tokens
+    (measured on Computer 1). Inlined, every object carries its own key list. Our schemas
+    are not recursive, so this terminates.
+    """
+    defs = schema.get("$defs") or {}
+
+    def resolve(node: Any) -> Any:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/"):
+                target = resolve(defs[ref.removeprefix("#/$defs/")])
+                extra = {k: resolve(v) for k, v in node.items() if k != "$ref"}
+                return {**target, **extra}
+            return {k: resolve(v) for k, v in node.items() if k != "$defs"}
+        if isinstance(node, list):
+            return [resolve(v) for v in node]
+        return node
+
+    return resolve(schema)
+
+
+def final_json(content: str) -> str:
+    """The reply's JSON. With ``--reasoning-format none`` (#28) llama-server returns
+    Glimmer's short reasoning *and* the answer in ``content``: free text, then the JSON the
+    schema grammar enforced. Pure JSON is returned unchanged; otherwise the JSON object that
+    ends the reply. A reply with no such object is returned as it is (the caller rejects it).
+    """
+    text = content.strip()
+    try:
+        json.loads(text)
+        return text
+    except ValueError:
+        pass
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    while start != -1:
+        try:
+            _, end = decoder.raw_decode(text, start)
+        except ValueError:
+            end = -1
+        if end == len(text):
+            return text[start:]
+        start = text.find("{", start + 1)
+    return content
 
 
 class GlimmerAttributeModel:
