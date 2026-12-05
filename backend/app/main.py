@@ -19,7 +19,7 @@ from app.api.v1 import router as v1_router
 from app.assets import AssetStore
 from app.attributes import AttributeModel
 from app.config import Settings, get_settings
-from app.contracts import DEMO_SESSION_ID, fixture
+from app.contracts import DEMO_SESSION_ID, fixture, scanned_glbs
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
 from app.jobs import JobStore, default_executor
 from app.jobs.reconstruct import FalFactory, Reconstructor
@@ -106,6 +106,10 @@ def create_app(
     # Whole-room 3D (ADR-0003): jobs, the local GLB store and the fal adapter.
     app.state.jobs = JobStore()
     app.state.assets = AssetStore(settings.data_dir / "assets")
+    # The scanned demo room's meshes (#80). Asset ids are content hashes, so they match
+    # the asset urls in scanned-room/room.json.
+    for glb in scanned_glbs():
+        app.state.assets.put(glb)
     app.state.reconstructor = Reconstructor(
         sessions=app.state.store,
         jobs=app.state.jobs,

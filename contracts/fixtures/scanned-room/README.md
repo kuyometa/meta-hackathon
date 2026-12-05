@@ -14,7 +14,7 @@ Still to come (simulation, #96): the `anchor_assumed` compare and the `physics_m
 ## How it was made
 
 - **Detection + meshes:** 11 furniture prompts (08:50Z run, #35) + `door`, `window` (12:17Z
-  run, #79). In total 14 SAM 3 + 2 SAM 3D requests, about $0.08. GLBs `obj_01…09` are
+  run, #79). In total 13 SAM 3 + 2 SAM 3D requests, about $0.10 at list prices. GLBs `obj_01…09` are
   byte-identical to `../demo35/glb/` (same `SHA256SUMS`).
 - **Metric scale:** s = 1.511 (median over the bookshelf, bed, desk, office chair, armchair, air
   conditioner and door vs. the backend's category priors; spread 0.23). Room 4.44 × 4.06 m; the ceiling is
