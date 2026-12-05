@@ -165,6 +165,20 @@ def test_wall_items_take_the_wall_nearest_to_the_furniture_not_the_room_box():
     assert frame["rotation"][1] == pytest.approx(-math.pi / 2)  # facing into the room
 
 
+def test_standard_furniture_clamps_height_only_and_doors_every_axis():
+    objects = [
+        obj("obj_01", "bed", PRIORS["bed"], (-1.0, 0, 0)),
+        obj("obj_02", "bookshelf", (0.8, 1.9, 0.5), (1.0, 0, 0)),  # deep, seen at an angle
+        obj("obj_03", "office_chair", PRIORS["office_chair"], (0, 0, 0.5)),
+        obj("obj_04", "door", (0.39, 1.0, 0.11), (1.5, 0, 1.0)),  # half-visible door
+    ]
+    out, _, report = apply_metric_scale(objects, ROOM, PRIORS)
+    by_id = {o["id"]: o["dimensionsM"] for o in out}
+    assert by_id["obj_02"]["depth"] == 0.5  # plausible: no mesh stretch
+    assert (by_id["obj_04"]["width"], by_id["obj_04"]["height"]) == (0.9, 2.0)
+    assert {c["objectId"] for c in report["clamped"]} == {"obj_04"}
+
+
 # --- Openings ----------------------------------------------------------------------------
 
 
