@@ -9,6 +9,7 @@ import { VIEWER_HTML } from '../../viewer/dist/viewerBundle';
 import {
   commandScript,
   parseViewerEvent,
+  readyCommands,
   type ViewerCommand,
   type ViewerEvent,
   type ViewerObject,
@@ -38,6 +39,8 @@ export function RoomViewer({ ref, onEvent }: Props) {
   const webview = useRef<WebView<NoExtraProps>>(null);
   const ready = useRef(false);
   const queue = useRef<ViewerCommand[]>([]);
+  /** Last Reduce Motion value, re-sent on every `ready` (a reloaded page starts at false). */
+  const reduceMotion = useRef<boolean | null>(null);
 
   const send = useCallback((command: ViewerCommand) => {
     if (!ready.current || !webview.current) {
@@ -50,13 +53,15 @@ export function RoomViewer({ ref, onEvent }: Props) {
   // iOS Reduce Motion → the page skips the camera follow and marker pulses (#129).
   useEffect(() => {
     let live = true;
+    const apply = (value: boolean) => {
+      reduceMotion.current = value;
+      send({ type: 'settings', reduceMotion: value });
+    };
     AccessibilityInfo.isReduceMotionEnabled().then(
-      (reduceMotion) => live && send({ type: 'settings', reduceMotion }),
+      (value) => live && apply(value),
       () => {},
     );
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (reduceMotion) =>
-      send({ type: 'settings', reduceMotion }),
-    );
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', apply);
     return () => {
       live = false;
       sub.remove();
@@ -82,7 +87,7 @@ export function RoomViewer({ ref, onEvent }: Props) {
         ready.current = true;
         const pending = queue.current;
         queue.current = [];
-        pending.forEach(send);
+        readyCommands(pending, reduceMotion.current).forEach(send);
       }
       onEvent?.(event);
     },

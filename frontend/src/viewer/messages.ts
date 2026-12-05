@@ -127,3 +127,13 @@ export function parseViewerEvent(data: string): ViewerEvent {
 export function commandScript(command: ViewerCommand): string {
   return `window.__stViewer && window.__stViewer.receive(${JSON.stringify(command)}); true;`;
 }
+
+/**
+ * Commands to send once the page reports `ready`. A page reloaded after a content-process
+ * crash starts with Reduce Motion off, so the last known setting goes first unless the
+ * queue already carries one.
+ */
+export function readyCommands(pending: ViewerCommand[], reduceMotion: boolean | null): ViewerCommand[] {
+  if (reduceMotion === null || pending.some((c) => c.type === 'settings')) return pending;
+  return [{ type: 'settings', reduceMotion }, ...pending];
+}
