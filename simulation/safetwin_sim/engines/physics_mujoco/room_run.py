@@ -18,6 +18,7 @@ the "initial" pose is the settled one.
 **Events** (engine_observed; detected every ``DETECT_EVERY`` steps = 4 ms). Thresholds
 are reporting choices for the app, not physical constants:
 
+* Tilt is measured relative to the settled pose (a scanned mesh may rest slightly tilted).
 * ``tip``: the object's tilt reaches the larger of its two tip angles
   ``atan(half width or depth / COM height)`` (its COM passed the base edge), or it ends
   the run tilted past the smaller one (lying or leaning over). Time: first time the tilt
@@ -397,6 +398,7 @@ def simulate_room(
 
     ids = [b.body_id for b in free]
     p0 = np.array([data.xpos[i] for i in ids]) if ids else np.zeros((0, 3))
+    up0 = {b.object_id: _up(data, b.body_id) for b in free}
     zones = ps._route_zones(twin)
     initial_contacts = _contact_pairs(model, data, by_body)
     initial_zone = {
@@ -432,7 +434,7 @@ def simulate_room(
                 # The floor is at rest while settling, so p0 is already floor-relative.
                 move = float(np.hypot(pos[0] - p0[k][0], pos[2] - p0[k][2]))
                 drop = float(p0[k][1] - pos[1])
-                tilt = _tilt(data.xquat[b.body_id])
+                tilt = _tilt(_up(data, b.body_id), up0[b.object_id])
                 max_tilt[b.object_id] = max(max_tilt[b.object_id], tilt)
                 _first(first, b.object_id, "tilt_min", tilt >= b.alpha_min, t)
                 _first(first, b.object_id, "tilt_max", tilt >= b.alpha_max, t)
@@ -463,7 +465,7 @@ def simulate_room(
         mujoco.mj_step(model, data)
     wall = time.perf_counter() - started
 
-    final_tilt = {b.object_id: _tilt(data.xquat[b.body_id]) for b in free}
+    final_tilt = {b.object_id: _tilt(_up(data, b.body_id), up0[b.object_id]) for b in free}
     events: List[Dict[str, Any]] = []
     outcome: Dict[str, str] = {}
     toppled: Set[str] = set()
@@ -529,9 +531,15 @@ def _first(store: Dict, oid: str, key: str, condition: bool, t: float) -> None:
         store[(oid, key)] = round(t, 3)
 
 
-def _tilt(quat_wxyz: Sequence[float]) -> float:
-    _, x, _, z = (float(v) for v in quat_wxyz)
-    return math.acos(max(-1.0, min(1.0, 1 - 2 * (x * x + z * z))))
+def _up(data, body_id: int) -> np.ndarray:
+    """The body's local +y axis in the room frame."""
+    return np.array(data.xmat[body_id]).reshape(3, 3)[:, 1]
+
+
+def _tilt(up: np.ndarray, up_settled: np.ndarray) -> float:
+    """Tilt relative to the settled pose: a scanned mesh may rest slightly tilted, and
+    that resting tilt is not motion."""
+    return math.acos(max(-1.0, min(1.0, float(np.dot(up, up_settled)))))
 
 
 def _contact_pairs(model, data, by_body: Mapping[int, _Body]) -> Set[Tuple[str, str]]:
