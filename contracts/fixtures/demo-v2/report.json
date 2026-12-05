@@ -9,6 +9,13 @@
       "note": "obj_02 rotated 90° (confirm screen)"
     },
     {
+      "objectId": "obj_01",
+      "sizeM": {
+        "depth": 0.35
+      },
+      "note": "obj_01 size {'depth': 0.35} (confirm screen)"
+    },
+    {
       "objectId": "obj_07",
       "placement": "wall_above",
       "target": "obj_01",
@@ -82,18 +89,18 @@
       "dimensionsM": {
         "width": 0.8442,
         "height": 1.6978,
-        "depth": 0.5118,
-        "source": "model_estimate"
+        "depth": 0.35,
+        "source": "user_confirmed"
       },
       "position": [
         0.612,
         0.0,
-        -0.9393
+        -1.0202
       ],
       "yawRad": 0.0,
       "mount": "floor",
       "supportedBy": null,
-      "massKg": 62.0,
+      "massKg": 45.0,
       "glbBytes": 1297884
     },
     {
@@ -277,7 +284,7 @@
       "position": [
         0.612,
         1.6978,
-        -0.9393
+        -1.0202
       ],
       "yawRad": 1.570796,
       "mount": "on_object",
@@ -288,33 +295,21 @@
   ],
   "runs": {
     "baseline": {
-      "runId": "run_earthquake_mj_d50f1eabeb51",
+      "runId": "run_earthquake_mj_8dfd3e5cf25a",
       "scenario": "shake_training_strong_v1",
       "interventions": [],
       "events": [
         [
-          "obj_05",
-          "collide",
-          "obj_06",
-          "low"
-        ],
-        [
-          "obj_03",
-          "collide",
-          "obj_06",
-          "medium"
-        ],
-        [
-          "obj_05",
-          "slide",
+          "obj_01",
+          "tip",
           null,
-          "low"
+          "high"
         ],
         [
           "obj_01",
           "collide",
           "obj_02",
-          "low"
+          "medium"
         ],
         [
           "obj_10",
@@ -329,79 +324,85 @@
           "medium"
         ],
         [
-          "obj_01",
+          "obj_05",
           "collide",
-          "obj_09",
+          "obj_03",
+          "medium"
+        ],
+        [
+          "obj_10",
+          "collide",
+          "obj_04",
+          "medium"
+        ],
+        [
+          "obj_02",
+          "slide",
+          null,
           "low"
         ],
         [
-          "obj_01",
-          "slide",
-          null,
+          "obj_05",
+          "collide",
+          "obj_09",
+          "medium"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_09",
           "medium"
         ],
         [
           "obj_06",
-          "slide",
+          "wobble",
           null,
           "low"
-        ],
-        [
-          "obj_05",
-          "collide",
-          "obj_09",
-          "low"
-        ],
-        [
-          "obj_03",
-          "collide",
-          "obj_05",
-          "medium"
         ],
         [
           "obj_10",
-          "collide",
-          "obj_04",
-          "medium"
-        ],
-        [
-          "obj_02",
-          "slide",
-          null,
-          "low"
+          "path_obstructed",
+          "door_01",
+          "high"
         ],
         [
           "obj_04",
-          "collide",
-          "obj_02",
-          "medium"
-        ],
-        [
-          "obj_03",
-          "tip",
-          null,
-          "medium"
-        ],
-        [
-          "obj_04",
-          "tip",
-          null,
-          "medium"
-        ],
-        [
-          "obj_03",
           "collide",
           "obj_01",
           "medium"
         ],
         [
+          "obj_05",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_04",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_03",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_01",
+          "collide",
+          "obj_03",
+          "medium"
+        ],
+        [
           "obj_04",
           "collide",
           "obj_05",
           "medium"
         ],
         [
-          "obj_10",
+          "obj_01",
           "path_obstructed",
           "door_01",
           "high"
@@ -410,15 +411,100 @@
       "verification": [
         [
           "obj_01",
-          "uncertain"
+          "agree"
         ]
       ],
       "blockedRoutes": [
         "door_01"
       ]
     },
+    "anchor-bookshelf": {
+      "runId": "run_earthquake_mj_38f5d7237550",
+      "scenario": "shake_training_strong_v1",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_01"
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_05",
+          "medium"
+        ],
+        [
+          "obj_10",
+          "fall",
+          null,
+          "medium"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_09",
+          "low"
+        ],
+        [
+          "obj_10",
+          "collide",
+          "obj_02",
+          "medium"
+        ],
+        [
+          "obj_04",
+          "collide",
+          "obj_02",
+          "medium"
+        ],
+        [
+          "obj_04",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_02",
+          "medium"
+        ],
+        [
+          "obj_02",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_03",
+          "tip",
+          null,
+          "medium"
+        ]
+      ],
+      "verification": [
+        [
+          "obj_01",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
     "fixed": {
-      "runId": "run_earthquake_mj_432e38fb9d2b",
+      "runId": "run_earthquake_mj_b2ec9c1a8d7e",
       "scenario": "shake_training_strong_v1",
       "interventions": [
         {
@@ -448,18 +534,6 @@
       ],
       "events": [
         [
-          "obj_05",
-          "collide",
-          "obj_06",
-          "low"
-        ],
-        [
-          "obj_03",
-          "collide",
-          "obj_06",
-          "low"
-        ],
-        [
           "obj_03",
           "slide",
           null,
@@ -469,18 +543,6 @@
           "obj_05",
           "slide",
           null,
-          "low"
-        ],
-        [
-          "obj_06",
-          "wobble",
-          null,
-          "low"
-        ],
-        [
-          "obj_03",
-          "collide",
-          "obj_05",
           "low"
         ],
         [
@@ -504,17 +566,29 @@
         [
           "obj_03",
           "collide",
-          "obj_01",
+          "obj_09",
+          "low"
+        ],
+        [
+          "obj_06",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
           "low"
         ],
         [
           "obj_03",
           "collide",
-          "obj_04",
+          "obj_01",
           "low"
         ],
         [
-          "obj_05",
+          "obj_03",
           "collide",
           "obj_04",
           "low"
