@@ -6,9 +6,17 @@ from the GLB via :func:`safetwin_sim.perception.glb.local_bounds`):
 
 **Frames and convention** (stated in simulation/README.md and tested):
 
-* fal camera frame: +x = photo-left, +y = up, +z = away from the camera, meters.
-  The per-object ``rotation`` is already **baked into the GLB**, so it is not applied.
-  A GLB vertex ``v`` sits at ``translation + scale ⊙ v`` in the camera frame.
+* fal camera frame for ``translation``: +x = photo-left, +y = up, +z = away from the
+  camera, meters. The per-object ``rotation`` is already **baked into the GLB**, so it is
+  not applied.
+* **The GLB's own axes are turned 180° about y against that frame** (#103): its +z points
+  toward the camera, +x to photo-right (the glTF/OpenGL camera convention). Evidence:
+  in all four demo meshes with a clear back (bed headboard, office chair, armchair,
+  bookshelf back panel) the tall end is at GLB −z, i.e. away from the camera, as in the
+  photo. A GLB vertex ``v`` therefore sits at ``translation + R180·(scale ⊙ v)`` in the
+  camera frame, and at ``R180·translation + scale ⊙ v`` in the room frame: **the mesh needs
+  no rotation**. (Until #103 the mesh was turned once more, which showed every object
+  back to front.)
 * Room frame (contracts/README.md): y up, origin at the floor centre. The mapping is a
   **180° rotation about y** (camera ``(x, y, z)`` → ``(−x, y, −z)``), so room +z points
   toward the camera and objects face +z (their front, toward the viewer). Photo-left
@@ -43,7 +51,9 @@ ROOM_MARGIN_M = 0.3
 """Clearance added around the objects' extent for the estimated room size."""
 
 ROOT_ROTATION_Y180 = (0.0, 1.0, 0.0, 0.0)
-"""glTF quaternion [x, y, z, w] for 180° about +y (camera frame → room/object frame)."""
+"""glTF quaternion [x, y, z, w] for 180° about +y (camera frame → room frame, positions)."""
+ROOT_ROTATION_MESH = (0.0, 0.0, 0.0, 1.0)
+"""The GLB root rotation: identity, because the mesh axes already match the room (#103)."""
 
 CATEGORY_BY_LABEL = {
     "sofa": "furniture",
@@ -99,7 +109,7 @@ def build_twin_objects(
     if not entries:
         raise ValueError("no SAM 3D objects to place")
     walls = {machine_label(w) for w in wall_labels}
-    boxes = [_camera_box(e) for e in entries]
+    boxes = [_room_box(e) for e in entries]  # room orientation, before the offset
     labels = [machine_label(str(e.get("label", "object"))) for e in entries]
 
     floor_bottoms = [lo[1] for (lo, _), label in zip(boxes, labels) if label not in walls]
@@ -109,9 +119,8 @@ def build_twin_objects(
         floor_bottoms = [lo[1] for lo, _ in boxes]
     floor = min(floor_bottoms)
 
-    # Footprint extent after the 180° turn: room x = −camera x, room z = −camera z.
-    xs = [v for lo, hi in boxes for v in (-hi[0], -lo[0])]
-    zs = [v for lo, hi in boxes for v in (-hi[2], -lo[2])]
+    xs = [v for lo, hi in boxes for v in (lo[0], hi[0])]
+    zs = [v for lo, hi in boxes for v in (lo[2], hi[2])]
     cx, cz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
     offset = (-cx, -floor, -cz)
 
@@ -119,8 +128,8 @@ def build_twin_objects(
     tops = []
     for i, (entry, (lo, hi), label) in enumerate(zip(entries, boxes, labels)):
         object_id = f"obj_{i + 1:02d}"
-        room_lo = (-hi[0] + offset[0], lo[1] + offset[1], -hi[2] + offset[2])
-        room_hi = (-lo[0] + offset[0], hi[1] + offset[1], -lo[2] + offset[2])
+        room_lo = tuple(lo[k] + offset[k] for k in range(3))
+        room_hi = tuple(hi[k] + offset[k] for k in range(3))
         position = (
             (room_lo[0] + room_hi[0]) / 2,
             room_lo[1],
@@ -159,8 +168,7 @@ def build_twin_objects(
                 "asset": {"kind": "sam3d", "url": None},
             }
         )
-        # Object-frame point = R180·(t + s⊙v) + offset − position
-        #                    = R180·(s⊙v) + (R180·t + offset − position)
+        # Object-frame point = R180·t + s⊙v + offset − position (the mesh is not turned)
         t = _vec3(entry["translation"], "translation")
         roots[object_id] = {
             "translation": _round6(
@@ -170,7 +178,7 @@ def build_twin_objects(
                     -t[2] + offset[2] - position[2],
                 )
             ),
-            "rotation": list(ROOT_ROTATION_Y180),
+            "rotation": list(ROOT_ROTATION_MESH),
             "scale": _round6(_scale(entry)),
         }
 
@@ -187,8 +195,10 @@ def build_twin_objects(
     return {"room": room, "objects": objects, "glbRoots": roots, "warnings": warnings}
 
 
-def _camera_box(entry: Mapping[str, Any]) -> Tuple[Vec3, Vec3]:
+def _room_box(entry: Mapping[str, Any]) -> Tuple[Vec3, Vec3]:
+    """AABB of ``R180·t + s⊙v`` over the GLB bounds (room orientation, no offset)."""
     t = _vec3(entry["translation"], "translation")
+    t = (-t[0], t[1], -t[2])
     s = _scale(entry)
     bounds = entry["boundsLocal"]
     bmin, bmax = _vec3(bounds["min"], "boundsLocal.min"), _vec3(bounds["max"], "boundsLocal.max")
