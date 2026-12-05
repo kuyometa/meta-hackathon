@@ -591,3 +591,81 @@ def test_a_size_correction_keeps_the_back_face_against_the_wall() -> None:
     assert math.isclose(side["transform"]["position"][0], 1.8, abs_tol=1e-6)
     with pytest.raises(ValueError, match="unknown axis"):
         apply_size_corrections({"objects": [side]}, {"obj_02": {"length": 1.0}})
+
+
+def test_a_scale_correction_rescales_the_whole_room_but_not_the_ceiling() -> None:
+    from app.jobs.reconstruct import apply_scale_correction
+
+    shelf = _obj("obj_01", [1.0, 0.0, -2.0], (1.0, 2.0, 0.6))
+    shelf["attributes"]["heightFromFloorM"] = 0.0
+    ac = _obj("obj_07", [1.0, 2.2, -2.2], (0.8, 0.4, 0.3))
+    ac["attributes"] = {"mount": "wall", "heightFromFloorM": 2.0}
+    twin = {
+        **_room_with(shelf, ac),
+        "openings": [{"id": "door_01", "kind": "door", "position": [0.5, 0.0, 2.0],
+                      "widthM": 0.9, "heightM": 2.0}],
+    }  # fmt: skip
+    twin["room"]["dimensionsM"] = {"width": 4.0, "length": 4.6, "height": 2.6}
+    apply_scale_correction(twin, 0.5)
+
+    assert shelf["transform"]["position"] == [0.5, 0.0, -1.0]
+    assert [shelf["dimensionsM"][k] for k in ("width", "height", "depth")] == [0.5, 1.0, 0.3]
+    assert ac["attributes"]["heightFromFloorM"] == 1.0
+    assert twin["openings"][0]["position"] == [0.25, 0.0, 1.0]
+    assert twin["openings"][0]["widthM"] == 0.9  # a door keeps its standard size
+    assert twin["room"]["dimensionsM"] == {"width": 2.0, "length": 2.3, "height": 2.6}
+    with pytest.raises(ValueError, match="> 0"):
+        apply_scale_correction(twin, 0.0)
+
+
+def test_remove_relabel_and_move_are_the_confirm_screen_actions() -> None:
+    from app.jobs.reconstruct import apply_moves, apply_relabels, apply_removals
+
+    chair = _obj("obj_06", [0.5, 0.0, 0.8], (0.34, 0.59, 0.37))
+    chair["label"] = "chair"
+    rug_a = _obj("obj_07", [0.3, 0.0, -0.2], (1.1, 0.01, 0.45))
+    rug_b = _obj("obj_08", [0.1, 0.0, -0.1], (1.7, 0.01, 0.57))
+    twin = _room_with(chair, rug_a, rug_b)
+
+    apply_removals(twin, {"obj_08"})
+    assert [o["id"] for o in twin["objects"]] == ["obj_06", "obj_07"]
+    apply_relabels(twin, {"obj_06": "office_chair"})
+    assert (chair["label"], chair["displayName"]) == ("office_chair", "Office chair")
+    apply_moves(twin, {"obj_06": (0.9, -0.4)})
+    assert chair["transform"]["position"] == [0.9, 0.0, -0.4]
+    assert chair["transform"]["rotation"] == [0.0, 0.0, 0.0]
+
+    with pytest.raises(ValueError, match="outside the room"):
+        apply_moves(twin, {"obj_06": (1.4, 0.0)})  # the room is 2.6 m wide
+    for call in (
+        lambda: apply_removals(twin, {"obj_99"}),
+        lambda: apply_relabels(twin, {"obj_99": "bed"}),
+        lambda: apply_moves(twin, {"obj_99": (0.0, 0.0)}),
+    ):
+        with pytest.raises(ValueError, match="obj_99"):
+            call()
+
+
+def test_the_build_applies_scale_removals_labels_sizes_moves_then_placements(
+    settings: Settings,
+) -> None:
+    client = make_client(settings.model_copy(update={"reconstruct_prompts": PROMPTS}), FakeFal())
+    rec = client.app.state.reconstructor
+    rec.scale_correction = 0.5
+    rec.removals = frozenset({"obj_03"})
+    rec.relabels = {"obj_02": "office_chair"}
+    rec.size_corrections = {"obj_01": {"depth": 0.35}}
+    rec.moves = {"obj_01": (0.2, -0.3)}
+    rec.placements = {"obj_02": ("on_top", "obj_01")}
+    job = client.get(f"{API}/jobs/{reconstruct(client, scan(client)).json()['jobId']}").json()
+    assert job["status"] == "done", job.get("error")
+    objects = {o["id"]: o for o in job["result"]["objects"]}
+
+    assert "obj_03" not in objects
+    assert objects["obj_02"]["label"] == "office_chair"
+    assert objects["obj_01"]["dimensionsM"]["depth"] == 0.35
+    shelf_pos = objects["obj_01"]["transform"]["position"]
+    assert (shelf_pos[0], shelf_pos[2]) == (0.2, -0.3)
+    # the placement reads the moved shelf
+    assert objects["obj_02"]["transform"]["position"][0] == 0.2
+    assert any("rescaled ×0.5" in w for w in job["warnings"])

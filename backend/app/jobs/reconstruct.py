@@ -74,6 +74,17 @@ class Reconstructor:
     # after the metric step (so they are not rescaled) and before the placements (which
     # read the corrected size). The back face stays put. Demo build only.
     size_corrections: dict[str, dict[str, float]] = {}  # noqa: RUF012
+    # User scale correction (a factor on the automatic metric scale), applied right after
+    # the metric step and before the size corrections. For a photo where cut-off anchors
+    # skew the median (#148: desk and office chair at the image edge). Demo build only.
+    scale_correction: float = 1.0
+    # The confirm screen's other actions (#148), applied after the scale and before the
+    # size corrections: remove a wrong/duplicate object, relabel one, and move one on the
+    # floor plan ({objectId: (x, z)} metres in the room frame, applied after the sizes).
+    # Demo build only.
+    removals: frozenset[str] = frozenset()
+    relabels: dict[str, str] = {}  # noqa: RUF012
+    moves: dict[str, tuple[float, float]] = {}  # noqa: RUF012
 
     def __init__(
         self,
@@ -302,7 +313,14 @@ class Reconstructor:
         for obj in session["objects"]:
             if obj["id"] in corrected:
                 obj["dimensionsM"]["source"] = "user_confirmed"
+        factor = self.scale_correction
+        if factor != 1.0:
+            apply_scale_correction(session, factor)
+            report["userScaleFactor"] = factor
+        apply_removals(session, self.removals)
+        apply_relabels(session, self.relabels)
         apply_size_corrections(session, self.size_corrections)
+        apply_moves(session, self.moves)
         apply_placements(session, self.placements)
         lines = list(report.get("warnings") or [])
         if report.get("scale") is not None:
@@ -311,6 +329,8 @@ class Reconstructor:
                 f"Sizes were set to metres from {len(report.get('anchors') or {})} known "
                 f"objects (scale {report['scale']:.2f}). Please check them.",
             )
+        if factor != 1.0:
+            lines.insert(1, f"The whole room was rescaled ×{factor:g} (user correction).")
         for c in report.get("clamped") or []:
             lines.append(
                 f"{c['objectId']} {c['axis']} set to a typical {c['toM']:.2f} m "
@@ -442,6 +462,66 @@ def _nearest_wall(obj: dict[str, Any], room: dict[str, Any]) -> str:
     half_w, half_l = room["width"] / 2, room["length"] / 2
     gaps = {"-x": x + half_w, "+x": half_w - x, "-z": z + half_l, "+z": half_l - z}
     return min(gaps, key=gaps.__getitem__)
+
+
+def apply_scale_correction(twin: dict[str, Any], factor: float) -> None:
+    """Multiply the whole metric twin by ``factor`` (in place): every position, size and
+    height above the floor, the openings' positions and the room's floor plan. The ceiling
+    stays (it is the 2.6 m prior, not measured). Relative layout is unchanged, so walls,
+    wall items and floor contact stay consistent."""
+    if not factor > 0:
+        raise ValueError(f"scale correction must be > 0, got {factor}")
+
+    def s(v: float) -> float:
+        return round(v * factor, 4)
+
+    for obj in twin["objects"]:
+        obj["transform"]["position"] = [s(v) for v in obj["transform"]["position"]]
+        dims = obj["dimensionsM"]
+        for axis in ("width", "height", "depth"):
+            dims[axis] = s(dims[axis])
+        attributes = obj.get("attributes") or {}
+        if isinstance(attributes.get("heightFromFloorM"), (int, float)):
+            attributes["heightFromFloorM"] = s(attributes["heightFromFloorM"])
+    for opening in twin.get("openings") or []:
+        opening["position"] = [s(v) for v in opening["position"]]
+    room = twin["room"]["dimensionsM"]
+    room["width"], room["length"] = s(room["width"]), s(room["length"])
+
+
+def apply_removals(twin: dict[str, Any], ids: frozenset[str] | set[str]) -> None:
+    """Remove wrong or duplicate detections (in place; the confirm screen's "Remove")."""
+    unknown = set(ids) - {o["id"] for o in twin["objects"]}
+    if unknown:
+        raise ValueError(f"remove: unknown objects {sorted(unknown)}")
+    twin["objects"] = [o for o in twin["objects"] if o["id"] not in ids]
+
+
+def apply_relabels(twin: dict[str, Any], labels: dict[str, str]) -> None:
+    """Set the label the user picked (in place; e.g. a ``chair`` that is an office chair),
+    with a matching display name. Sizes stay; the mass prior follows the new label."""
+    by_id = {o["id"]: o for o in twin["objects"]}
+    for object_id, label in labels.items():
+        obj = by_id.get(object_id)
+        if obj is None:
+            raise ValueError(f"relabel {object_id}: unknown object")
+        obj["label"] = label
+        obj["displayName"] = label.replace("_", " ").capitalize()
+
+
+def apply_moves(twin: dict[str, Any], moves: dict[str, tuple[float, float]]) -> None:
+    """Put objects where the user dragged them on the floor plan (in place): x and z in
+    metres in the room frame; height and turn stay. The object must stay inside the room."""
+    by_id = {o["id"]: o for o in twin["objects"]}
+    room = twin["room"]["dimensionsM"]
+    for object_id, (x, z) in moves.items():
+        obj = by_id.get(object_id)
+        if obj is None:
+            raise ValueError(f"move {object_id}: unknown object")
+        if abs(x) > room["width"] / 2 or abs(z) > room["length"] / 2:
+            raise ValueError(f"move {object_id}: ({x}, {z}) is outside the room")
+        y = obj["transform"]["position"][1]
+        obj["transform"]["position"] = [round(float(x), 4), y, round(float(z), 4)]
 
 
 def apply_size_corrections(twin: dict[str, Any], sizes: dict[str, dict[str, float]]) -> set[str]:
