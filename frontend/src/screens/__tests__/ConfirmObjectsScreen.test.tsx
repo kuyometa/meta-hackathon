@@ -56,6 +56,38 @@ describe('ConfirmObjects (demo room, mock API)', () => {
     expect(o.dimensionsM.source).toBe('demo');
   });
 
+  it('Rotate 90° turns a floor object on the plan and saves it; sizes stay; wall items have no button', async () => {
+    // The plan shows while the door is being marked.
+    const { saved } = await setup(noDoorTwin());
+    await fireEvent(screen.getByTestId('room-plan-area'), 'layout', {
+      nativeEvent: { layout: { width: 320, height: 400, x: 0, y: 0 } },
+    });
+    const yawOnPlan = () =>
+      (screen.getByTestId('plan-obj_01').props.style as object[])
+        .flat()
+        .map((x) => (x as { transform?: { rotate: string }[] })?.transform?.[0]?.rotate)
+        .find(Boolean);
+    const w0 = fixtures.demoRoom.objects[0].dimensionsM;
+    expect(parseFloat(yawOnPlan()!)).toBeCloseTo(Math.PI / 2); // yaw −π/2 drawn as +π/2 on screen
+
+    const shelf = within(screen.getByTestId('object-obj_01'));
+    await fireEvent.press(shelf.getByRole('button', { name: 'Adjust Bookshelf' }));
+    await fireEvent.press(shelf.getByRole('button', { name: 'Rotate Bookshelf 90°' }));
+    expect(parseFloat(yawOnPlan()!)).toBeCloseTo(0); // −π/2 + π/2: the footprint turned
+    expect(shelf.getByLabelText('Width in metres')).toHaveDisplayValue(String(w0.width));
+
+    const socket = within(screen.getByTestId('object-obj_07'));
+    await fireEvent.press(socket.getByRole('button', { name: 'Adjust Wall socket' }));
+    expect(socket.queryByRole('button', { name: /Rotate/ })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Front wall' }));
+    await fireEvent.press(screen.getByRole('button', { name: confirmCopy.confirm }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    const o = saved[0].objects.find((x) => x.id === 'obj_01')!;
+    expect(o.transform.rotation[1]).toBeCloseTo(0);
+    expect(o.dimensionsM).toMatchObject({ width: w0.width, depth: w0.depth, source: 'user_confirmed' });
+  });
+
   it('asks for the door when the twin has none, and saves the tapped door', async () => {
     const { saved } = await setup(noDoorTwin());
     expect(screen.getByText(confirmCopy.doorTitle)).toBeOnTheScreen();

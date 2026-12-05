@@ -71,6 +71,19 @@ export interface ObjectEdit {
   massKg?: number;
   contents?: ContentsPreset | string;
   anchored?: Anchoring;
+  /** Rotate 90° about the vertical axis (#114): a user adjustment, never a measurement. */
+  rotateQuarter?: boolean;
+}
+
+/** Floor-standing objects can be turned; wall-mounted or raised items cannot. */
+export function canRotate(o: TwinObject): boolean {
+  return o.transform.position[1] <= 0.05 && o.category !== 'electrical';
+}
+
+/** Wraps an angle to [-π, π). */
+export function wrapAngle(a: number): number {
+  const t = (a + Math.PI) % (2 * Math.PI);
+  return (t < 0 ? t + 2 * Math.PI : t) - Math.PI;
 }
 
 function validNumber(v: number | undefined): v is number {
@@ -100,7 +113,15 @@ export function applyEdit(twin: RoomSession, objectId: string, edit: ObjectEdit)
       }
       if (edit.contents !== undefined) physics.contents = edit.contents.trim().slice(0, 80);
       if (edit.anchored !== undefined) physics.anchored = edit.anchored;
-      return { ...o, dimensionsM, physics };
+      let transform = o.transform;
+      if (edit.rotateQuarter && canRotate(o)) {
+        const [rx, ry, rz] = o.transform.rotation;
+        // Sizes stay in the object's own frame (contracts README): only the yaw turns.
+        transform = { ...o.transform, rotation: [rx, wrapAngle(ry + Math.PI / 2), rz] };
+        dimensionsM.source = 'user_confirmed';
+        dimensionsM.confidence = null;
+      }
+      return { ...o, transform, dimensionsM, physics };
     }),
   };
 }
