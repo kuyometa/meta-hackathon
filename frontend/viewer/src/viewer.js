@@ -323,31 +323,51 @@ function clearMarkers() {
   markers = [];
 }
 
-/** Only high and medium hazards get a marker, so the room stays readable. */
+/**
+ * One marker per object, coloured by the worst high / medium hazard reached so far, so a
+ * later minor event never hides an earlier serious one. Low events get no marker.
+ */
 function setMarkers(list) {
   clearMarkers();
+  const byObject = new Map();
   for (const m of list || []) {
-    const color = MARKER_COLOR[m.severity];
-    if (!color || !objects.has(m.objectId)) continue;
-    const mesh = new THREE.Mesh(
-      markerGeometry,
-      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5 }),
-    );
-    mesh.name = `marker:${m.objectId}:${m.event || ''}`;
+    if (!MARKER_COLOR[m.severity] || !objects.has(m.objectId)) continue;
+    if (!byObject.has(m.objectId)) byObject.set(m.objectId, []);
+    byObject.get(m.objectId).push({ timeSec: m.timeSec, severity: m.severity });
+  }
+  for (const [objectId, events] of byObject) {
+    events.sort((x, y) => x.timeSec - y.timeSec);
+    const material = new THREE.MeshStandardMaterial({ emissiveIntensity: 0.5 });
+    const mesh = new THREE.Mesh(markerGeometry, material);
+    mesh.name = `marker:${objectId}`;
     mesh.visible = false;
     roomGroup.add(mesh);
-    markers.push({ objectId: m.objectId, timeSec: m.timeSec, mesh });
+    markers.push({ objectId, events, mesh, shown: null });
   }
 }
 
-/** Shows markers from their event time on, floating above their object's current top. */
+const RANK = { medium: 1, high: 2 };
+
+/** Shows each marker from its first event, above its object's current (precise) top. */
 function applyMarkers(t) {
   for (const m of markers) {
+    let worst = null;
+    for (const e of m.events) {
+      if (e.timeSec > t) break;
+      if (!worst || RANK[e.severity] > RANK[worst]) worst = e.severity;
+    }
     const entry = objects.get(m.objectId);
-    m.mesh.visible = !!entry && t >= m.timeSec;
-    if (!m.mesh.visible) continue;
+    if (!worst || !entry) {
+      m.mesh.visible = false;
+      continue;
+    }
+    if (m.shown !== worst) {
+      m.mesh.material.color.set(MARKER_COLOR[worst]);
+      m.mesh.material.emissive.set(MARKER_COLOR[worst]);
+      m.shown = worst;
+    }
     m.mesh.visible = false; // keep the marker out of its own bounding box
-    markerBox.setFromObject(entry.node);
+    markerBox.setFromObject(entry.node, true);
     m.mesh.visible = true;
     m.mesh.position.set(
       (markerBox.min.x + markerBox.max.x) / 2 - roomGroup.position.x,

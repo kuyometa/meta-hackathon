@@ -49,7 +49,7 @@ export function Recommendations({
   request?: ModuleRunRequest;
   /** The run from Simulate; when given it is explained as is, not re-run. */
   run?: ModuleRunResult;
-  onCompare: (c: ComparisonResult) => void;
+  onCompare: (c: ComparisonResult, sessionId: string) => void;
 }) {
   const { colors } = useTheme();
   const nameOf = useMemo(() => nameOfTwin(twin), [twin]);
@@ -118,7 +118,10 @@ export function Recommendations({
     setBusyRec(recId);
     setRecError(null);
     try {
-      onCompare(await api.compare('earthquake', { ...request, interventions: [intervention] }));
+      onCompare(
+        await api.compare('earthquake', { ...request, interventions: [intervention] }),
+        request.sessionId,
+      );
     } catch (e) {
       setRecError({ id: recId, text: errorText(e) });
     } finally {
@@ -183,7 +186,7 @@ export function RecommendationsScreen({ navigation, route }: RootTabScreenProps<
         api={api}
         request={route.params?.request}
         run={route.params?.run}
-        onCompare={(comparison) => navigation.navigate('Compare', { comparison })} />
+        onCompare={(comparison, sessionId) => navigation.navigate('Compare', { comparison, sessionId })} />
     </SafeAreaView>
   );
 }

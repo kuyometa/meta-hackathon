@@ -10,6 +10,7 @@ import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens'
 import { useTheme } from '../../theme/useTheme';
 import { errorText, nameOfTwin } from '../agent/agentCopy';
 import { Chip } from '../confirm/Chip';
+import { LazyPlayer } from './LazyPlayer';
 import { RunResults } from '../results/RunResults';
 import {
   DEFAULT_LEVEL,
@@ -165,6 +166,7 @@ export function SimulateFlow({
           {result.demo ? (
             <Text style={[typography.caption, { color: colors.textMuted }]}>{simulateCopy.demoNote}</Text>
           ) : null}
+          <LazyPlayer api={api} sessionId={result.request.sessionId} run={result.run} />
           <RunResults run={result.run} nameOf={nameOf} title="What happened" />
           <Pressable
             accessibilityRole="button"

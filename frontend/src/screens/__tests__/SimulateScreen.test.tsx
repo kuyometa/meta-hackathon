@@ -6,6 +6,16 @@ import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
 import { simulateCopy } from '../../components/simulate/SimulateFlow';
 import { Simulate } from '../SimulateScreen';
 
+// The 3D replay is a WebView; here it is a marker that shows which run it would play.
+jest.mock('../../components/simulate/LazyPlayer', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    LazyPlayer: ({ run, sessionId }: { run: { runId: string }; sessionId: string }) => (
+      <Text testID="player">{`${sessionId}:${run.runId}`}</Text>
+    ),
+  };
+});
+
 async function setup(api = new MockSafeTwinApi()) {
   const handed: { request: ModuleRunRequest; run: ModuleRunResult }[] = [];
   await render(<Simulate api={api} onSeeWhatHelps={(request, run) => handed.push({ request, run })} />);
@@ -29,6 +39,7 @@ describe('Simulate (mock API)', () => {
     expect(result.getByText('◐ Cached run')).toBeOnTheScreen();
     expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     expect(result.getByText(/^Bookshelf tipped over/)).toBeOnTheScreen();
+    expect(result.getByTestId('player')).toHaveTextContent(/:run_demo_eq_mujoco_baseline$/);
 
     await fireEvent.press(result.getByRole('button', { name: simulateCopy.seeWhatHelps }));
     expect(handed).toHaveLength(1);

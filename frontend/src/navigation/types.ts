@@ -14,7 +14,7 @@ export type RootTabParamList = {
   /** Confirm objects (#59): reached from Home / Scan, not shown as a tab. */
   Confirm: undefined;
   /** Before / after (#92): reached from "Try this fix", not shown as a tab. */
-  Compare: { comparison: ComparisonResult } | undefined;
+  Compare: { comparison: ComparisonResult; sessionId?: string } | undefined;
 };
 
 export type RootTabScreenProps<T extends keyof RootTabParamList> = BottomTabScreenProps<
