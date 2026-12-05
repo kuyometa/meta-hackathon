@@ -105,6 +105,33 @@ def test_clamp_pulls_implausible_axes_to_the_prior_and_lowers_confidence():
     assert rug["dimensionsM"]["height"] == 0.01
 
 
+def test_decor_keeps_its_scanned_shape_and_bed_headboards_are_plausible():
+    objects = [
+        obj("obj_01", "bed", (1.6, 1.04, 2.0), (-1.0, 0, 0)),  # headboard: within 0.3-1.3
+        obj("obj_02", "bookshelf", PRIORS["bookshelf"], (1.0, 0, 0)),
+        obj("obj_03", "picture_frame", (0.35, 0.35, 0.017), (0, 1.2, 1.0)),  # decor
+        obj("obj_04", "curtain", (1.8, 2.3, 0.24), (0, 0, -1.0)),  # depth impossible
+        obj("obj_05", "office_chair", PRIORS["office_chair"], (0, 0, 0.5)),
+    ]
+    out, _, report = apply_metric_scale(objects, ROOM, PRIORS)
+    by_id = {o["id"]: o["dimensionsM"] for o in out}
+    assert by_id["obj_01"]["height"] == pytest.approx(1.04)
+    assert (by_id["obj_03"]["width"], by_id["obj_03"]["height"]) == pytest.approx((0.35, 0.35))
+    assert by_id["obj_04"]["depth"] == 0.05 and by_id["obj_04"]["height"] == pytest.approx(2.3)
+    assert [(c["objectId"], c["axis"]) for c in report["clamped"]] == [("obj_04", "depth")]
+
+
+def test_bed_height_outside_its_range_is_clamped():
+    objects = [
+        obj("obj_01", "bed", (1.6, 1.6, 2.0), (-1.0, 0, 0)),
+        obj("obj_02", "bookshelf", PRIORS["bookshelf"], (1.0, 0, 0)),
+        obj("obj_03", "office_chair", PRIORS["office_chair"], (0, 0, 0.5)),
+    ]
+    out, _, report = apply_metric_scale(objects, ROOM, PRIORS)
+    assert out[0]["dimensionsM"]["height"] == 0.5
+    assert {"objectId": "obj_01", "axis": "height", "fromM": 1.6, "toM": 0.5} in report["clamped"]
+
+
 # --- Openings ----------------------------------------------------------------------------
 
 
@@ -232,6 +259,8 @@ def test_demo35_acceptance():
     assert 1.8 <= by_label["bed"]["dimensionsM"]["depth"] <= 2.2
     assert 0.9 <= by_label["office_chair"]["dimensionsM"]["height"] <= 1.2
     assert 0.65 <= by_label["desk"]["dimensionsM"]["height"] <= 0.85
+    assert by_label["bed"]["dimensionsM"]["height"] == pytest.approx(1.04, abs=0.01)
+    assert by_label["picture_frame"]["dimensionsM"]["height"] == pytest.approx(0.35, abs=0.01)
     assert twin["room"]["dimensionsM"]["height"] == 2.6
     for label in ("air_conditioner", "picture_frame"):
         assert by_label[label]["physics"]["mobility"] == "static"

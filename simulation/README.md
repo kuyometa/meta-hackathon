@@ -141,9 +141,14 @@ from the backend's category table (#56); simulation has no size table.
 1. `apply_metric_scale(objects, room, priors)`: for each anchor (bed, desk, chair,
    office_chair, armchair, sofa, bookshelf, wardrobe, door, air_conditioner) the sorted
    SAM 3D axes are divided into the sorted prior axes; `s` = median of all ratios (< 2
-   anchors → no scale + warning). Positions, sizes and room × `s`. **Clamp:** an axis
-   > 1.5× off its prior (height vs height, horizontal sorted) is set to the prior and
-   flagged; rugs clamp only their height. **Room:** footprint + 0.3 m, ≥ 2.5 × 2.5 m,
+   anchors → no scale + warning). Positions, sizes and room × `s`.
+   - **Clamp:** the viewer fits each mesh to `dimensionsM`, so only standard-size
+     categories are clamped (the anchors plus table, dresser, tv_stand). An axis outside
+     `[prior / 1.5, prior × 1.5]` (bed height 0.3–1.3 m for headboards) is set to the
+     prior and flagged.
+   - Decor and soft items keep their scanned shape, except physically impossible values
+     (rug height, curtain depth).
+   - The priors stay the backend's #56 table. **Room:** footprint + 0.3 m, ≥ 2.5 × 2.5 m,
    re-centred; ceiling 2.6 m (prior). `confidence` 0.7 (anchor IQR ≤ 10% of `s`) … 0.3
    (≥ 50%), halved when clamped (a UI label, not a probability).
 2. `openings_from_detections(objects, room)`: `door` / `window` entries → `openings[]`
@@ -160,7 +165,8 @@ from the backend's category table (#56); simulation has no size table.
 camera-frame quaternion to a room yaw.
 
 On the real scan (`contracts/fixtures/demo35`, #77): `s` = 1.508, bed 2.00 m long,
-office chair 0.98 m, desk 0.44 → 0.75 m (clamped), ceiling 2.6 m, AC and picture frame
+office chair 0.98 m, desk 0.44 → 0.75 m (clamped), bed 1.04 m and picture frame
+0.35 m as scanned, ceiling 2.6 m, AC and picture frame
 on their walls and static, no bookshelf/AC overlap.
 
 ### Layout fix (#33)

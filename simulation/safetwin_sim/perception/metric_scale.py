@@ -11,13 +11,22 @@ is known:
    ``MIN_ANCHORS`` anchors there is no scale: the twin is returned unchanged with a
    warning.
 3. Positions (x, y, z), sizes and the room are multiplied by ``s``.
-4. **Plausibility clamp:** after scaling, an axis more than ``CLAMP_FACTOR`` (1.5×) off
-   its prior is set to the prior value, flagged in the report, and the object's
-   ``dimensionsM.confidence`` is lowered. Height is compared with the prior height; the two
-   horizontal axes are compared sorted (larger with larger), since width/depth depend on
-   orientation; floor coverings (rug) clamp only their height. (The issue says "pulled
-   to the bound"; ADR-0005's example, a 0.45 m desk → 0.75 m, and the acceptance range
-   0.65–0.85 m both mean the prior value, which is what this does.)
+4. **Plausibility clamp:** the viewer fits each GLB to ``dimensionsM`` per axis, so a
+   clamp reshapes the real mesh; it is used only where sizes are standard (leader review
+   on #83). After scaling, an axis **outside its plausible range** is set to the prior
+   value, flagged in the report, and the object's ``dimensionsM.confidence`` is lowered.
+
+   * **Which objects:** ``STANDARD_SIZE_LABELS`` (the anchors plus table, dresser,
+     tv_stand) on every axis. Decor and soft items are not clamped, except physically
+     impossible values (``IMPOSSIBLE_ONLY``: rug height, curtain depth). Everything else
+     keeps its scanned shape.
+   * **Range:** ``[prior / 1.5, prior × 1.5]`` (``CLAMP_FACTOR``), or a per-label override
+     in ``RANGE_OVERRIDES`` (bed height 0.3–1.3 m: headboards).
+   * Height is compared with the prior height; the two horizontal axes are compared
+     sorted (larger with larger), since width/depth depend on orientation.
+   * (The issue says "pulled to the bound"; ADR-0005's example, a 0.45 m desk → 0.75 m,
+     and the acceptance range 0.65–0.85 m both mean the prior value, which is what this
+     does.) The priors themselves stay the backend's table.
 5. **Room:** the floor is the scaled objects' footprint plus ``ROOM_MARGIN_M`` on every
    side, at least ``MIN_ROOM_M`` × ``MIN_ROOM_M``, re-centred on the origin. The ceiling
    is the prior ``CEILING_M`` (2.6 m), not the object spread.
@@ -32,7 +41,7 @@ from __future__ import annotations
 import copy
 import math
 import statistics
-from typing import Any, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 Size = Tuple[float, float, float]
 
@@ -56,8 +65,18 @@ CEILING_M = 2.6
 ROOM_MARGIN_M = 0.3
 MIN_ROOM_M = 2.5
 CLAMPED_CONFIDENCE_FACTOR = 0.5
-NO_HORIZONTAL_CLAMP = frozenset({"rug", "carpet", "mat"})
-"""Floor coverings come in any footprint, so only their height is clamped."""
+STANDARD_SIZE_LABELS = ANCHOR_LABELS | {"table", "dresser", "tv_stand"}
+"""Categories with standardized sizes: clamped on every axis."""
+IMPOSSIBLE_ONLY: Dict[str, frozenset] = {
+    "rug": frozenset({"height"}),
+    "carpet": frozenset({"height"}),
+    "mat": frozenset({"height"}),
+    "curtain": frozenset({"thin"}),
+}
+"""Decor/soft items: only these physically constrained axes are clamped (``thin`` = the
+smaller horizontal axis, a curtain's depth)."""
+RANGE_OVERRIDES: Dict[str, Dict[str, Tuple[float, float]]] = {"bed": {"height": (0.3, 1.3)}}
+"""Plausible ranges (m) that replace ``[prior / 1.5, prior × 1.5]`` for one axis."""
 
 
 def apply_metric_scale(
@@ -126,8 +145,7 @@ def apply_metric_scale(
         dims["confidence"] = confidence
         prior = priors.get(str(obj.get("label")))
         if prior is not None:
-            horizontal = str(obj.get("label")) not in NO_HORIZONTAL_CLAMP
-            for axis, before, after in _clamp(dims, prior, horizontal=horizontal):
+            for axis, before, after in _clamp(dims, prior, str(obj.get("label"))):
                 report["clamped"].append(
                     {"objectId": obj["id"], "axis": axis, "fromM": before, "toM": after}
                 )
@@ -192,27 +210,32 @@ def _size(obj: Mapping[str, Any]) -> Size:
     return float(d["width"]), float(d["height"]), float(d["depth"])
 
 
-def _clamp(dims: Dict[str, Any], prior: Sequence[float], *, horizontal: bool = True):
-    """Clamp height to the prior height and the sorted horizontal axes to the sorted prior
-    horizontal axes. Yields ``(axis, before, after)`` for each changed axis."""
+def _clamp(dims: Dict[str, Any], prior: Sequence[float], label: str):
+    """Set axes outside their plausible range to the prior (height vs height, sorted
+    horizontal vs sorted horizontal). Returns ``[(axis, before, after)]``."""
+    if label in STANDARD_SIZE_LABELS:
+        allowed = {"height", "thin", "wide"}
+    else:
+        allowed = set(IMPOSSIBLE_ONLY.get(label, ()))
     pw, ph, pd = (float(v) for v in prior)
+    overrides = RANGE_OVERRIDES.get(label, {})
     changes = []
-    if _off(dims["height"], ph):
+    if "height" in allowed and _off(dims["height"], ph, overrides.get("height")):
         changes.append(("height", dims["height"], ph))
-    axes = sorted(("width", "depth"), key=lambda a: (dims[a], a)) if horizontal else []
-    for axis, target in zip(axes, sorted((pw, pd))):
-        if _off(dims[axis], target):
+    axes = sorted(("width", "depth"), key=lambda a: (dims[a], a))  # thin, wide
+    for role, axis, target in zip(("thin", "wide"), axes, sorted((pw, pd))):
+        if role in allowed and _off(dims[axis], target, overrides.get(axis)):
             changes.append((axis, dims[axis], target))
     for axis, _before, after in changes:
         dims[axis] = _r(after)
     return changes
 
 
-def _off(value: float, prior: float) -> bool:
+def _off(value: float, prior: float, bounds: Optional[Tuple[float, float]] = None) -> bool:
     if prior <= 0 or value <= 0:
         return False
-    ratio = value / prior
-    return ratio > CLAMP_FACTOR or ratio < 1 / CLAMP_FACTOR
+    lo, hi = bounds if bounds is not None else (prior / CLAMP_FACTOR, prior * CLAMP_FACTOR)
+    return value < lo or value > hi
 
 
 def _confidence(spread: float) -> float:
@@ -259,6 +282,9 @@ __all__ = [
     "ANCHOR_LABELS",
     "CEILING_M",
     "CLAMP_FACTOR",
+    "IMPOSSIBLE_ONLY",
+    "RANGE_OVERRIDES",
+    "STANDARD_SIZE_LABELS",
     "apply_metric_scale",
     "make_metric_twin",
     "recentre",
