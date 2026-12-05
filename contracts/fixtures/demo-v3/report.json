@@ -61,17 +61,17 @@
       "objectId": "obj_03",
       "positionXZ": [
         1.54,
-        -0.22
+        -0.31
       ],
-      "note": "obj_03 moved to (1.54, -0.22)"
+      "note": "obj_03 moved to (1.54, -0.31)"
     },
     {
       "objectId": "obj_06",
       "positionXZ": [
-        0.87,
+        0.91,
         -0.25
       ],
-      "note": "obj_06 moved to (0.87, -0.25)"
+      "note": "obj_06 moved to (0.91, -0.25)"
     },
     {
       "objectId": "obj_07",
@@ -80,6 +80,16 @@
         -0.95
       ],
       "note": "obj_07 moved to (0.2, -0.95)"
+    },
+    {
+      "objectId": "obj_02",
+      "yawDeg": 180.0,
+      "note": "obj_02 rotated 180° (confirm screen)"
+    },
+    {
+      "objectId": "obj_06",
+      "yawDeg": 90.0,
+      "note": "obj_06 rotated 90° (confirm screen)"
     },
     {
       "objectId": "obj_01",
@@ -197,17 +207,17 @@
         "width": 1.0469,
         "height": 0.425,
         "depth": 1.8512,
-        "source": "model_estimate"
+        "source": "user_confirmed"
       },
       "position": [
         -1.51,
         0.0,
         -0.56
       ],
-      "yawRad": 0.0,
+      "yawRad": 3.141593,
       "mount": "floor",
       "supportedBy": null,
-      "massKg": 30.9,
+      "massKg": 60.0,
       "glbBytes": 1351612
     },
     {
@@ -223,7 +233,7 @@
       "position": [
         1.54,
         0.0,
-        -0.22
+        -0.31
       ],
       "yawRad": 0.0,
       "mount": "floor",
@@ -284,15 +294,15 @@
         "source": "user_confirmed"
       },
       "position": [
-        0.87,
+        0.91,
         0.0,
         -0.25
       ],
-      "yawRad": 0.0,
+      "yawRad": 1.570796,
       "mount": "floor",
       "supportedBy": null,
       "massKg": 13.0,
-      "glbBytes": 1404556
+      "glbBytes": 1340472
     },
     {
       "id": "obj_07",
@@ -360,10 +370,16 @@
   ],
   "runs": {
     "baseline": {
-      "runId": "run_earthquake_mj_bda226e1982e",
+      "runId": "run_earthquake_mj_fc4a8a79e3f9",
       "scenario": "shake_training_strong_v1",
       "interventions": [],
       "events": [
+        [
+          "obj_04",
+          "slide",
+          null,
+          "low"
+        ],
         [
           "obj_01",
           "collide",
@@ -378,15 +394,15 @@
         ],
         [
           "obj_03",
-          "path_obstructed",
-          "door_01",
-          "high"
-        ],
-        [
-          "obj_03",
           "slide",
           null,
           "low"
+        ],
+        [
+          "obj_10",
+          "fall",
+          null,
+          "medium"
         ],
         [
           "obj_10",
@@ -401,42 +417,6 @@
           "low"
         ],
         [
-          "obj_04",
-          "collide",
-          "obj_09",
-          "medium"
-        ],
-        [
-          "obj_10",
-          "collide",
-          "obj_06",
-          "medium"
-        ],
-        [
-          "obj_06",
-          "collide",
-          "obj_03",
-          "low"
-        ],
-        [
-          "obj_10",
-          "fall",
-          null,
-          "medium"
-        ],
-        [
-          "obj_05",
-          "slide",
-          null,
-          "low"
-        ],
-        [
-          "obj_01",
-          "collide",
-          "obj_06",
-          "medium"
-        ],
-        [
           "obj_07",
           "wobble",
           null,
@@ -444,27 +424,45 @@
         ],
         [
           "obj_06",
+          "collide",
+          "obj_10",
+          "medium"
+        ],
+        [
+          "obj_01",
+          "collide",
+          "obj_09",
+          "medium"
+        ],
+        [
+          "obj_06",
+          "collide",
+          "obj_03",
+          "medium"
+        ],
+        [
+          "obj_01",
+          "collide",
+          "obj_04",
+          "medium"
+        ],
+        [
+          "obj_05",
           "slide",
           null,
           "low"
         ],
         [
-          "obj_04",
-          "tip",
-          null,
-          "medium"
-        ],
-        [
-          "obj_04",
-          "collide",
-          "obj_06",
-          "medium"
-        ],
-        [
-          "obj_10",
+          "obj_03",
           "path_obstructed",
           "door_01",
           "high"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_04",
+          "low"
         ],
         [
           "obj_05",
@@ -473,10 +471,22 @@
           "low"
         ],
         [
-          "obj_04",
+          "obj_06",
           "collide",
-          "obj_05",
+          "obj_04",
           "medium"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_06",
+          "path_obstructed",
+          "door_01",
+          "high"
         ]
       ],
       "verification": [
@@ -494,7 +504,7 @@
       ]
     },
     "anchor-bookshelf": {
-      "runId": "run_earthquake_mj_e8079b50524c",
+      "runId": "run_earthquake_mj_cdec3cdd7666",
       "scenario": "shake_training_strong_v1",
       "interventions": [
         {
@@ -504,34 +514,22 @@
       ],
       "events": [
         [
-          "obj_10",
-          "fall",
+          "obj_03",
+          "wobble",
           null,
-          "medium"
+          "low"
         ],
         [
           "obj_10",
           "collide",
           "obj_03",
           "medium"
-        ],
-        [
-          "obj_03",
-          "wobble",
-          null,
-          "low"
         ],
         [
           "obj_02",
           "wobble",
           null,
           "low"
-        ],
-        [
-          "obj_04",
-          "collide",
-          "obj_09",
-          "medium"
         ],
         [
           "obj_07",
@@ -546,9 +544,21 @@
           "low"
         ],
         [
+          "obj_10",
+          "fall",
+          null,
+          "medium"
+        ],
+        [
           "obj_04",
           "tip",
           null,
+          "medium"
+        ],
+        [
+          "obj_06",
+          "collide",
+          "obj_03",
           "medium"
         ],
         [
@@ -558,15 +568,21 @@
           "medium"
         ],
         [
-          "obj_04",
-          "collide",
           "obj_06",
+          "collide",
+          "obj_04",
           "medium"
         ],
         [
-          "obj_04",
+          "obj_05",
           "collide",
-          "obj_01",
+          "obj_09",
+          "low"
+        ],
+        [
+          "obj_10",
+          "collide",
+          "obj_04",
           "medium"
         ],
         [
@@ -576,15 +592,9 @@
           "medium"
         ],
         [
-          "obj_06",
+          "obj_04",
           "collide",
-          "obj_01",
-          "medium"
-        ],
-        [
-          "obj_06",
-          "collide",
-          "obj_03",
+          "obj_05",
           "medium"
         ]
       ],
@@ -601,7 +611,7 @@
       "blockedRoutes": []
     },
     "fixed": {
-      "runId": "run_earthquake_mj_610fc2c58644",
+      "runId": "run_earthquake_mj_355fb32eb151",
       "scenario": "shake_training_strong_v1",
       "interventions": [
         {
@@ -631,13 +641,13 @@
       ],
       "events": [
         [
-          "obj_02",
-          "wobble",
-          null,
+          "obj_03",
+          "collide",
+          "obj_06",
           "low"
         ],
         [
-          "obj_03",
+          "obj_02",
           "wobble",
           null,
           "low"
@@ -655,6 +665,12 @@
           "low"
         ],
         [
+          "obj_04",
+          "collide",
+          "obj_09",
+          "medium"
+        ],
+        [
           "obj_05",
           "slide",
           null,
@@ -667,9 +683,21 @@
           "medium"
         ],
         [
+          "obj_03",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
           "obj_04",
           "collide",
           "obj_06",
+          "medium"
+        ],
+        [
+          "obj_04",
+          "collide",
+          "obj_05",
           "medium"
         ]
       ],
