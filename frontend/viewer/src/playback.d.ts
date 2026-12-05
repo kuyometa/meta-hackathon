@@ -38,3 +38,15 @@ export interface PlaybackClock {
   tick(nowMs: number): boolean;
 }
 export declare function createClock(durationSec: number, maxStepSec?: number): PlaybackClock;
+
+// --- demo moments (#129) ---
+export declare const PULSE_SEC: number;
+export declare function pulseScale(t: number, eventT: number | null, reduceMotion: boolean): number;
+export declare const DOOR_COLOR: { clear: string; blocked: string };
+export declare function doorState(
+  markers: { event?: string; targetId?: string; timeSec: number }[] | null | undefined,
+  doorId: string,
+  t: number,
+): 'clear' | 'blocked';
+export declare const CAMERA_FOLLOW: number;
+export declare function cameraShake(floor: ArrayLike<number>, reduceMotion: boolean, out: number[]): number[];

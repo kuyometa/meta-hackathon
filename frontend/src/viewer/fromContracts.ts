@@ -46,7 +46,10 @@ export function viewerRoomFromAssets(
     };
   });
   const { width, length, height } = assets.dimensionsM;
-  return { room: { width, length, height }, objects };
+  const openings = assets.openings
+    .filter((o) => o.kind === 'door')
+    .map((o) => ({ id: o.id, position: [...o.position] as Vec3, widthM: o.widthM, heightM: o.heightM }));
+  return { room: { width, length, height, openings }, objects };
 }
 
 /** poses.v2 document → viewer pose set. Throws on arrays that break rule 3. */
@@ -72,6 +75,7 @@ export function viewerPosesFromDocument(doc: PosesDocument): ViewerPoses {
       timeSec: m.timeSec,
       severity: m.severity,
       event: m.event,
+      ...(m.targetId ? { targetId: m.targetId } : {}),
     })),
   };
 }

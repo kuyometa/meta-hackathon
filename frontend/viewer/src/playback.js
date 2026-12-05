@@ -130,3 +130,36 @@ export function createClock(durationSec, maxStepSec = 0.1) {
     },
   };
 }
+
+// --- demo moments (#129): small, eased, and off with iOS Reduce Motion ----------------
+
+/** One pulse per marker, this long, when its (worst) hazard happens. */
+export const PULSE_SEC = 0.45;
+
+/** Marker scale at t: 1 → 1.6 → 1 once after `eventT`; always 1 with reduced motion. */
+export function pulseScale(t, eventT, reduceMotion) {
+  if (reduceMotion || eventT === null || t < eventT || t > eventT + PULSE_SEC) return 1;
+  return 1 + 0.6 * Math.sin((Math.PI * (t - eventT)) / PULSE_SEC);
+}
+
+export const DOOR_COLOR = { clear: '#2E7D32', blocked: '#B3261E' };
+
+/** 'blocked' from the first path_obstructed marker on this door up to t, else 'clear'. */
+export function doorState(markers, doorId, t) {
+  for (const m of markers || []) {
+    if (m.event === 'path_obstructed' && m.targetId === doorId && m.timeSec <= t) return 'blocked';
+  }
+  return 'clear';
+}
+
+/** Share of the floor's motion the camera follows: enough to feel, not enough to sicken. */
+export const CAMERA_FOLLOW = 0.35;
+
+/** Camera offset for a floor displacement; zero with reduced motion. Writes into out. */
+export function cameraShake(floor, reduceMotion, out) {
+  const k = reduceMotion ? 0 : CAMERA_FOLLOW;
+  out[0] = floor[0] * k;
+  out[1] = floor[1] * k;
+  out[2] = floor[2] * k;
+  return out;
+}
