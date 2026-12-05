@@ -160,3 +160,30 @@ def test_assets_input_twin_is_not_mutated(client: TestClient) -> None:
     before = copy.deepcopy(client.app.state.store.twin(DEMO_SESSION_ID))
     client.get(f"{API}/rooms/{DEMO_SESSION_ID}/assets")
     assert client.app.state.store.twin(DEMO_SESSION_ID) == before
+
+
+# --- rule fallback on a physics_mujoco run (#62) ------------------------------------------
+
+
+def test_rule_fallback_copies_verification_and_never_upgrades_it() -> None:
+    from app.agent import rules
+
+    run = fixture("earthquake.run.mujoco")
+    analysis = rules.analyze(fixture("demo-room"), run)
+    assert_valid(analysis, "safety-analysis")
+    status = {v["objectId"]: v["status"] for v in run["verification"]}
+    for obs in analysis["observations"]:
+        assert obs.get("verification") == status.get(obs["objectId"])
+        if obs.get("verification") == "uncertain":
+            assert obs["confidence"] == "low" and "uncertain" in obs["text"]
+            assert ".." not in obs["text"]
+    texts = " ".join(o["text"] for o in analysis["observations"])
+    assert " hit the " in texts  # collide
+
+
+def test_rule_fallback_without_verification_is_unchanged() -> None:
+    from app.agent import rules
+
+    analysis = rules.analyze(fixture("demo-room"), fixture("earthquake.run"))
+    assert all("verification" not in o for o in analysis["observations"])
+    assert {o["confidence"] for o in analysis["observations"]} == {"medium"}
