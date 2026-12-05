@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/room-session.schema.json",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "sessionId": {
+      "$ref": "common.schema.json#/$defs/sessionId"
+    },
+    "room": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "dimensionsM": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Along room x."
+            },
+            "length": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Along room z."
+            },
+            "height": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "source": {
+              "enum": [
+                "user_confirmed",
+                "user_estimate",
+                "model_estimate",
+                "demo"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "width",
+            "length",
+            "height",
+            "source"
+          ]
+        },
+        "imageRef": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "privacy": {
+          "type": "object",
+          "properties": {
+            "persistImage": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "persistImage"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "dimensionsM",
+        "imageRef",
+        "privacy"
+      ]
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "$ref": "object.schema.json"
+      }
+    },
+    "openings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/opening"
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "pipelineSource": {
+          "enum": [
+            "live",
+            "cached",
+            "demo",
+            "fallback",
+            "user"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pipelineSource",
+        "createdAt"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "sessionId",
+    "room",
+    "objects",
+    "openings",
+    "provenance"
+  ],
+  "title": "Room session / digital twin (spec §7.2)",
+  "$defs": {
+    "opening": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/openingId"
+        },
+        "kind": {
+          "enum": [
+            "door",
+            "window"
+          ]
+        },
+        "position": {
+          "$ref": "common.schema.json#/$defs/vec3",
+          "description": "Center of the opening's bottom edge on its wall (y = 0 for doors, sill height for windows), room frame."
+        },
+        "widthM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "heightM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "position",
+        "widthM"
+      ]
+    }
+  }
+}

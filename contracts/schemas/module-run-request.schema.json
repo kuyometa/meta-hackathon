@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/module-run-request.schema.json",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "sessionId": {
+      "$ref": "common.schema.json#/$defs/sessionId"
+    },
+    "profile": {
+      "type": "object",
+      "description": "Keys and ranges from the module's profileInputs."
+    },
+    "scenario": {
+      "$ref": "common.schema.json#/$defs/scenario"
+    },
+    "interventions": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/intervention"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "sessionId",
+    "profile",
+    "interventions"
+  ],
+  "title": "Module run / compare request (spec §7.5, §7.7)"
+}

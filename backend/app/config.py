@@ -1,0 +1,63 @@
+"""Environment-based configuration.
+
+Every model setting is optional: a missing value means that model runs in fallback mode
+(demo fixture or rule-based), never a startup crash. Keys are held as ``SecretStr`` so they
+are not printed in reprs or logs.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:8081",  # Expo dev server / Expo web
+    "http://127.0.0.1:8081",
+    "http://localhost:19006",  # legacy Expo web port
+]
+# Expo web served from a LAN address (phone or laptop on the same Wi-Fi / hotspot).
+DEFAULT_CORS_ORIGIN_REGEX = (
+    r"^https?://(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}"
+    r"|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$"
+)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", case_sensitive=False
+    )
+
+    # Muse Glimmer, self-hosted on Computer 1 (ADR-0002). Unset -> rule-based fallback.
+    glimmer_base_url: str | None = None
+    glimmer_model: str | None = None
+    # Meta Model API key (SAM 3.1, #16). Unset -> demo fixture.
+    model_api_key: SecretStr | None = None
+    # SAM 3D key. Unset -> cached / demo assets.
+    sam3d_api_key: SecretStr | None = None
+    model_provider: str | None = None
+
+    cors_origins: list[str] = DEFAULT_CORS_ORIGINS
+    cors_origin_regex: str | None = DEFAULT_CORS_ORIGIN_REGEX
+
+    @property
+    def glimmer_enabled(self) -> bool:
+        return bool(self.glimmer_base_url and self.glimmer_model)
+
+    @property
+    def sam_enabled(self) -> bool:
+        return _has_secret(self.model_api_key)
+
+    @property
+    def sam3d_enabled(self) -> bool:
+        return _has_secret(self.sam3d_api_key)
+
+
+def _has_secret(value: SecretStr | None) -> bool:
+    return value is not None and bool(value.get_secret_value().strip())
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

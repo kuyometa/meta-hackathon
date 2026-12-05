@@ -155,7 +155,7 @@ Dec 6  10:00 ─┼─ ★ Final Checkpoint → FEATURE FREEZE
 - [ ] Repo: `app/` (Expo), `backend/`, `shared/contracts/`, `modules/`, `demo/`, `docs/`, `LICENSE`, `.env.example`.
 - [ ] Freeze v1 schemas: `Room`, `Object`, `SafetyModule`, `SimulationResult`, `SafetyAnalysis`, `ComparisonResult`.
 - [ ] **Mobile 3D spike:** `@react-three/fiber/native` + `expo-gl` renders a room and animates a shake on a real phone. If physics lib is unstable on device → deterministic/keyframed shake from backend-computed events.
-- [ ] **Model access spike:** Glimmer, SAM 3.1, SAM 3D keys, latency, quota.
+- [ ] **Model access spike:** self-hosted Glimmer on Computer 1 (fits 8 GB VRAM? latency); SAM 3.1 / SAM 3D access, latency, quota (ADR-0002).
 - [ ] Demo fixtures: `demo-room.json`, `demo-analysis.earthquake.json`, `demo-analysis.child.json`.
 
 ### Phase 1 — Vertical slice (fixtures)

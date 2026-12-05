@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/object-asset.schema.json",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "sessionId": {
+      "$ref": "common.schema.json#/$defs/sessionId"
+    },
+    "objectId": {
+      "$ref": "common.schema.json#/$defs/objectId"
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/pipelineSource"
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "primitive",
+            "glb",
+            "sam3d"
+          ]
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri-reference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scaleToDimensions": {
+          "type": "boolean",
+          "description": "If true the app scales the mesh to the object's dimensionsM."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "url",
+        "scaleToDimensions"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "modelRun": {
+      "$ref": "common.schema.json#/$defs/modelRun"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "sessionId",
+    "objectId",
+    "source",
+    "asset",
+    "warnings",
+    "modelRun"
+  ],
+  "title": "POST /objects/{objectId}/asset response (SAM 3D or primitive fallback)"
+}
