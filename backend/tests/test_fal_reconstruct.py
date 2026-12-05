@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 
@@ -322,3 +323,91 @@ def test_nested_sam3d_metadata_gives_the_same_room(settings, tmp_path) -> None:
     flat = run(FakeFal(), tmp_path / "flat")
     nested = run(FakeFal(nested=True), tmp_path / "nested")
     assert [o["transform"] for o in nested["objects"]] == [o["transform"] for o in flat["objects"]]
+
+
+# --- ADR-0005 (#79): openings and the per-call cache ------------------------------------------
+
+
+def with_door(fal: FakeFal) -> FakeFal:
+    """A door seen face-on: the recorded curtain's detection and pose under new URLs."""
+    curtain = copy.deepcopy(fal._by_prompt["curtain"])
+    door = {**curtain, "prompt": "door", "glbUrl": "https://v3.fal.media/files/door.glb"}
+    door["sam3"]["masks"] = [{**door["sam3"]["masks"][0], "url": "https://v3.fal.media/door.png"}]
+    fal._by_prompt["door"] = door
+    RECORDED_WITH_DOOR = [*RECORDED["objects"], door]
+    fal.reconstruct = lambda image_uri, mask_urls: _reconstruct(fal, mask_urls, RECORDED_WITH_DOOR)
+    fal.download = lambda url: _download(fal, url, RECORDED_WITH_DOOR)
+    return fal
+
+
+def _reconstruct(fal: FakeFal, mask_urls: list[str], objects: list[dict]) -> dict:
+    fal.reconstruct_calls.append(mask_urls)
+    objs = [next(o for o in objects if o["sam3"]["masks"][0]["url"] == u) for u in mask_urls]
+    return {
+        "individual_glbs": [{"url": o["glbUrl"]} for o in objs],
+        "metadata": [{"object_index": i, **o["sam3d"]} for i, o in enumerate(objs)],
+    }
+
+
+def _download(fal: FakeFal, url: str, objects: list[dict]) -> bytes:
+    fal.downloads.append(url)
+    return glb_with_bounds(next(o for o in objects if o["glbUrl"] == url)["boundsLocal"])
+
+
+def run_job(settings: Settings, fal: FakeFal, prompts: list[str]) -> dict:
+    client = make_client(settings.model_copy(update={"reconstruct_prompts": prompts}), fal)
+    job_id = reconstruct(client, scan(client)).json()["jobId"]
+    job = client.get(f"{API}/jobs/{job_id}").json()
+    assert job["status"] == "done" and job["source"] == "live", job.get("error")
+    return job
+
+
+def test_new_opening_prompts_only_pay_for_themselves(settings: Settings) -> None:
+    first = run_job(settings, with_door(FakeFal()), PROMPTS)
+    assert first["result"]["openings"] == []
+
+    fal = with_door(FakeFal())
+    job = run_job(settings, fal, [*PROMPTS, "door", "window"])
+    assert fal.detect_calls == ["door", "window"]  # the furniture detections are cached
+    assert fal.reconstruct_calls == [["https://v3.fal.media/door.png"]]  # openings only
+    assert fal.downloads == ["https://v3.fal.media/files/door.glb"]
+
+    twin = job["result"]
+    assert_valid(twin, "room-session")
+    assert [o["id"] for o in twin["objects"]] == [o["id"] for o in first["result"]["objects"]]
+    assert [o["kind"] for o in twin["openings"]] == ["door"]
+    assert all(o["label"] != "door" for o in twin["objects"])
+
+
+def test_openings_get_their_own_sam3d_call(settings: Settings) -> None:
+    fal = with_door(FakeFal())
+    run_job(settings, fal, [*PROMPTS, "door"])
+    furniture, openings = fal.reconstruct_calls
+    assert "https://v3.fal.media/door.png" not in furniture
+    assert openings == ["https://v3.fal.media/door.png"]
+
+
+def test_the_metric_report_is_stored_next_to_the_twin(settings: Settings) -> None:
+    run_job(settings, with_door(FakeFal()), [*PROMPTS, "door"])
+    reports = list((settings.data_dir / "cache").glob("*.report.json"))
+    assert len(reports) == 1
+    side = json.loads(reports[0].read_text("utf-8"))
+    assert {"metricReport", "cameraFrame"} <= side.keys()
+    assert len(side["cameraFrame"]) == len(PROMPTS) + 1  # every entry, door included
+
+
+def test_a_single_mask_uses_the_combined_model(settings: Settings) -> None:
+    """Live #79: SAM 3D with one mask returns ``model_glb`` and no ``individual_glbs``."""
+    fal = with_door(FakeFal())
+    inner = fal.reconstruct
+
+    def single(image_uri, mask_urls):
+        out = inner(image_uri, mask_urls)
+        if len(mask_urls) == 1:
+            out = {"model_glb": out["individual_glbs"][0], "metadata": out["metadata"]}
+        return out
+
+    fal.reconstruct = single
+    job = run_job(settings, fal, [*PROMPTS, "door"])
+    assert [o["kind"] for o in job["result"]["openings"]] == ["door"]
+    assert not any("meshes were made" in w for w in job["warnings"])

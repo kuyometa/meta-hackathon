@@ -47,6 +47,10 @@ DEFAULT_RECONSTRUCT_PROMPTS = [
     "rug",
     "air conditioner",
     "picture frame",
+    # Openings (ADR-0005, #79): last, so furniture ids and the furniture SAM 3D call
+    # stay the same when they are added.
+    "door",
+    "window",
 ]
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / ".data"
 
