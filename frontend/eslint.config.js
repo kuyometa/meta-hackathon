@@ -5,7 +5,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    ignores: ['dist/*', 'viewer/dist/*'],
   },
   {
     // react-three-fiber JSX uses Three.js props (args, attach, intensity, position…).
