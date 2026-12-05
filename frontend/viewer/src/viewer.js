@@ -375,11 +375,11 @@ async function loadMesh(o, generation) {
         n.receiveShadow = true;
       }
     });
-    shadowsDirty = true;
     entry.node.remove(entry.body);
     disposeTree(entry.body);
     entry.node.add(fitted);
     entry.body = fitted;
+    warmUp();
     const ms = Math.round(performance.now() - t0);
     post({ type: 'mesh', objectId: o.id, ok: true, ms, triangles: countTriangles(fitted) });
     return { ok: true };
@@ -524,6 +524,23 @@ function clearMarkers() {
  * One marker per object, coloured by the worst high / medium hazard reached so far, so a
  * later minor event never hides an earlier serious one. Low events get no marker.
  */
+/**
+ * Compiles every shader the playback will need and renders the shadow map once, so the
+ * shake doesn't stall on a first-use compile (#136, iPhone min-FPS dip). Hidden markers
+ * are shown for the compile, because compile() skips invisible objects.
+ */
+function warmUp() {
+  const hidden = markers.filter((m) => !m.mesh.visible);
+  for (const m of hidden) m.mesh.visible = true;
+  try {
+    renderer.compile(scene, camera);
+  } catch (err) {
+    postError('shader warm-up failed', err && err.message);
+  }
+  for (const m of hidden) m.mesh.visible = false;
+  shadowsDirty = true;
+}
+
 function setMarkers(list) {
   clearMarkers();
   const byObject = new Map();
@@ -570,7 +587,7 @@ function applyMarkers(t) {
     // One pulse when it appears or turns red; static with reduced motion.
     m.mesh.scale.setScalar(pulseScale(t, worstAt, reduceMotion));
     m.mesh.visible = false; // keep the marker out of its own bounding box
-    markerBox.setFromObject(entry.node, true);
+    markerBox.setFromObject(entry.node); // geometry bounds, not every vertex: cheap per frame
     m.mesh.visible = true;
     m.mesh.position.set(
       (markerBox.min.x + markerBox.max.x) / 2 - roomGroup.position.x,
@@ -589,6 +606,7 @@ function setPoses(set) {
   );
   setMarkers(set.markers);
   rawMarkers = set.markers || [];
+  warmUp();
   const unknown = set.tracks.filter((tr) => !objects.has(tr.objectId)).map((tr) => tr.objectId);
   if (unknown.length) postError('tracks for objects not in the room', unknown.join(', '));
   clock.setDuration(set.durationSec);

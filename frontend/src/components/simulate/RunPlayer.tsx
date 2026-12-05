@@ -7,7 +7,7 @@ import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../..
 import { useTheme } from '../../theme/useTheme';
 import type { ViewerEvent } from '../../viewer/messages';
 import { RoomViewer, type RoomViewerHandle } from '../../viewer/RoomViewer';
-import { buildRunScene, type RunScene } from '../../viewer/runScene';
+import { buildRunScene, expectedMeshes, MESH_WAIT_MS, type RunScene } from '../../viewer/runScene';
 
 export const playerCopy = {
   engine: 'Motion from the physics engine. Red and amber dots mark hazards.',
@@ -40,6 +40,9 @@ export function RunPlayer({
   const [t, setT] = useState(0);
   const [barWidth, setBarWidth] = useState(1);
   const streamToken = useRef(0);
+  /** Meshes loaded or failed so far, and whether the shake has started (#136). */
+  const settled = useRef(0);
+  const [started, setStarted] = useState(false);
 
   useEffect(() => {
     // Parents key this component by run, so a new run mounts a fresh player.
@@ -53,13 +56,33 @@ export function RunPlayer({
     };
   }, [api, sessionId, run, loadersByUrl]);
 
-  // Room and poses go to the page once both exist; playback starts right away.
+  // The shake starts once every mesh has loaded or failed, so GLB parsing doesn't stall
+  // it; after MESH_WAIT_MS it starts anyway with boxes for the rest.
+  const start = useCallback(() => {
+    if (!scene || started) return;
+    setStarted(true);
+    viewer.current?.play(scene.poses); // `fps` events report `playing` back
+  }, [scene, started]);
+
+  // Room goes to the page once both exist; the shake waits for the meshes.
   useEffect(() => {
     if (!ready || !scene) return;
     streamToken.current += 1;
+    settled.current = 0;
     viewer.current?.loadRoom(scene.room, scene.objects);
-    viewer.current?.play(scene.poses); // `fps` events report `playing` back
   }, [ready, scene]);
+
+  useEffect(() => {
+    if (!ready || !scene || started) return;
+    // No meshes: start on the next tick; otherwise this is the fallback deadline.
+    const timer = setTimeout(start, expectedMeshes(scene) === 0 ? 0 : MESH_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [ready, scene, started, start]);
+
+  const meshSettled = useCallback(() => {
+    settled.current += 1;
+    if (scene && settled.current >= expectedMeshes(scene)) start();
+  }, [scene, start]);
 
   const onEvent = useCallback(
     (e: ViewerEvent) => {
@@ -68,6 +91,7 @@ export function RunPlayer({
         setT(e.t);
         setPlaying(e.playing);
       } else if (e.type === 'ended') setPlaying(false);
+      else if (e.type === 'mesh') meshSettled();
       else if (e.type === 'loaded' && scene) {
         const token = ++streamToken.current;
         (async () => {
@@ -78,12 +102,13 @@ export function RunPlayer({
               if (token === streamToken.current) viewer.current?.setMesh(m.objectId, uri);
             } catch {
               // the box stays; the viewer is still complete
+              if (token === streamToken.current) meshSettled();
             }
           }
         })();
       }
     },
-    [scene],
+    [scene, meshSettled],
   );
 
   const duration = scene?.poses.durationSec ?? 0;
@@ -108,9 +133,12 @@ export function RunPlayer({
     <View style={styles.block}>
       <View style={[styles.stage, { height, borderColor: colors.border }]}>
         <RoomViewer ref={viewer} onEvent={onEvent} />
-        {!scene && !error ? (
+        {!started && !error ? (
           <View style={styles.overlay} pointerEvents="none">
-            <ActivityIndicator color={colors.primary} accessibilityLabel="Loading 3D room" />
+            <ActivityIndicator
+              color={colors.primary}
+              accessibilityLabel={scene ? 'Loading 3D models' : 'Loading 3D room'}
+            />
           </View>
         ) : null}
       </View>
@@ -137,9 +165,9 @@ export function RunPlayer({
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
-          disabled={!scene}
+          disabled={!started}
           onPress={toggle}
-          style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, !scene) }]}
+          style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, !started) }]}
         >
           <Text style={[typography.body, { color: colors.onPrimary, fontWeight: '600' }]}>
             {playing ? 'Pause' : 'Play'}
@@ -147,9 +175,9 @@ export function RunPlayer({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          disabled={!scene}
+          disabled={!started}
           onPress={replay}
-          style={({ pressed }) => [styles.button, { borderColor: colors.primary, borderWidth: 1, opacity: stateOpacity(pressed, !scene) }]}
+          style={({ pressed }) => [styles.button, { borderColor: colors.primary, borderWidth: 1, opacity: stateOpacity(pressed, !started) }]}
         >
           <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>Replay</Text>
         </Pressable>

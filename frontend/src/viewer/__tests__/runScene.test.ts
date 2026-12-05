@@ -1,6 +1,6 @@
 import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
-import { buildRunScene } from '../runScene';
+import { buildRunScene, expectedMeshes } from '../runScene';
 
 const scanned = fixtures.scannedRoom;
 const byUrl = Object.fromEntries(scanned.objects.map((o) => [o.asset.url!, async () => `data:${o.id}`]));
@@ -33,5 +33,19 @@ describe('buildRunScene (#91)', () => {
   it('never puts the scanned meshes on another room', async () => {
     const s = await buildRunScene(api, fixtures.demoRoom.sessionId, fixtures.runMujoco, byUrl);
     expect(s.meshStream).toEqual([]);
+  });
+});
+
+describe('expectedMeshes (#136: the shake waits for the meshes)', () => {
+  const load = () => Promise.resolve('data:');
+  const box = { id: 'a', position: [0, 0, 0], quaternion: [0, 0, 0, 1], size: { width: 1, height: 1, depth: 1 } };
+
+  it('counts page-fetched and app-streamed GLBs', () => {
+    const objects = [box, { ...box, id: 'b', mesh: { uri: 'http://x/b.glb' } }] as never;
+    expect(expectedMeshes({ objects, meshStream: [{ objectId: 'a', load }] })).toBe(2);
+  });
+
+  it('is 0 for a boxes-only room, so the shake starts at once', () => {
+    expect(expectedMeshes({ objects: [box] as never, meshStream: [] })).toBe(0);
   });
 });

@@ -45,3 +45,15 @@ export async function buildRunScene(
   }
   return { room, objects, poses: roomShakeOnly(), enginePoses: false, meshStream };
 }
+
+/** Longest wait for meshes before the shake starts anyway (boxes stand in for the rest). */
+export const MESH_WAIT_MS = 12000;
+
+/**
+ * GLBs the page will load for this scene: those it fetches itself (`mesh.uri`) and those
+ * the app streams in. The shake starts once this many have loaded or failed (#136), so
+ * GLB parsing and first-use shader compiles don't stall the playback.
+ */
+export function expectedMeshes(scene: Pick<RunScene, 'objects' | 'meshStream'>): number {
+  return scene.objects.filter((o) => o.mesh?.uri).length + scene.meshStream.length;
+}
