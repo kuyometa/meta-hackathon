@@ -80,7 +80,7 @@ for any module.
 
 | Model | Used for | How | Status |
 |---|---|---|---|
-| **SAM 3** (fal.ai `fal-ai/sam-3/image`) | object detection + masks from the photo (furniture, door, window) | one call per prompt, cached by image hash + prompt | ✅ ran on the real demo photo (14 requests) |
+| **SAM 3** (fal.ai `fal-ai/sam-3/image`) | object detection + masks from the photo (furniture, door, window) | one call per prompt, cached by image hash + prompt | ✅ ran on the real demo photo (13 requests) |
 | **SAM 3D Objects** (fal.ai `fal-ai/sam-3/3d-objects`) | one textured mesh per object, with a consistent room layout | one batched call, meshes normalized to ≤ 20k triangles / ≤ 2 MB | ✅ 9 meshes for the demo room (2 requests) |
 | **Muse Glimmer** (self-hosted, llama-server on an 8 GB GPU) | object attribute estimates and the safety agent (structured `SafetyAnalysis`) | local OpenAI-compatible API, JSON-schema-constrained output, **recorded in windows and replayed** (`modelRun.status: cached`) | ⚠️ reachable and answering (#13); ~4 tok/s is too slow for live use. Recording status: see below |
 
@@ -89,7 +89,7 @@ for any module.
 - **The P0 flow works with every model unreachable:** rule-based recommendations, category
   priors and bundled fixtures, all labelled as such.
 - **Glimmer recording status:** *to be filled in after window 4 (#28)*.
-- **Cost:** the whole demo room cost about $0.08 in fal.ai calls. Tests use fixtures and never call fal.
+- **Cost:** the whole demo room took 15 fal.ai requests (about $0.10 at list prices). Tests use fixtures and never call fal.
 
 ## 7. Privacy
 
