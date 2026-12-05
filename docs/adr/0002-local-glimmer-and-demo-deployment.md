@@ -1,6 +1,6 @@
 # ADR-0002: Self-hosted Muse Glimmer and demo deployment on Computer 1
 
-- **Status:** Proposed (final once a human approves and this PR is merged)
+- **Status:** Accepted (merged in #27)
 - **Date:** 2026-12-05
 - **Deciders:** human (repo owner), decision posted on #13; recorded by the leader
 - **Amends:** [ADR-0001](0001-stack-and-module-ownership.md) §4 (model usage) and spec §6 (deployment row)
