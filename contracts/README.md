@@ -87,6 +87,28 @@ on `obj_01` the exit stays clear.
 `source: "deterministic_demo"` are fixture values. If the engine changes, its PR updates
 these fixtures through a contract PR.
 
+## Canonical demo room: `fixtures/demo-v2/` (#80, ADR-0006)
+
+**The app's demo room is `fixtures/demo-v2/`.** Use these files directly; they aren't copied
+elsewhere. It's the human's bedroom from one 1× photo (view B, the desk side): SAM 3.1 + SAM 3D,
+metric scale (ADR-0005), MuJoCo runs on the **Strong** training shake.
+
+| File | Schema | Use |
+|---|---|---|
+| `room-session.json` | `room-session` | the twin (`useDemo`, offline mock); 10 objects + `door_01` |
+| `earthquake.run-request.strong.{baseline,anchor-bookshelf,fixed}.json` | `module-run-request` | the three demo requests |
+| `earthquake.run.strong.{baseline,anchor-bookshelf,fixed}.json` | `module-run-result` | `physics_mujoco` runs (served as `cached_run`) |
+| `earthquake.compare.strong.{anchor-bookshelf,fixed}.json` | `comparison-result` | before/after for "Try this fix" |
+| `<runId>.poses.json` | `scene/poses` | playback for each run (`playback.keyframesUrl`) |
+| `glb/obj_*.glb` + `SHA256SUMS` | — | the meshes (asset ids = content hashes) |
+
+**The story (engine output):** the bookshelf `obj_01` **tips** (verifier **agree**), and with the
+skateboard falling from it, `door_01` is **blocked**. Anchoring the bookshelf keeps the door clear;
+with all fixes only low-severity events are left.
+
+The older sets stay for tests: `demo-room.json` (synthetic), `scanned-room/` and `demo35/`
+(the earlier ultra-wide photo).
+
 ## Spec v3 twin (v1.2, #49, ADR-0004)
 
 All additions are optional; v1 / v1.1 objects stay valid.
