@@ -26,7 +26,8 @@ Rules (room frame from contracts/README.md: y up, ``position`` = base-footprint 
    (``FLOOR_COVERING_LABELS``: rug, carpet, mat) are skipped: furniture stands on them.
 3. **Wall-mounted items onto their wall** (#78, ADR-0005; only with room dimensions and
    ``mount_walls=True``, the default). Each wall item keeps its height (y > 0) and is
-   moved onto the nearest wall with its back against it: the yaw turns its front (local
+   moved onto its wall (``attributes.wall`` if set, else the nearest one) with its back
+   against it: the yaw turns its front (local
    +z) into the room, and its centre sits ``depth / 2`` in front of the wall plane. It
    is clamped inside the wall span and below ``ceiling_m`` (default: the room height).
    It is marked ``physics.mobility = "static"`` and ``attributes.mount = "wall"``, so
@@ -147,7 +148,10 @@ def _mount_on_wall(obj: Dict[str, Any], room: Mapping[str, Any], ceiling) -> Lis
     position = _position(obj)
     dims = obj["dimensionsM"]
     w, h, d = float(dims["width"]), float(dims["height"]), float(dims["depth"])
-    wall = nearest_wall(position[0], position[2], width, length)
+    # attributes.wall: assigned before the room box existed (metric scale, #103).
+    wall = (obj.get("attributes") or {}).get("wall")
+    if wall not in FACING_YAW:
+        wall = nearest_wall(position[0], position[2], width, length)
     rotation = [float(v) for v in obj["transform"].get("rotation", (0.0, 0.0, 0.0))]
     rotation[1] = FACING_YAW[wall]
     obj["transform"]["rotation"] = rotation
