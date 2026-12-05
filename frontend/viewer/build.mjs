@@ -54,6 +54,11 @@ const MODULES = [
     file: join(three, 'examples/jsm/controls/OrbitControls.js'),
     deps: { three: 'three' },
   },
+  {
+    id: 'room_environment',
+    file: join(three, 'examples/jsm/environments/RoomEnvironment.js'),
+    deps: { three: 'three' },
+  },
   { id: 'playback', file: join(here, 'src/playback.js'), deps: {} },
   {
     id: 'viewer',
@@ -62,6 +67,7 @@ const MODULES = [
       three: 'three',
       'three/addons/loaders/GLTFLoader.js': 'gltf_loader',
       'three/addons/controls/OrbitControls.js': 'orbit_controls',
+      'three/addons/environments/RoomEnvironment.js': 'room_environment',
       './playback.js': 'playback',
     },
   },

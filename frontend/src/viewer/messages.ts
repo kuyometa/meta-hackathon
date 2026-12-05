@@ -82,8 +82,15 @@ export type ViewerCommand =
   | { type: 'play'; poses?: ViewerPoses }
   | { type: 'pause' }
   | { type: 'seek'; t: number }
+  /** Viewer settings, always sent whole (see ViewerSettings). */
+  | ({ type: 'settings' } & ViewerSettings);
+
+export interface ViewerSettings {
   /** iOS Reduce Motion: no camera follow, no marker pulses (#129). */
-  | { type: 'settings'; reduceMotion: boolean };
+  reduceMotion: boolean;
+  /** The app's light/dark theme; the 3D room uses the matching palette (#136). */
+  colorScheme: 'light' | 'dark';
+}
 
 /** Page → React Native. */
 export type ViewerEvent =
@@ -129,11 +136,10 @@ export function commandScript(command: ViewerCommand): string {
 }
 
 /**
- * Commands to send once the page reports `ready`. A page reloaded after a content-process
- * crash starts with Reduce Motion off, so the last known setting goes first unless the
- * queue already carries one.
+ * Commands to send once the page reports `ready`. A page (re)loaded after a content-process
+ * crash starts with default settings, so the current settings go first; queued settings
+ * are older than `settings` and are dropped.
  */
-export function readyCommands(pending: ViewerCommand[], reduceMotion: boolean | null): ViewerCommand[] {
-  if (reduceMotion === null || pending.some((c) => c.type === 'settings')) return pending;
-  return [{ type: 'settings', reduceMotion }, ...pending];
+export function readyCommands(pending: ViewerCommand[], settings: ViewerSettings): ViewerCommand[] {
+  return [{ type: 'settings', ...settings }, ...pending.filter((c) => c.type !== 'settings')];
 }
