@@ -1,0 +1,164 @@
+// Offline SafeTwinApi on the bundled contract fixtures (#12, team guide §6).
+// Results keep the fixtures' own labels (`demo`, `deterministic_demo`, `cached_run`,
+// `cached`), so every screen shows honest badges in mock mode.
+
+import { ApiError } from './errors';
+import { fixtures as defaultFixtures, type Fixtures } from './fixtures';
+import type { AnalyzeRoomInput, ReconstructInput, SafeTwinApi } from './SafeTwinApi';
+import type {
+  AgentAnalyzeRequest,
+  AgentAnswer,
+  AgentAskRequest,
+  ComparisonResult,
+  Intervention,
+  ModuleId,
+  ModuleRunRequest,
+  ModuleRunResult,
+  RoomAnalysis,
+  RoomAssets,
+  RoomSession,
+  SafetyAnalysis,
+  SafetyModuleSummary,
+  SessionId,
+} from './types';
+
+export interface MockOptions {
+  /** Simulated latency per call, so loading states can be seen. Default 0. */
+  latencyMs?: number;
+  fixtures?: Fixtures;
+}
+
+/** Deep copy, so callers can never mutate the bundled fixtures. */
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function sameInterventions(a: Intervention[], b: Intervention[]): boolean {
+  const key = (i: Intervention) => `${i.type}:${i.objectId ?? ''}`;
+  const ka = a.map(key).sort();
+  const kb = b.map(key).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i]);
+}
+
+function mockError(code: string, message: string, status: number): ApiError {
+  return new ApiError(
+    { code, message, retryable: false, fallbackAvailable: false, requestId: 'mock' },
+    status,
+  );
+}
+
+export class MockSafeTwinApi implements SafeTwinApi {
+  readonly mode = 'mock' as const;
+  private readonly latencyMs: number;
+  private readonly fx: Fixtures;
+  private readonly twins = new Map<SessionId, RoomSession>();
+
+  constructor(options: MockOptions = {}) {
+    this.latencyMs = options.latencyMs ?? 0;
+    this.fx = options.fixtures ?? defaultFixtures;
+  }
+
+  private async respond<T>(value: T): Promise<T> {
+    if (this.latencyMs > 0) await new Promise((r) => setTimeout(r, this.latencyMs));
+    return clone(value);
+  }
+
+  async analyzeRoom(input: AnalyzeRoomInput): Promise<RoomAnalysis> {
+    const analysis = clone(this.fx.roomAnalysis);
+    if (input.imageUri && !input.useDemo) {
+      analysis.warnings.push('Demo mode: your photo was not analysed; showing the demo room.');
+    }
+    return this.respond(analysis);
+  }
+
+  async reconstructObjects(input: ReconstructInput): Promise<RoomSession> {
+    input.onProgress?.(clone(this.fx.jobRunning));
+    const done = clone(this.fx.jobDone);
+    input.onProgress?.(done);
+    if (!done.result) throw mockError('reconstruction_failed', 'No demo reconstruction', 500);
+    return this.respond(done.result);
+  }
+
+  async saveTwin(twin: RoomSession): Promise<RoomSession> {
+    this.twins.set(twin.sessionId, clone(twin));
+    return this.respond(twin);
+  }
+
+  /** The last twin saved in this mock, or the demo room. */
+  getSavedTwin(sessionId: SessionId): RoomSession {
+    return clone(this.twins.get(sessionId) ?? this.fx.demoRoom);
+  }
+
+  async getRoomAssets(_sessionId: SessionId): Promise<RoomAssets> {
+    return this.respond(this.fx.roomAssets);
+  }
+
+  async listModules(): Promise<SafetyModuleSummary[]> {
+    return this.respond(this.fx.modules.modules);
+  }
+
+  /**
+   * MuJoCo fixtures (v3) unless the request names a scenario without floor `motion`,
+   * which is the v1 `physics_shake` request.
+   */
+  private runSet(input: ModuleRunRequest) {
+    const shake = input.scenario !== undefined && input.scenario.motion === undefined;
+    return shake
+      ? { run: this.fx.run, compare: this.fx.compare }
+      : { run: this.fx.runMujoco, compare: this.fx.compareMujoco };
+  }
+
+  private checkModule(moduleId: ModuleId) {
+    const module = this.fx.modules.modules.find((m) => m.id === moduleId);
+    if (!module) throw mockError('not_found', `Unknown module ${moduleId}`, 404);
+    if (module.status === 'coming_soon') {
+      throw mockError('module_unavailable', `${module.title} is coming soon`, 422);
+    }
+  }
+
+  async runModule(moduleId: ModuleId, input: ModuleRunRequest): Promise<ModuleRunResult> {
+    this.checkModule(moduleId);
+    const { run, compare } = this.runSet(input);
+    if (input.interventions.length === 0) return this.respond(run);
+    if (sameInterventions(input.interventions, compare.withInterventions.interventions)) {
+      return this.respond(compare.withInterventions);
+    }
+    throw mockError(
+      'demo_run_unavailable',
+      'Demo mode has cached runs only for the baseline and the anchored bookshelf.',
+      422,
+    );
+  }
+
+  async compare(moduleId: ModuleId, input: ModuleRunRequest): Promise<ComparisonResult> {
+    this.checkModule(moduleId);
+    const { compare } = this.runSet(input);
+    if (!sameInterventions(input.interventions, compare.withInterventions.interventions)) {
+      throw mockError(
+        'demo_run_unavailable',
+        'Demo mode can compare only the anchored bookshelf with the baseline.',
+        422,
+      );
+    }
+    return this.respond(compare);
+  }
+
+  async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {
+    this.checkModule(input.moduleId);
+    return this.respond(this.fx.analysis);
+  }
+
+  async askAgent(_input: AgentAskRequest): Promise<AgentAnswer> {
+    const answer: AgentAnswer = {
+      apiVersion: 'v1',
+      source: 'demo',
+      answer:
+        'Demo mode: the safety agent is offline. In the demo room the bookshelf can tip ' +
+        'across the door approach in a moderate shake. Anchoring it keeps the exit clear.',
+      intent: null,
+      disclaimer: this.fx.analysis.disclaimer,
+      modelRun: { provider: 'fixture', status: 'mock', latencyMs: null },
+    };
+    return this.respond(answer);
+  }
+}

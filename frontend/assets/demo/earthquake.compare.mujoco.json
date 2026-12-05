@@ -1,0 +1,202 @@
+{
+  "apiVersion": "v1",
+  "moduleId": "earthquake",
+  "scenario": {
+    "id": "shake_training_medium_v1",
+    "seed": 42
+  },
+  "baseline": {
+    "runId": "run_demo_eq_mujoco_baseline",
+    "moduleId": "earthquake",
+    "engine": "physics_mujoco",
+    "source": "cached_run",
+    "scenario": {
+      "id": "shake_training_medium_v1",
+      "seed": 42
+    },
+    "interventions": [],
+    "events": [
+      {
+        "objectId": "obj_03",
+        "event": "fall",
+        "timeSec": 1.92,
+        "severity": "medium",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_03",
+        "event": "collide",
+        "timeSec": 2.05,
+        "severity": "medium",
+        "evidence": "engine_observed",
+        "targetId": "obj_05"
+      },
+      {
+        "objectId": "obj_06",
+        "event": "wobble",
+        "timeSec": 2.4,
+        "severity": "low",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "tip",
+        "timeSec": 2.51,
+        "severity": "high",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "path_obstructed",
+        "timeSec": 3.02,
+        "severity": "high",
+        "evidence": "engine_observed",
+        "targetId": "door_01"
+      }
+    ],
+    "findings": [],
+    "verification": [
+      {
+        "objectId": "obj_01",
+        "engine": "tip",
+        "analytic": "tip",
+        "massSensitivity": "stable",
+        "status": "agree"
+      },
+      {
+        "objectId": "obj_06",
+        "engine": "no_tip",
+        "analytic": "no_tip",
+        "massSensitivity": "flips_at_-20%",
+        "status": "uncertain",
+        "note": "Depends on how full the drawers are: a lighter dresser tipped in this scenario."
+      }
+    ],
+    "playback": {
+      "keyframesUrl": "runs/run_demo_eq_mujoco_baseline.poses.json",
+      "format": "poses.v2",
+      "fps": 60,
+      "meshesUrl": "rooms/sess_demo_01/assets"
+    },
+    "summary": {
+      "eventCount": 5,
+      "findingCount": 0,
+      "blockedRoutes": [
+        "door_01"
+      ],
+      "limitations": [
+        "Rigid bodies; masses and contents are estimates confirmed by the user.",
+        "Synthetic floor-acceleration training shake; not an earthquake magnitude and not a prediction.",
+        "Walls and floor are idealized; the building's own response is not modelled.",
+        "Unknown anchoring is treated as not anchored."
+      ]
+    }
+  },
+  "withInterventions": {
+    "runId": "run_demo_eq_mujoco_anchored",
+    "moduleId": "earthquake",
+    "engine": "physics_mujoco",
+    "source": "cached_run",
+    "scenario": {
+      "id": "shake_training_medium_v1",
+      "seed": 42
+    },
+    "interventions": [
+      {
+        "type": "anchor_assumed",
+        "objectId": "obj_01"
+      }
+    ],
+    "events": [
+      {
+        "objectId": "obj_03",
+        "event": "fall",
+        "timeSec": 1.92,
+        "severity": "medium",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_03",
+        "event": "collide",
+        "timeSec": 2.05,
+        "severity": "medium",
+        "evidence": "engine_observed",
+        "targetId": "obj_05"
+      },
+      {
+        "objectId": "obj_06",
+        "event": "wobble",
+        "timeSec": 2.4,
+        "severity": "low",
+        "evidence": "engine_observed"
+      }
+    ],
+    "findings": [],
+    "verification": [
+      {
+        "objectId": "obj_01",
+        "engine": "no_tip",
+        "analytic": "no_tip",
+        "massSensitivity": "stable",
+        "status": "agree",
+        "note": "Anchoring assumed: modelled as a weld to the wall."
+      },
+      {
+        "objectId": "obj_06",
+        "engine": "no_tip",
+        "analytic": "no_tip",
+        "massSensitivity": "flips_at_-20%",
+        "status": "uncertain",
+        "note": "Depends on how full the drawers are: a lighter dresser tipped in this scenario."
+      }
+    ],
+    "playback": {
+      "keyframesUrl": "runs/run_demo_eq_mujoco_anchored.poses.json",
+      "format": "poses.v2",
+      "fps": 60,
+      "meshesUrl": "rooms/sess_demo_01/assets"
+    },
+    "summary": {
+      "eventCount": 3,
+      "findingCount": 0,
+      "blockedRoutes": [],
+      "limitations": [
+        "Rigid bodies; masses and contents are estimates confirmed by the user.",
+        "Synthetic floor-acceleration training shake; not an earthquake magnitude and not a prediction.",
+        "Walls and floor are idealized; the building's own response is not modelled.",
+        "Unknown anchoring is treated as not anchored."
+      ]
+    }
+  },
+  "diff": {
+    "removedEvents": [
+      {
+        "objectId": "obj_01",
+        "event": "tip",
+        "timeSec": 2.51,
+        "severity": "high",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "path_obstructed",
+        "timeSec": 3.02,
+        "severity": "high",
+        "evidence": "engine_observed",
+        "targetId": "door_01"
+      }
+    ],
+    "addedEvents": [],
+    "removedFindings": [],
+    "addedFindings": [],
+    "blockedRoutesBefore": [
+      "door_01"
+    ],
+    "blockedRoutesAfter": [],
+    "verificationChanges": []
+  },
+  "assumptions": [
+    "Bookshelf anchoring is assumed (anchor_assumed, modelled as a weld to the wall); this does not confirm a real fix was installed.",
+    "Same module, scenario, seed, engine, profile and room scale; only interventions differ."
+  ]
+}

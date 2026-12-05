@@ -1,0 +1,63 @@
+{
+  "apiVersion": "v1",
+  "moduleId": "earthquake",
+  "runId": "run_demo_eq_baseline",
+  "source": "demo",
+  "headline": "Anchor the bookshelf next to the door",
+  "observations": [
+    {
+      "objectId": "obj_01",
+      "text": "In this scenario the bookshelf tipped over and blocked the door.",
+      "basis": "simulation_event",
+      "confidence": "medium"
+    },
+    {
+      "objectId": "obj_03",
+      "text": "In this scenario the TV fell from its stand.",
+      "basis": "simulation_event",
+      "confidence": "medium"
+    }
+  ],
+  "recommendations": [
+    {
+      "id": "rec_01",
+      "title": "Consider anchoring the bookshelf to the wall",
+      "why": "It tipped in the simulation and blocked the only exit.",
+      "actionType": "anchor",
+      "targetObjectId": "obj_01",
+      "priority": "high",
+      "uncertainty": "Wall type and existing anchoring could not be determined from the photo.",
+      "sourceRefs": [
+        "src_afad_home_preparedness"
+      ]
+    },
+    {
+      "id": "rec_02",
+      "title": "Consider securing the TV to the stand or wall",
+      "why": "It fell from its stand in the simulation.",
+      "actionType": "anchor",
+      "targetObjectId": "obj_03",
+      "priority": "medium",
+      "uncertainty": "We can't tell from this photo whether the TV is already secured.",
+      "sourceRefs": [
+        "src_afad_home_preparedness"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_afad_home_preparedness",
+      "title": "AFAD home earthquake preparedness guidance (placeholder — verify title and URL before demo)",
+      "publisher": "AFAD",
+      "url": null,
+      "accessedAt": null
+    }
+  ],
+  "followUpQuestion": "Is anyone sleeping in this room?",
+  "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment.",
+  "modelRun": {
+    "provider": "fixture",
+    "status": "mock",
+    "latencyMs": null
+  }
+}
