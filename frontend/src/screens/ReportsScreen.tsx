@@ -8,6 +8,7 @@ import {
   fixLines,
   hazardGroups,
   nameOfTwin,
+  progress,
   reportCopy,
   roomSummary,
   twinFor,
@@ -63,6 +64,7 @@ export function Reports({ session, onSimulate }: { session: SessionState; onSimu
   const groups = hazardGroups(run, analysis, nameOf);
   const fixes = fixLines(compares, nameOf);
   const sources = dataSources(twin, run, analysis);
+  const mine = progress(analysis, session.done);
   const muted = [typography.caption, { color: colors.textMuted }];
   const body = [typography.body, { color: colors.text }];
 
@@ -115,6 +117,22 @@ export function Reports({ session, onSimulate }: { session: SessionState; onSimu
           </View>
         ))}
       </Section>
+
+      {mine ? (
+        <Section title="Your progress">
+          <Text style={[typography.body, { color: colors.text, fontWeight: '600' }]}>{mine.text}</Text>
+          {mine.items.map((i) => (
+            <Text
+              key={i.id}
+              accessibilityLabel={`${i.title}: ${i.done ? 'marked as done' : 'not done yet'}`}
+              style={[typography.body, { color: i.done ? colors.text : colors.textMuted }]}
+            >
+              {i.done ? '✓' : '○'} {i.title}
+            </Text>
+          ))}
+          <Text style={muted}>{reportCopy.progressNote}</Text>
+        </Section>
+      ) : null}
 
       <Section title="Data sources">
         {sources.map((s) => (

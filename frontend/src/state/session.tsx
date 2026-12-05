@@ -20,6 +20,8 @@ export interface SessionState {
   analysis: SafetyAnalysis | null;
   /** Fixes tried against `run`, newest last, one per intervention set. */
   compares: ComparisonResult[];
+  /** Recommendation ids the user marked as done for `run` (#119); a new run clears them. */
+  done: string[];
 }
 
 export interface SessionStore extends SessionState {
@@ -28,6 +30,8 @@ export interface SessionStore extends SessionState {
   /** The analysis the Agent screen shows for run `runId`. */
   recordAnalysis: (analysis: SafetyAnalysis, runId: string) => void;
   recordCompare: (comparison: ComparisonResult) => void;
+  /** Marks (or un-marks) a recommendation of run `runId` as done by the user. */
+  setDone: (recId: string, runId: string, done: boolean) => void;
 }
 
 export const EMPTY_SESSION: SessionState = {
@@ -36,6 +40,7 @@ export const EMPTY_SESSION: SessionState = {
   run: null,
   analysis: null,
   compares: [],
+  done: [],
 };
 
 const key = (c: ComparisonResult) => JSON.stringify(c.withInterventions.interventions);
@@ -50,7 +55,7 @@ export const sessionReducers = {
       ? s.request === request
         ? s // nothing new: no re-render
         : { ...s, request }
-      : { ...s, request, run, analysis: null, compares: [] },
+      : { ...s, request, run, analysis: null, compares: [], done: [] },
   analysis: (s: SessionState, analysis: SafetyAnalysis, runId: string): SessionState =>
     // Kept only for the run it was shown with.
     s.analysis === analysis || !s.run || s.run.runId !== runId ? s : { ...s, analysis },
@@ -58,10 +63,14 @@ export const sessionReducers = {
     const run = s.run ?? c.baseline;
     if (c.baseline.runId !== run.runId && s.run) {
       // A compare from another baseline starts a new story.
-      return { ...s, run: c.baseline, analysis: null, compares: [c] };
+      return { ...s, run: c.baseline, analysis: null, compares: [c], done: [] };
     }
     const rest = s.compares.filter((x) => key(x) !== key(c));
     return { ...s, run, compares: [...rest, c] };
+  },
+  done: (s: SessionState, recId: string, runId: string, done: boolean): SessionState => {
+    if (!s.run || s.run.runId !== runId || s.done.includes(recId) === done) return s;
+    return { ...s, done: done ? [...s.done, recId] : s.done.filter((id) => id !== recId) };
   },
 };
 
@@ -72,6 +81,7 @@ const Ctx = createContext<SessionStore>({
   recordRun: noop,
   recordAnalysis: noop,
   recordCompare: noop,
+  setDone: noop,
 });
 
 export function SessionProvider({ children, initial }: { children: ReactNode; initial?: Partial<SessionState> }) {
@@ -83,6 +93,8 @@ export function SessionProvider({ children, initial }: { children: ReactNode; in
       recordRun: (q: ModuleRunRequest, r: ModuleRunResult) => setState((s) => sessionReducers.run(s, q, r)),
       recordAnalysis: (a: SafetyAnalysis, runId: string) => setState((s) => sessionReducers.analysis(s, a, runId)),
       recordCompare: (c: ComparisonResult) => setState((s) => sessionReducers.compare(s, c)),
+      setDone: (recId: string, runId: string, done: boolean) =>
+        setState((s) => sessionReducers.done(s, recId, runId, done)),
     }),
     [],
   );
