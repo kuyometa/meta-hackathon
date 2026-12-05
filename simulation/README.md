@@ -1,0 +1,89 @@
+# safetwin-sim
+
+SafeTwin AI simulation library (owner: simulation-worker, see `CLAUDE.md`). It holds
+the deterministic, seeded engines, the Safety Module definitions and the SAM pipelines.
+It is a **plain Python library**: no HTTP layer, no model keys, no AI calls inside engines.
+The backend imports it.
+
+## Setup
+
+Python ≥ 3.9. Runtime dependencies: **none** (stdlib only). Dev tools are pinned in
+`requirements-dev.lock`.
+
+```bash
+cd simulation
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.lock
+.venv/bin/pytest -q
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+```
+
+## Public interface
+
+```python
+from safetwin_sim import run_physics_shake, ground_motion_from_scenario, PhysicsShakeInputError
+
+result = run_physics_shake(
+    room_session,            # dict: spec §7.2 RoomSession (objects §7.1, openings, room.dimensionsM)
+    scenario,                # dict: {"id", "durationSec", "groundMotion": {"type": "synthetic_sine",
+                             #        "amplitudeM", "frequencyHz", "seed"}}
+    interventions=[],        # e.g. [{"type": "anchor_assumed", "objectId": "obj_01"}]
+    module_id="earthquake",  # keyword-only
+    run_id=None,             # keyword-only; default: "run_<module>_<hash of inputs>"
+)
+# -> dict in the spec §7.5 ModuleRunResult shape, source "engine"
+```
+
+- **Deterministic:** the same room, scenario (incl. seed) and interventions give an
+  identical dict, including `runId`.
+- **Errors:** invalid or missing inputs (no `groundMotion`, non-positive dimensions,
+  negative seed, …) raise `PhysicsShakeInputError` (a `ValueError`). The backend
+  maps it to `400`/`422`.
+- **Interventions read by this engine:** `anchor_assumed` and `move_object`
+  (`params.position`, `params.rotation`). The engine ignores other types; they belong
+  to other modules.
+- `ground_motion_from_scenario(scenario)` returns the exact signal the engine uses
+  (`displacement(t)` in m, `acceleration(t)` in m/s²), so playback can shake the room
+  in sync with the events.
+
+`run_module()` (the module-aware entry point) arrives with #18.
+
+## physics_shake v0: model and assumptions
+
+Every output is "observed in this simplified scenario" (spec §10). This is not a
+structural or seismic assessment, and there are no magnitudes or regional risk.
+
+| Item | Value / rule | Why |
+|---|---|---|
+| Ground motion | `x(t) = e(t)·A·sin(2πft + φ)`, φ from `random.Random(seed)` | spec §10 synthetic sine; the seed fixes the phase |
+| Ramp `e(t)` | linear 0 → 1 over the first 60 % of `durationSec` | events spread over the run instead of all in the first cycle (assumption) |
+| Acceleration | `a(t) = e(t)·A·(2πf)²·sin(2πft + φ)` | ramp derivative terms neglected (< 1 % for the presets) |
+| Body | rigid uniform block from `dimensionsM`, checked along its **depth** axis | least stable direction (worst case); mass not needed |
+| Tip | `|a| > g·depth/height`, toward local **+z (front)** | quasi-static overturning of a rigid block |
+| Slide | `|a| > μ·g`, **μ = 0.4** | Coulomb friction. Engineering ToolBox lists 0.25–0.5 for dry wood on wood ([source](https://www.engineeringtoolbox.com/friction-coefficients-d_778.html)) |
+| Wobble | `|a| > 0.5·g·depth/height` with no tip or slide | rule-of-thumb assumption |
+| Fall | a tip of an object whose base is above 0.05 m (e.g. TV on a stand) | |
+| Anchored | `physics.anchored == "yes"` or `anchor_assumed` → no events | `"unknown"` is treated as free-standing (conservative) |
+| Landing | tipped block covers its width × (height + base height) in front of it | |
+| Route | floor-level opening (bottom edge ≤ 0.05 m): approach zone of opening width × **1.0 m** into the room | windows above the floor are not routes |
+| `path_obstructed` | landing footprint overlaps a route zone, at `t_tip + sqrt(2·h_cg/g)` | free-fall time of the centre of mass (simple estimate) |
+| Severity | tip/fall/path: `high` if height ≥ 1.2 m (path always `high`), else `medium`; slide `medium`/`low`; wobble `low` | |
+| Time step | 0.01 s; times rounded to 0.01 s | |
+
+Units: meters, seconds, radians, m/s². The frame follows `contracts/README.md`: y up,
+origin at the floor centre, `position` = centre of the base footprint, Euler XYZ
+rotation, local +z = front.
+
+**Moderate preset** (A = 0.025 m, f = 1.5 Hz, seed 42, 5 s): peak a ≈ 2.22 m/s². The
+0.8 × 1.9 × 0.3 m bookshelf (tip threshold 1.55 m/s²) tips at 2.36 s and blocks
+`door_01` at 2.80 s. With `anchor_assumed` it does not move.
+
+## Layout
+
+```
+simulation/
+  pyproject.toml, requirements-dev.lock
+  safetwin_sim/            # the package (public names in __init__.py)
+    engines/physics_shake.py
+  tests/                   # pytest; small JSON fixtures, no GPU, no downloads
+```
