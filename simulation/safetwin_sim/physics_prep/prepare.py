@@ -89,7 +89,11 @@ def prepare_object(
     transform = obj.get("transform") or {}
     position = tuple(float(v) for v in transform.get("position", (0, 0, 0)))
     x, y, z, w = quat_from_euler_xyz(transform.get("rotation", (0, 0, 0)))
-    anchored = anchored or (obj.get("physics") or {}).get("anchored") == "yes"
+    anchored = (
+        anchored
+        or (obj.get("physics") or {}).get("anchored") == "yes"
+        or (obj.get("attributes") or {}).get("mount") == "wall"  # wall-mounted (#78): welded
+    )
     return PreparedObject(
         object_id=oid,
         dimensions=(float(dims["width"]), float(dims["height"]), float(dims["depth"])),
