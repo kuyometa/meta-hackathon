@@ -128,6 +128,29 @@ glb_stats(glb_out)   # {"triangles", "textures", "bytes", "warnings"} vs 20k / 1
 
 Snapping to the floor and separating overlaps is the layout fix (#33).
 
+### Layout fix (#33)
+
+```python
+from safetwin_sim.layout_fix import fix_layout
+
+out = fix_layout(objects, room["dimensionsM"])   # room dims optional (bounds clamp)
+# -> {"objects": corrected copy, "moves": [{objectId, axis, deltaM, reason}], "warnings": [...]}
+```
+
+This runs after the perception pipeline and before physics and rendering. It is pure
+and deterministic, and never modifies its input.
+1. **One floor:** floor-standing objects get base y = 0. Wall objects are left exactly
+   as they are: `attributes.mount == "wall"`, or a label in
+   `television, tv, shelf, curtain, window, socket` (configurable). `mount: "floor"`
+   overrides the label.
+2. **Overlaps (x/z):** footprints come from `dimensionsM` and the yaw. Of each
+   overlapping pair, the **smaller by volume** moves along the least-overlap axis, away
+   from the other, by the overlap + **3 cm**. The largest object stays. There are at
+   most 30 passes, and objects stay inside the room.
+   - If the room edge blocks that move, it tries the other axis, then the far side of
+     the larger object. This is an addition to the human's reference.
+   - Overlaps that are still left are reported in `warnings`.
+
 ## physics_shake v0: model and assumptions
 
 Every output is "observed in this simplified scenario" (spec §10). This is not a
