@@ -151,6 +151,26 @@ and deterministic, and never modifies its input.
      the larger object. This is an addition to the human's reference.
    - Overlaps that are still left are reported in `warnings`.
 
+### Playback keyframes (`contracts/scene/`, scene.v1, #9)
+
+```python
+from safetwin_sim.playback import build_scene
+
+scene = build_scene(room_session, scenario, run_result)   # run_result from the same room/scenario
+# -> scene.v1 document for ModuleRunResult.playback.scene (keyframesUrl stays null)
+```
+
+- `groundShake` holds the engine's own signal (axis `[1, 0, 0]`, phase, ramp).
+- Each moving object gets a keyframe track (≤ 30 Hz, position + quaternion `[x,y,z,w]`).
+  The last keyframe is the final pose.
+- There is one marker per event: `timeSec` is the motion onset, and for
+  `path_obstructed` it is the landing.
+- tip/fall rotate about the front-bottom edge over `sqrt(2·h_cg/g)`.
+- The wobble (±0.05 rad, 2 cycles) and slide (0.1 m) curves are **visual
+  placeholders**, not computed.
+- On the demo room it reproduces `contracts/scene/fixtures/earthquake.playback.json`
+  exactly (tested).
+
 ## physics_shake v0: model and assumptions
 
 Every output is "observed in this simplified scenario" (spec §10). This is not a
