@@ -107,3 +107,7 @@ schemas. The validator package is approved per module through its task issue.
   `contracts/scene/` playback applies unchanged. There is no mesh-transform field.
 - **Budget per GLB:** <= 20k triangles, textures <= 1024 x 1024, <= 2 MB.
 - Cost rules: fal calls only from Computer 1, cached by image hash; tests use these fixtures.
+- **Photo retention:** The photo from `POST /rooms/analyze` is held in backend memory for that session only, never written to disk or logs, and dropped when the job finishes or the session ends. It is sent to fal.ai (the provider) for SAM 3 / SAM 3D. Results are cached by image hash (the hash and the GLBs, not the photo). With no photo in memory (e.g. after a backend restart)
+  `/reconstruct` returns `422` and the app offers the demo room.
+- `asset.url` is a path relative to the API base (`/api/v1/assets/<id>`); the app prefixes
+  its base URL.
