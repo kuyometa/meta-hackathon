@@ -44,7 +44,8 @@ never against the simulation-worker's unmerged branch.
 
 ## Figma MCP (UI/UX workflows)
 
-Figma MCP is available on Computer 1. Use it for:
+Figma MCP (the official remote server, plugin `figma@claude-plugins-official`) is installed
+on Computer 2 for this session, approved by the human (#20). Use it for:
 
 - **Design → code**: read frames with `get_design_context`, `get_screenshot`,
   `get_metadata`, `get_variable_defs`; adapt the output to the project's components and
