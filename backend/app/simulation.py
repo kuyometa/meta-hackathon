@@ -8,6 +8,7 @@ keeps working and the earthquake baseline is served from the deterministic demo 
 from __future__ import annotations
 
 import importlib
+import inspect
 import logging
 import sys
 from types import ModuleType
@@ -56,12 +57,75 @@ def perception() -> tuple[ModuleType, ModuleType] | None:
         return None
 
 
-def run_module(module_id: str, twin: dict[str, Any], request: dict[str, Any]) -> dict[str, Any]:
-    """Run a module and return a ``ModuleRunResult``; map library errors to API errors."""
+FALLBACK_ENGINE = "physics_shake"
+
+
+def _accepts_engine() -> bool:
+    try:
+        return "engine" in inspect.signature(_sim.run_module).parameters  # type: ignore[union-attr]
+    except (TypeError, ValueError):
+        return False
+
+
+def _module_engine(module_id: str) -> str | None:
+    try:
+        return _sim.load_module(module_id).get("engine")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001 - the run call reports module errors itself
+        return None
+
+
+def _call(
+    module_id: str, twin: dict[str, Any], request: dict[str, Any], engine: str | None
+) -> dict[str, Any]:
+    sim = _sim
+    if sim is None:  # run_module checks this first; kept for type narrowing
+        raise RuntimeError("safetwin_sim is not available")
+    if engine is None:
+        return sim.run_module(module_id, twin, request)
+    if _accepts_engine():
+        return sim.run_module(module_id, twin, request, engine=engine)
+    # A library without the engine parameter runs its module default; say so if it differs.
+    result = sim.run_module(module_id, twin, request)
+    if result.get("engine") != engine:
+        result["summary"]["limitations"].append(_fallback_note(engine, result.get("engine")))
+    return result
+
+
+def _fallback_note(requested: str | None, used: str | None) -> str:
+    return (
+        f"The {requested or 'module'} engine is not available on this server; this run used "
+        f"the {used} fallback engine."
+    )
+
+
+def run_module(
+    module_id: str,
+    twin: dict[str, Any],
+    request: dict[str, Any],
+    engine: str | None = None,
+) -> dict[str, Any]:
+    """Run a module and return a ``ModuleRunResult``; map library errors to API errors.
+
+    ``engine`` (``SAFETWIN_ENGINE``, the 20:00 switch) overrides the module default when
+    the library supports it. If the chosen engine is unavailable (e.g. ``mujoco`` not
+    installed), the run uses ``physics_shake`` and says so in ``summary.limitations``;
+    the result's ``engine`` field always names the engine that actually ran.
+    """
     if _sim is None:
         return _fixture_run(module_id, request)
     try:
-        return _sim.run_module(module_id, twin, request)
+        try:
+            return _call(module_id, twin, request, engine)
+        except _sim.UnsupportedEngineError:
+            wanted = engine or _module_engine(module_id)
+            if wanted == FALLBACK_ENGINE:
+                raise
+            logger.warning("engine %s unavailable, using %s", wanted, FALLBACK_ENGINE)
+            result = _call(module_id, twin, request, FALLBACK_ENGINE)
+            note = _fallback_note(wanted, result.get("engine"))
+            if note not in result["summary"]["limitations"]:
+                result["summary"]["limitations"].append(note)
+            return result
     except _sim.UnknownModuleError as exc:
         raise ApiError(404, "NOT_FOUND", "This module does not exist.") from exc
     except ValueError as exc:
