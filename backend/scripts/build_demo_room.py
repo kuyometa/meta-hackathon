@@ -145,6 +145,10 @@ def main() -> int:
         "--place", action="append", default=[], metavar="VIEW:OBJ=KIND:TARGET",
         help="user correction: wall_above / on_top, e.g. view-b-desk:obj_10=on_top:obj_01",
     )  # fmt: skip
+    ap.add_argument(
+        "--size", action="append", default=[], metavar="VIEW:OBJ=AXIS:METRES",
+        help="user correction: one size, e.g. view-b-desk:obj_01=depth:0.35",
+    )  # fmt: skip
     ap.add_argument("--max-calls", type=int, help="refuse beyond this many fal model calls")
     args = ap.parse_args()
 
@@ -216,6 +220,14 @@ def main() -> int:
                 kind, target = what.split(":", 1)
                 place[obj_id] = (kind, target)
         client.app.state.reconstructor.placements = place
+        size: dict[str, dict[str, float]] = {}
+        for spec in args.size:
+            where, what = spec.split("=", 1)
+            sview, obj_id = where.split(":", 1)
+            if sview == view:
+                axis, metres = what.split(":", 1)
+                size.setdefault(obj_id, {})[axis] = float(metres)
+        client.app.state.reconstructor.size_corrections = size
         mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         r = client.post(f"{API}/rooms/analyze", files={"image": (f"{view}.jpg", data, mime)})
         r.raise_for_status()
@@ -265,6 +277,10 @@ def main() -> int:
                 *(
                     {"objectId": k, "yawDeg": v, "note": f"{k} rotated {v:g}° (confirm screen)"}
                     for k, v in yaw.items()
+                ),
+                *(
+                    {"objectId": k, "sizeM": v, "note": f"{k} size {v} (confirm screen)"}
+                    for k, v in size.items()
                 ),
                 *(
                     {"objectId": k, "placement": kind, "target": t, "note": f"{k} {kind} {t}"}

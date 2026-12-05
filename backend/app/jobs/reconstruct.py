@@ -70,6 +70,10 @@ class Reconstructor:
     # "on_top". Applied after the metric step (positions are then metres in the room
     # frame, and the layout fix would otherwise snap them back). Demo build only.
     placements: dict[str, tuple[str, str]] = {}  # noqa: RUF012
+    # User size corrections {objectId: {axis: metres}} in the object's own frame, applied
+    # after the metric step (so they are not rescaled) and before the placements (which
+    # read the corrected size). The back face stays put. Demo build only.
+    size_corrections: dict[str, dict[str, float]] = {}  # noqa: RUF012
 
     def __init__(
         self,
@@ -298,6 +302,7 @@ class Reconstructor:
         for obj in session["objects"]:
             if obj["id"] in corrected:
                 obj["dimensionsM"]["source"] = "user_confirmed"
+        apply_size_corrections(session, self.size_corrections)
         apply_placements(session, self.placements)
         lines = list(report.get("warnings") or [])
         if report.get("scale") is not None:
@@ -437,6 +442,35 @@ def _nearest_wall(obj: dict[str, Any], room: dict[str, Any]) -> str:
     half_w, half_l = room["width"] / 2, room["length"] / 2
     gaps = {"-x": x + half_w, "+x": half_w - x, "-z": z + half_l, "+z": half_l - z}
     return min(gaps, key=gaps.__getitem__)
+
+
+def apply_size_corrections(twin: dict[str, Any], sizes: dict[str, dict[str, float]]) -> set[str]:
+    """Set the listed sizes in metres (in place; the user says "it is shallower"). A new
+    depth keeps the back face where it was, so a unit against the wall stays there; width
+    and height stay centred and floor-based. Returns the ids."""
+    done = set()
+    for obj in twin["objects"]:
+        new = sizes.get(obj["id"])
+        if not new:
+            continue
+        dims = obj["dimensionsM"]
+        unknown = set(new) - {"width", "height", "depth"}
+        if unknown:
+            raise ValueError(f"size {obj['id']}: unknown axis {sorted(unknown)}")
+        if "depth" in new:
+            shift = (new["depth"] - dims["depth"]) / 2  # along the object's +z (its front)
+            yaw = obj["transform"]["rotation"][1]
+            x, y, z = obj["transform"]["position"]
+            obj["transform"]["position"] = [
+                round(x + shift * math.sin(yaw), 4),
+                y,
+                round(z + shift * math.cos(yaw), 4),
+            ]
+        for axis, metres in new.items():
+            dims[axis] = round(float(metres), 4)
+        dims["source"] = "user_confirmed"
+        done.add(obj["id"])
+    return done
 
 
 def apply_placements(twin: dict[str, Any], placements: dict[str, tuple[str, str]]) -> list[str]:
