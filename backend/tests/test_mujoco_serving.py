@@ -163,3 +163,26 @@ def test_shake_runs_get_no_mujoco_extras(settings: Settings, monkeypatch) -> Non
     body = request_for(scanned_session(client), profile={"children": True})
     client.post(f"{API}/modules/earthquake/run", json=body)
     assert seen["engine"] == "physics_shake" and seen["meshes"] == {} and seen["cache_dir"] is None
+
+
+def test_the_coacd_budget_reaches_a_library_that_accepts_it(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict = {}
+    lib = fake_mujoco_library(seen)
+    inner = lib.run_module
+
+    def run_module(module_id, twin, request, *, engine=None, meshes=None, cache_dir=None,
+                   coacd_budget_s=None):  # fmt: skip
+        seen["budget"] = coacd_budget_s
+        return inner(module_id, twin, request, engine=engine, meshes=meshes, cache_dir=cache_dir)
+
+    lib.run_module = run_module
+    monkeypatch.setattr(simulation, "_sim", lib)
+    client = TestClient(
+        create_app(settings.model_copy(update={"safetwin_engine": "physics_mujoco",
+                                               "coacd_budget_s": 180.0}))
+    )  # fmt: skip
+    body = request_for(scanned_session(client), profile={"children": True})
+    client.post(f"{API}/modules/earthquake/run", json=body)
+    assert seen["budget"] == 180.0

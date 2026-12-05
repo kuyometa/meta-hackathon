@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     safetwin_engine: Literal["physics_mujoco", "physics_shake"] | None = None
     # Detection model (ADR-0006, #106): SAM 3.1 by default, SAM 3 as the fallback.
     sam_detector: Literal["sam31", "sam3"] = "sam31"
+    # CoACD time budget per mesh for physics_mujoco (simulation #116). None = the library
+    # default (20 s, for live requests); offline demo builds use 180 s.
+    coacd_budget_s: float | None = None
 
     cors_origins: list[str] = DEFAULT_CORS_ORIGINS
     cors_origin_regex: str | None = DEFAULT_CORS_ORIGIN_REGEX
