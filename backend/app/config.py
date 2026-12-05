@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     # Muse Glimmer, self-hosted on Computer 1 (ADR-0002). Unset -> rule-based fallback.
     glimmer_base_url: str | None = None
     glimmer_model: str | None = None
+    # Live calls are off by default: at ~3.7 tok/s (#13) a full analysis takes minutes.
+    # Recorded analyses (GLIMMER_RECORDINGS_DIR, default DATA_DIR/glimmer) are served as
+    # cached; everything else gets the rule fallback.
+    glimmer_live: bool = False
+    glimmer_timeout_s: float = 20.0
+    glimmer_record_timeout_s: float = 600.0
+    glimmer_max_tokens: int = 1500
+    glimmer_recordings_dir: Path | None = None
     # Meta Model API key (SAM 3.1, #16). Unset -> demo fixture.
     model_api_key: SecretStr | None = None
     # SAM 3D key. Unset -> cached / demo assets.
@@ -71,6 +79,10 @@ class Settings(BaseSettings):
     @property
     def glimmer_enabled(self) -> bool:
         return bool(self.glimmer_base_url and self.glimmer_model)
+
+    @property
+    def recordings_dir(self) -> Path:
+        return self.glimmer_recordings_dir or self.data_dir / "glimmer"
 
     @property
     def sam_enabled(self) -> bool:

@@ -13,6 +13,8 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.fal_sam import FalClient
+from app.adapters.glimmer import GlimmerAttributeModel, GlimmerClient
+from app.agent.recordings import RecordingStore
 from app.api.v1 import router as v1_router
 from app.assets import AssetStore
 from app.attributes import AttributeModel
@@ -40,6 +42,7 @@ def create_app(
     *,
     fal_factory: FalFactory | None = None,
     executor: Executor | None = None,
+    glimmer: GlimmerClient | None = None,
     attribute_model: AttributeModel | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -51,8 +54,23 @@ def create_app(
         redoc_url=None,
     )
     app.state.settings = settings
-    # Glimmer attribute estimates (#56). None until the Glimmer adapter (#28) provides one:
-    # every estimate then comes from the labelled category fallback.
+    # Muse Glimmer (#28): recordings are always served; live calls only with GLIMMER_LIVE.
+    app.state.recordings = RecordingStore(settings.recordings_dir)
+    app.state.glimmer = (
+        glimmer
+        if glimmer is not None
+        else GlimmerClient(
+            settings.glimmer_base_url or "",
+            settings.glimmer_model or "",
+            max_tokens=settings.glimmer_max_tokens,
+        )
+        if settings.glimmer_enabled
+        else None
+    )
+    # Glimmer attribute estimates (#56): live only with GLIMMER_LIVE (minutes per call at
+    # #13's speed); otherwise every estimate comes from the labelled category fallback.
+    if attribute_model is None and app.state.glimmer is not None and settings.glimmer_live:
+        attribute_model = GlimmerAttributeModel(app.state.glimmer)
     app.state.attribute_model = attribute_model
 
     @app.middleware("http")
