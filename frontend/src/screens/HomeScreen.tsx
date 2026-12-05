@@ -10,7 +10,7 @@ export const homeCopy = {
   name: 'SafeTwin AI',
   tagline: 'One scan. Endless scenarios. A safer tomorrow.',
   headline: 'Scan your space. See the risk. Prevent the injury.',
-  sub: 'Scan a room or try the demo. SafeTwin finds what could hurt you or your family — and helps you fix it.',
+  sub: 'Scan a room or try the demo. SafeTwin finds what could hurt you or your family, and helps you fix it.',
   boundary:
     'SafeTwin is a prevention awareness tool. It is not a medical, structural or professional safety assessment.',
   scanCta: 'Scan a room',

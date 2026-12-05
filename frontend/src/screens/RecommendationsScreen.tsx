@@ -15,14 +15,13 @@ import type {
 import { AskAgent } from '../components/agent/AskAgent';
 import { RecommendationCard } from '../components/agent/RecommendationCard';
 import {
-  agentBadges,
   errorText,
   assumptionText,
   interventionFor,
   nameOfTwin,
   verificationOf,
 } from '../components/agent/agentCopy';
-import { EngineBadge, SourceBadge, VerificationBadge } from '../components/badges';
+import { VerificationBadge } from '../components/badges';
 import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -159,13 +158,6 @@ export function Recommendations({
       <Text accessibilityRole="header" style={[typography.title, { color: colors.text }]}>
         {recCopy.title}
       </Text>
-      <View style={styles.row} testID="agent-badges">
-        {agentBadges(analysis.source, analysis.modelRun).map((s) => (
-          <SourceBadge key={s} source={s} />
-        ))}
-        <EngineBadge engine={run.engine} />
-        <SourceBadge source={run.source} />
-      </View>
       <Text style={[typography.headline, { color: colors.text }]}>{analysis.headline}</Text>
 
       <Text accessibilityRole="header" style={[typography.caption, { color: colors.textMuted, fontWeight: '600' }]}>

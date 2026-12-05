@@ -25,11 +25,10 @@ async function setup(api = new MockSafeTwinApi()) {
 }
 
 describe('Recommendations (mock API)', () => {
-  it('shows the analysis with source, engine and verification badges', async () => {
+  it('shows the analysis with verification badges and no source or engine labels', async () => {
     await setup();
-    const badges = within(screen.getByTestId('agent-badges'));
-    expect(badges.getByText('◇ Demo')).toBeOnTheScreen();
-    expect(badges.getByText('⚙ MuJoCo')).toBeOnTheScreen();
+    expect(screen.queryByTestId('agent-badges')).toBeNull();
+    expect(screen.queryByText('⚙ MuJoCo')).toBeNull();
     expect(screen.getByText('Anchor the bookshelf next to the door')).toBeOnTheScreen();
 
     const shelf = within(screen.getByTestId('rec-rec_01'));
@@ -73,7 +72,7 @@ describe('Recommendations (mock API)', () => {
     await fireEvent.changeText(screen.getByLabelText('Your question for the safety agent'), 'Is the bed safe?');
     await fireEvent.press(screen.getByRole('button', { name: 'Ask' }));
     const answer = within(await screen.findByTestId('agent-answer'));
-    expect(answer.getByText('◇ Demo')).toBeOnTheScreen();
+    expect(answer.queryByText('◇ Demo')).toBeNull();
     expect(answer.getByText(/Demo mode: the safety agent is offline/)).toBeOnTheScreen();
     expect(answer.getByText(/not a professional safety/)).toBeOnTheScreen();
   });
@@ -132,10 +131,9 @@ describe('Recommendations on the demo-v2 room (#128)', () => {
 
   it('defaults to the demo room: demo-labelled advice on the Strong run, three fixes', async () => {
     await demoSetup();
-    const badges = within(screen.getByTestId('agent-badges'));
-    expect(badges.getByText('◇ Demo')).toBeOnTheScreen();
-    expect(badges.getByText('⚙ MuJoCo')).toBeOnTheScreen();
-    expect(badges.getByText('◐ Cached run')).toBeOnTheScreen();
+    // No source or engine labels on Agent (the human, #141); verification stays.
+    expect(screen.queryByTestId('agent-badges')).toBeNull();
+    expect(screen.queryByText('◐ Cached run')).toBeNull();
     expect(screen.getByText('Consider anchoring the bookshelf to the wall')).toBeOnTheScreen();
     expect(screen.getByText('Consider keeping the skateboard on the floor')).toBeOnTheScreen();
     expect(within(screen.getByTestId('rec-rec_01')).getByText('✓ Verified')).toBeOnTheScreen();

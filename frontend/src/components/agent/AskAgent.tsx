@@ -5,8 +5,7 @@ import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { AgentAnswer } from '../../api/types';
 import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
-import { SourceBadge } from '../badges';
-import { agentBadges, errorText } from './agentCopy';
+import { errorText } from './agentCopy';
 
 /** "Ask the agent": one question, one answer with its source badge and disclaimer. */
 export function AskAgent({ api, sessionId }: { api: SafeTwinApi; sessionId: string }) {
@@ -64,11 +63,6 @@ export function AskAgent({ api, sessionId }: { api: SafeTwinApi; sessionId: stri
       ) : null}
       {answer ? (
         <View style={styles.answer} testID="agent-answer">
-          <View style={styles.row}>
-            {agentBadges(answer.source, answer.modelRun).map((s) => (
-              <SourceBadge key={s} source={s} />
-            ))}
-          </View>
           <Text style={[typography.body, { color: colors.text }]}>{answer.answer}</Text>
           <Text style={[typography.caption, { color: colors.textMuted }]}>{answer.disclaimer}</Text>
         </View>

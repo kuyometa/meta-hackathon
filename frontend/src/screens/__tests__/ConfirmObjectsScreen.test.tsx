@@ -26,7 +26,7 @@ describe('ConfirmObjects (demo room, mock API)', () => {
     const { api, saved } = await setup();
     for (const o of fixtures.demoRoom.objects) expect(screen.getByText(o.displayName)).toBeOnTheScreen();
     expect(screen.getAllByText('~ Demo values').length).toBe(fixtures.demoRoom.objects.length);
-    expect(screen.getByText('45 kg (about 36–54 kg)')).toBeOnTheScreen();
+    expect(screen.getByText('45 kg (about 36 to 54 kg)')).toBeOnTheScreen();
     expect(screen.getAllByText('Unknown is treated as not anchored.').length).toBeGreaterThan(0);
     // The demo room has a door, so no door prompt.
     expect(screen.queryByText(confirmCopy.doorTitle)).toBeNull();

@@ -65,7 +65,7 @@ describe('CompareRuns', () => {
 
     expect(screen.getByText('Before')).toBeOnTheScreen();
     expect(screen.getByText('After')).toBeOnTheScreen();
-    expect(screen.getAllByText('⚙ MuJoCo')).toHaveLength(2);
+    expect(screen.queryByText('⚙ MuJoCo')).toBeNull(); // no engine/source labels on Compare (#141)
     expect(screen.getAllByText(/^Dresser wobbled .* observed in this scenario$/)).toHaveLength(2);
     expect(screen.getAllByText(/Depends on how full the drawers are/)).toHaveLength(2);
     expect(screen.getByText('the door stays clear in this scenario.')).toBeOnTheScreen();

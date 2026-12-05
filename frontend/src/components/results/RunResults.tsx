@@ -46,7 +46,7 @@ export function RunResults({
   nameOf?: NameOf;
   title?: string;
   /**
-   * false on Simulate: the human asked for no source labels under the replay (#141,
+   * false on Simulate and Compare: the human asked for no source labels there (#141,
    * 2026-12-05; spec change pending with the leader).
    */
   showBadges?: boolean;

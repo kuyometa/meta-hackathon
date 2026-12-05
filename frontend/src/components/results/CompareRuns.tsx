@@ -21,8 +21,8 @@ export function CompareRuns({
   const cleared = diff.blockedRoutesBefore.filter((r) => !diff.blockedRoutesAfter.includes(r));
   return (
     <View style={styles.block}>
-      <RunResults run={comparison.baseline} nameOf={nameOf} title="Before" />
-      <RunResults run={comparison.withInterventions} nameOf={nameOf} title="After" />
+      <RunResults run={comparison.baseline} nameOf={nameOf} title="Before" showBadges={false} />
+      <RunResults run={comparison.withInterventions} nameOf={nameOf} title="After" showBadges={false} />
       <Text style={[typography.headline, { color: colors.text }]} accessibilityRole="header">
         What changed
       </Text>

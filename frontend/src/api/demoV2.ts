@@ -96,14 +96,14 @@ const analysis: SafetyAnalysis = {
   sources: [
     {
       id: 'src_afad_home_preparedness',
-      title: 'AFAD home earthquake preparedness guidance (placeholder — verify title and URL before demo)',
+      title: 'AFAD home earthquake preparedness guidance (placeholder: verify title and URL before demo)',
       publisher: 'AFAD',
       url: null,
       accessedAt: null,
     },
   ],
   followUpQuestion: null,
-  disclaimer: 'Prevention awareness tool — not a professional safety or structural assessment.',
+  disclaimer: 'Prevention awareness tool, not a professional safety or structural assessment.',
   modelRun: { provider: 'fixture', status: 'mock', latencyMs: null },
 };
 
