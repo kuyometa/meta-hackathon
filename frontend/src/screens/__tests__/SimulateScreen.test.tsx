@@ -83,13 +83,13 @@ describe('Simulate (mock API)', () => {
 
   describe('demo-clean Simulate (#141)', () => {
     const debugToggle = () => screen.queryByRole('button', { name: new RegExp(simulateScreenCopy.debug.replace(/[()]/g, '\\$&')) });
-    const dev = (global as unknown as { __DEV__: boolean }).__DEV__;
+    const dev = (globalThis as unknown as { __DEV__: boolean }).__DEV__;
     afterEach(() => {
-      (global as unknown as { __DEV__: boolean }).__DEV__ = dev;
+      (globalThis as unknown as { __DEV__: boolean }).__DEV__ = dev;
     });
 
     it('a release build (__DEV__ false) has no debug toggle, but keeps the source row: room, run and engine', async () => {
-      (global as unknown as { __DEV__: boolean }).__DEV__ = false;
+      (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
       await setup();
       expect(debugToggle()).toBeNull();
       expect(screen.queryByText('WebView viewer')).toBeNull();
