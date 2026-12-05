@@ -7,8 +7,8 @@ The backend imports it.
 
 ## Setup
 
-Python ≥ 3.9. Runtime dependencies: **none** (stdlib only). Dev tools are pinned in
-`requirements-dev.lock`.
+Python ≥ 3.9. Runtime dependencies: **none** (stdlib only). Dev tools (pytest, ruff,
+jsonschema for contract validation in tests) are pinned in `requirements-dev.lock`.
 
 ```bash
 cd simulation
@@ -46,7 +46,46 @@ result = run_physics_shake(
   (`displacement(t)` in m, `acceleration(t)` in m/s²), so playback can shake the room
   in sync with the events.
 
-`run_module()` (the module-aware entry point) arrives with #18.
+### Safety Modules: `run_module()` (#18)
+
+This is the entry point for the backend's module loader. Modules are data in
+`simulation/modules/<id>/module.json` (validated against
+`contracts/schemas/safety-module.schema.json`). Each one is dispatched to its engine,
+and nothing is hard-coded per module.
+
+```python
+from safetwin_sim import run_module, load_module, list_module_ids
+
+list_module_ids()                     # ["earthquake"]
+load_module("earthquake")             # parsed module.json (fresh copy)
+result = run_module("earthquake", room_session, run_request)
+# room_session: contracts/schemas/room-session; run_request: module-run-request
+# -> ModuleRunResult (validates against module-run-result.schema.json), source "engine"
+```
+
+- **Scenario:** a preset `id` without `groundMotion` is completed from the module's
+  presets (Light / Moderate / Strong training shake). A scenario with its own
+  `groundMotion` is used as given and checked by the engine. A missing scenario, or an
+  unknown id without `groundMotion`, raises `InvalidRunRequestError`.
+- **Interventions** must be listed in the module's `interventions`, otherwise
+  `InvalidRunRequestError`. `lower_heavy_items` and `keep_exit_clear` are allowed but not
+  modelled by physics_shake v0. The result states this in `summary.limitations`
+  instead of ignoring them silently.
+- **Errors**, all `ValueError` subclasses:
+
+  | Error | Status |
+  |---|---|
+  | `UnknownModuleError` | 404 |
+  | `InvalidRunRequestError` | 422 |
+  | `UnsupportedEngineError` | 422 |
+  | `PhysicsShakeInputError` | 422 |
+
+- **Determinism:** the same inputs give an identical result, including `runId`. Inputs
+  are not modified.
+- The earthquake `hazardRules[].params` mirror the engine constants. A test keeps them
+  in sync.
+- `sourceRefs` uses `src_afad_home_preparedness`. `contracts/README.md` marks it as a
+  placeholder to verify before the demo.
 
 ### Perception (fal SAM 3 / SAM 3D → twin, ADR-0003, #32)
 
@@ -147,7 +186,10 @@ rotation, local +z = front.
 ```
 simulation/
   pyproject.toml, requirements-dev.lock
+  modules/earthquake/module.json   # Safety Module definitions (data)
   safetwin_sim/            # the package (public names in __init__.py)
+    api.py                 # run_module(), load_module()
     engines/physics_shake.py
-  tests/                   # pytest; small JSON fixtures, no GPU, no downloads
+    perception/            # fal SAM 3 / SAM 3D -> twin, GLB tools
+  tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```

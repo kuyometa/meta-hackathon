@@ -1,0 +1,117 @@
+{
+  "id": "earthquake",
+  "version": "1.0.0",
+  "title": "Earthquake",
+  "status": "available",
+  "engine": "physics_shake",
+  "checks": [
+    "Furniture that may wobble, slide, tip or fall in a training shake",
+    "Exits that a fallen object may block"
+  ],
+  "doesNotCheck": [
+    "Building structure or collapse",
+    "Real earthquake magnitudes or ground acceleration",
+    "Whether furniture is actually anchored"
+  ],
+  "profileInputs": [],
+  "scenarios": [
+    {
+      "id": "shake_training_light_v1",
+      "label": "Light training shake",
+      "durationSec": 5,
+      "groundMotion": {
+        "type": "synthetic_sine",
+        "amplitudeM": 0.012,
+        "frequencyHz": 1.5,
+        "seed": 42
+      }
+    },
+    {
+      "id": "shake_training_medium_v1",
+      "label": "Moderate training shake",
+      "durationSec": 5,
+      "groundMotion": {
+        "type": "synthetic_sine",
+        "amplitudeM": 0.025,
+        "frequencyHz": 1.5,
+        "seed": 42
+      }
+    },
+    {
+      "id": "shake_training_strong_v1",
+      "label": "Strong training shake",
+      "durationSec": 5,
+      "groundMotion": {
+        "type": "synthetic_sine",
+        "amplitudeM": 0.04,
+        "frequencyHz": 1.5,
+        "seed": 42
+      }
+    }
+  ],
+  "interventions": [
+    "anchor_assumed",
+    "move_object",
+    "lower_heavy_items",
+    "keep_exit_clear"
+  ],
+  "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment.",
+  "hazardRules": [
+    {
+      "id": "tip_free_standing",
+      "description": "A free-standing object tips toward its front if the peak training-shake acceleration exceeds g x depth / height (rigid block, least stable direction).",
+      "params": {
+        "g": 9.81
+      }
+    },
+    {
+      "id": "slide_free_standing",
+      "description": "A free-standing object slides if the acceleration exceeds mu x g (Coulomb friction, assumed mu).",
+      "params": {
+        "frictionCoefficient": 0.4
+      }
+    },
+    {
+      "id": "wobble",
+      "description": "An object that neither tips nor slides wobbles above this fraction of its tip threshold.",
+      "params": {
+        "wobbleFraction": 0.5
+      }
+    },
+    {
+      "id": "fall_from_height",
+      "description": "An object whose base is above the floor (e.g. a TV on a stand) that tips is reported as a fall.",
+      "params": {
+        "floorToleranceM": 0.05
+      }
+    },
+    {
+      "id": "exit_obstructed",
+      "description": "A tipped or fallen object whose landing footprint overlaps the approach zone of a floor-level opening blocks that route.",
+      "params": {
+        "approachDepthM": 1.0
+      }
+    },
+    {
+      "id": "anchored_objects_hold",
+      "description": "Objects confirmed as anchored, or with an anchor_assumed intervention, do not move in the scenario.",
+      "params": {}
+    }
+  ],
+  "agent": {
+    "promptId": "earthquake_v1",
+    "tools": [
+      "get_room_summary",
+      "run_module",
+      "get_run_results",
+      "apply_intervention",
+      "compare_runs",
+      "get_sources",
+      "create_recommendation_plan"
+    ],
+    "outputSchema": "SafetyAnalysis.v1"
+  },
+  "sourceRefs": [
+    "src_afad_home_preparedness"
+  ]
+}
