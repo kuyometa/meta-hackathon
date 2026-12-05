@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/module-run-result.schema.json",
+  "type": "object",
+  "properties": {
+    "runId": {
+      "$ref": "common.schema.json#/$defs/runId"
+    },
+    "moduleId": {
+      "$ref": "common.schema.json#/$defs/moduleId"
+    },
+    "engine": {
+      "$ref": "common.schema.json#/$defs/engine"
+    },
+    "source": {
+      "enum": [
+        "engine",
+        "deterministic_demo"
+      ]
+    },
+    "scenario": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/scenarioRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "interventions": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/intervention"
+      },
+      "description": "Echo of the interventions applied."
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "playback": {
+      "type": "object",
+      "properties": {
+        "keyframesUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri-reference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "keyframesUrl"
+      ],
+      "description": "Playback data; format extended by contracts/scene/ (issue #9)."
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "eventCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "findingCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blockedRoutes": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/openingId"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "eventCount",
+        "findingCount",
+        "blockedRoutes",
+        "limitations"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "runId",
+    "moduleId",
+    "engine",
+    "source",
+    "scenario",
+    "interventions",
+    "events",
+    "findings",
+    "playback",
+    "summary"
+  ],
+  "title": "ModuleRunResult (spec §7.5). Same input + seed gives the same result.",
+  "$defs": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "objectId": {
+          "$ref": "common.schema.json#/$defs/objectId"
+        },
+        "event": {
+          "$ref": "common.schema.json#/$defs/eventType"
+        },
+        "timeSec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "severity": {
+          "$ref": "common.schema.json#/$defs/severity"
+        },
+        "evidence": {
+          "const": "engine_observed"
+        },
+        "targetId": {
+          "$ref": "common.schema.json#/$defs/openingId",
+          "description": "For path_obstructed: the blocked opening."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "objectId",
+        "event",
+        "timeSec",
+        "severity",
+        "evidence"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "properties": {
+        "objectId": {
+          "$ref": "common.schema.json#/$defs/objectId"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "common.schema.json#/$defs/severity"
+        },
+        "evidence": {
+          "const": "rule_check"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "objectId",
+        "rule",
+        "severity",
+        "evidence",
+        "detail"
+      ]
+    }
+  }
+}

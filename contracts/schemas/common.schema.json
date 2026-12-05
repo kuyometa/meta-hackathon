@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/common.schema.json",
+  "title": "Common definitions (v1)",
+  "description": "Shared building blocks. Units: meters, seconds, radians. Room frame: see contracts/README.md.",
+  "$defs": {
+    "apiVersion": {
+      "const": "v1"
+    },
+    "sessionId": {
+      "type": "string",
+      "pattern": "^sess_[A-Za-z0-9_-]+$"
+    },
+    "objectId": {
+      "type": "string",
+      "pattern": "^obj_[A-Za-z0-9_-]+$"
+    },
+    "openingId": {
+      "type": "string",
+      "pattern": "^(door|window|opening)_[A-Za-z0-9_-]+$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^run_[A-Za-z0-9_-]+$"
+    },
+    "moduleId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "examples": [
+        "earthquake",
+        "child_safety"
+      ]
+    },
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Optional estimate in [0,1]; not a calibrated probability (spec §7)."
+    },
+    "pipelineSource": {
+      "enum": [
+        "live",
+        "cached",
+        "demo",
+        "fallback"
+      ],
+      "description": "Where a model-derived result came from (spec §9 badges)."
+    },
+    "severity": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "level": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "engine": {
+      "enum": [
+        "physics_shake",
+        "static_rules",
+        "reach_and_path",
+        "smoke_visibility",
+        "water_level"
+      ]
+    },
+    "eventType": {
+      "enum": [
+        "wobble",
+        "slide",
+        "tip",
+        "fall",
+        "path_obstructed"
+      ]
+    },
+    "interventionType": {
+      "enum": [
+        "anchor_assumed",
+        "move_object",
+        "lower_heavy_items",
+        "keep_exit_clear",
+        "cover_socket",
+        "guard_edge",
+        "remove_trip_hazard"
+      ],
+      "description": "Counterfactual assumption applied to a run (spec §7.7), not a claim that a real fix was installed."
+    },
+    "actionType": {
+      "enum": [
+        "anchor",
+        "move_object",
+        "lower_heavy_items",
+        "keep_exit_clear",
+        "cover_socket",
+        "guard_edge",
+        "remove_trip_hazard",
+        "learn_source"
+      ]
+    },
+    "agentToolName": {
+      "enum": [
+        "get_room_summary",
+        "list_modules",
+        "run_module",
+        "get_run_results",
+        "apply_intervention",
+        "compare_runs",
+        "get_sources",
+        "create_recommendation_plan"
+      ]
+    },
+    "intervention": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/interventionType"
+        },
+        "objectId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/objectId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "params": {
+          "type": "object",
+          "description": "Type-specific, e.g. move_object: {\"position\": [x,0,z], \"rotation\": [0,y,0]}."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "objectId"
+      ]
+    },
+    "groundMotion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "synthetic_sine"
+        },
+        "amplitudeM": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.2
+        },
+        "frequencyHz": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "amplitudeM",
+        "frequencyHz",
+        "seed"
+      ],
+      "description": "Synthetic training signal x(t) = A sin(2πft + φ); does not map to magnitude (spec §10)."
+    },
+    "scenario": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "durationSec": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60
+        },
+        "groundMotion": {
+          "$ref": "#/$defs/groundMotion"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "durationSec"
+      ]
+    },
+    "scenarioRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "seed"
+      ]
+    },
+    "modelRun": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "examples": [
+            "sam31-adapter",
+            "glimmer-adapter",
+            "fixture"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "degraded",
+            "mock"
+          ]
+        },
+        "latencyMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "status",
+        "latencyMs"
+      ]
+    }
+  }
+}

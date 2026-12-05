@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/agent-analyze-request.schema.json",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "sessionId": {
+      "$ref": "common.schema.json#/$defs/sessionId"
+    },
+    "moduleId": {
+      "$ref": "common.schema.json#/$defs/moduleId"
+    },
+    "runId": {
+      "$ref": "common.schema.json#/$defs/runId"
+    },
+    "profile": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "sessionId",
+    "moduleId",
+    "runId",
+    "profile"
+  ],
+  "title": "POST /agent/analyze request. The backend loads the twin and run by id (spec §7.6 inputs)."
+}

@@ -1,0 +1,142 @@
+{
+  "apiVersion": "v1",
+  "moduleId": "earthquake",
+  "scenario": {
+    "id": "shake_training_medium_v1",
+    "seed": 42
+  },
+  "baseline": {
+    "runId": "run_demo_eq_baseline",
+    "moduleId": "earthquake",
+    "engine": "physics_shake",
+    "source": "deterministic_demo",
+    "scenario": {
+      "id": "shake_training_medium_v1",
+      "seed": 42
+    },
+    "interventions": [],
+    "events": [
+      {
+        "objectId": "obj_06",
+        "event": "wobble",
+        "timeSec": 0.9,
+        "severity": "low",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "tip",
+        "timeSec": 2.1,
+        "severity": "high",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_03",
+        "event": "fall",
+        "timeSec": 2.4,
+        "severity": "medium",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "path_obstructed",
+        "timeSec": 2.6,
+        "severity": "high",
+        "evidence": "engine_observed",
+        "targetId": "door_01"
+      }
+    ],
+    "findings": [],
+    "playback": {
+      "keyframesUrl": null
+    },
+    "summary": {
+      "eventCount": 4,
+      "findingCount": 0,
+      "blockedRoutes": [
+        "door_01"
+      ],
+      "limitations": [
+        "Simplified model for prevention awareness.",
+        "Synthetic training shake; does not represent a real earthquake magnitude.",
+        "Mass, friction and anchoring are assumptions where not confirmed."
+      ]
+    }
+  },
+  "withInterventions": {
+    "runId": "run_demo_eq_anchored",
+    "moduleId": "earthquake",
+    "engine": "physics_shake",
+    "source": "deterministic_demo",
+    "scenario": {
+      "id": "shake_training_medium_v1",
+      "seed": 42
+    },
+    "interventions": [
+      {
+        "type": "anchor_assumed",
+        "objectId": "obj_01"
+      }
+    ],
+    "events": [
+      {
+        "objectId": "obj_06",
+        "event": "wobble",
+        "timeSec": 0.9,
+        "severity": "low",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_03",
+        "event": "fall",
+        "timeSec": 2.4,
+        "severity": "medium",
+        "evidence": "engine_observed"
+      }
+    ],
+    "findings": [],
+    "playback": {
+      "keyframesUrl": null
+    },
+    "summary": {
+      "eventCount": 2,
+      "findingCount": 0,
+      "blockedRoutes": [],
+      "limitations": [
+        "Simplified model for prevention awareness.",
+        "Synthetic training shake; does not represent a real earthquake magnitude.",
+        "Mass, friction and anchoring are assumptions where not confirmed."
+      ]
+    }
+  },
+  "diff": {
+    "removedEvents": [
+      {
+        "objectId": "obj_01",
+        "event": "tip",
+        "timeSec": 2.1,
+        "severity": "high",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "path_obstructed",
+        "timeSec": 2.6,
+        "severity": "high",
+        "evidence": "engine_observed",
+        "targetId": "door_01"
+      }
+    ],
+    "addedEvents": [],
+    "removedFindings": [],
+    "addedFindings": [],
+    "blockedRoutesBefore": [
+      "door_01"
+    ],
+    "blockedRoutesAfter": []
+  },
+  "assumptions": [
+    "Bookshelf anchoring is assumed (anchor_assumed); this does not confirm a real fix was installed.",
+    "Same module, scenario, seed, engine, profile and room scale; only interventions differ."
+  ]
+}
