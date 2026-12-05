@@ -1,17 +1,22 @@
 // Types for viewer/src/playback.js (plain JS so the page needs no build step).
 import type { GroundShake } from '../../src/viewer/messages';
 
-export declare const POSE_STRIDE: 7;
 export declare function groundDisplacement(
   shake: GroundShake | null | undefined,
   t: number,
 ): [number, number, number];
-export declare function frameCount(poses: ArrayLike<number>): number;
-export declare function samplePose(
-  poses: ArrayLike<number>,
+export declare function sampleVec3(
+  values: ArrayLike<number>,
   fps: number,
   t: number,
   out: number[],
+): number[] | null;
+export declare function sampleQuat(
+  values: ArrayLike<number>,
+  fps: number,
+  t: number,
+  out: number[],
+  o?: number,
 ): number[] | null;
 export declare function slerpInto(
   qa: ArrayLike<number>,

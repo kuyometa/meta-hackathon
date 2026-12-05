@@ -5,9 +5,8 @@
 import { tipAngle, tipDurationSec } from '../scene/motion';
 import { spikeObjects, spikeRoom } from '../scene/spikeTwin';
 import {
-  POSE_STRIDE,
   type GroundShake,
-  type PoseTrackSet,
+  type ViewerPoses,
   type Quat,
   type Vec3,
   type ViewerObject,
@@ -100,6 +99,8 @@ export function spikeViewerRoom(lampMeshUri?: string): {
   return { room: { ...spikeRoom }, objects };
 }
 
+const round5 = (v: number) => Math.round(v * 1e5) / 1e5;
+
 interface TrackSpec {
   objectId: string;
   angle: (t: number) => number;
@@ -112,7 +113,7 @@ interface TrackSpec {
 export function spikePoseTracks(
   fps = SPIKE_FPS,
   durationSec = SPIKE_DURATION_SEC,
-): PoseTrackSet {
+): ViewerPoses {
   const { objects } = spikeViewerRoom();
   const byId = new Map(objects.map((o) => [o.id, o]));
   const shelfTip = tipDurationSec(1.9);
@@ -133,12 +134,14 @@ export function spikePoseTracks(
     const o = byId.get(objectId);
     if (!o) throw new Error(`unknown object ${objectId}`);
     const yaw = 2 * Math.atan2(o.quaternion[1], o.quaternion[3]);
-    const poses = new Array<number>(frames * POSE_STRIDE);
+    const positions: number[] = [];
+    const quaternions: number[] = [];
     for (let i = 0; i < frames; i++) {
       const { position, quaternion } = edgeRockPose(o.position, yaw, o.size.depth, angle(i / fps));
-      poses.splice(i * POSE_STRIDE, POSE_STRIDE, ...position, ...quaternion);
+      positions.push(...position.map(round5));
+      quaternions.push(...quaternion.map(round5));
     }
-    return { objectId, poses: poses.map((v) => Math.round(v * 1e5) / 1e5) };
+    return { objectId, positions, quaternions };
   });
   return { fps, durationSec, ground: spikeGround, tracks };
 }

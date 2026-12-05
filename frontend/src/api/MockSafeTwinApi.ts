@@ -14,6 +14,7 @@ import type {
   ModuleId,
   ModuleRunRequest,
   ModuleRunResult,
+  PosesDocument,
   RoomAnalysis,
   RoomAssets,
   RoomSession,
@@ -26,6 +27,11 @@ export interface MockOptions {
   /** Simulated latency per call, so loading states can be seen. Default 0. */
   latencyMs?: number;
   fixtures?: Fixtures;
+  /**
+   * Bundled meshes the viewer can load offline, keyed by contract `asset.url`
+   * (e.g. data: URIs of the demo-room GLBs). Unlisted relative URLs have no mesh.
+   */
+  meshUris?: Record<string, string>;
 }
 
 /** Deep copy, so callers can never mutate the bundled fixtures. */
@@ -52,10 +58,12 @@ export class MockSafeTwinApi implements SafeTwinApi {
   private readonly latencyMs: number;
   private readonly fx: Fixtures;
   private readonly twins = new Map<SessionId, RoomSession>();
+  private readonly meshUris: Record<string, string>;
 
   constructor(options: MockOptions = {}) {
     this.latencyMs = options.latencyMs ?? 0;
     this.fx = options.fixtures ?? defaultFixtures;
+    this.meshUris = options.meshUris ?? {};
   }
 
   private async respond<T>(value: T): Promise<T> {
@@ -141,6 +149,22 @@ export class MockSafeTwinApi implements SafeTwinApi {
       );
     }
     return this.respond(compare);
+  }
+
+  async getPoses(keyframesUrl: string): Promise<PosesDocument> {
+    const known = [this.fx.runMujoco, this.fx.compareMujoco.baseline, this.fx.compareMujoco.withInterventions]
+      .map((r) => r.playback.keyframesUrl)
+      .filter((u): u is string => typeof u === 'string');
+    if (!known.includes(keyframesUrl)) {
+      throw mockError('not_found', `No demo poses for ${keyframesUrl}`, 404);
+    }
+    // The demo has one synthetic poses.v2 fixture; every demo MuJoCo run plays it.
+    return this.respond(this.fx.poses);
+  }
+
+  assetUri(url: string): string | null {
+    if (this.meshUris[url]) return this.meshUris[url];
+    return /^(https?:|data:)/i.test(url) ? url : null;
   }
 
   async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {

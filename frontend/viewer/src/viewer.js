@@ -1,19 +1,22 @@
-// SafeTwin WebView 3D viewer (#58, ADR-0004 §4). Runs inside react-native-webview.
-// three.js is bundled into the page by viewer/build.mjs, so nothing loads from the network.
+// SafeTwin WebView 3D viewer (#58, #36, ADR-0004 §4). Runs inside react-native-webview.
+// three.js is bundled into the page by viewer/build.mjs, so nothing loads from the network
+// except GLBs the app points at (data: URIs offline, /api/v1/assets/{id} live).
 //
 // Bridge (typed on the RN side in src/viewer/messages.ts):
 //   RN → page: window.__stViewer.receive({ type: 'loadRoom' | 'play' | 'pause' | 'seek', ... })
-//   page → RN: ReactNativeWebView.postMessage(JSON) with type 'ready' | 'loaded' | 'fps' |
-//              'ended' | 'error'
+//   page → RN: ReactNativeWebView.postMessage(JSON) with type 'ready' | 'loaded' | 'mesh' |
+//              'meshesDone' | 'fps' | 'ended' | 'error'
 // Frame and units: contracts/scene (y up, metres, origin at the floor centre, +z front).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { createClock, groundDisplacement, samplePose } from './playback.js';
+import { createClock, groundDisplacement, sampleQuat, sampleVec3 } from './playback.js';
 
 const FPS_WINDOW_MS = 500;
+/** Below this a GLB extent is treated as flat: that axis is not stretched to the box. */
+const MIN_EXTENT_M = 1e-4;
 
 function post(event) {
   const json = JSON.stringify(event);
@@ -66,22 +69,34 @@ resize();
 
 // --- room -------------------------------------------------------------------------------
 
-/** The whole room (floor, walls, objects) moves with the ground shake. */
+/** The whole room (floor, walls, objects) moves with the floor offset. */
 const roomGroup = new THREE.Group();
 scene.add(roomGroup);
 
-/** objectId → { node: Object3D, twin: [7] } */
+/** objectId → { node: Object3D, body: Object3D, twin: [7] } */
 let objects = new Map();
-/** objectId → flat pose array */
+/** objectId → { positions, quaternions } */
 let tracks = new Map();
 let poseFps = 60;
+/** poses.v2 floor offsets (3 per frame), or null. */
+let floorPositions = null;
+/** scene.v1-style parametric shake, used when there are no floor offsets. */
 let ground = null;
+/** Bumped by every loadRoom, so late GLBs from an old room are dropped. */
+let roomGeneration = 0;
 const clock = createClock(0);
 
 function disposeTree(node) {
   node.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
-    if (o.material) [].concat(o.material).forEach((m) => m.dispose());
+    if (o.material) {
+      [].concat(o.material).forEach((m) => {
+        for (const key of Object.keys(m)) {
+          if (m[key] && m[key].isTexture) m[key].dispose();
+        }
+        m.dispose();
+      });
+    }
   });
 }
 
@@ -114,77 +129,154 @@ function makeBox(o) {
   return mesh;
 }
 
+/**
+ * Fits a GLB to the object's box (contracts/README "Mesh scale"): its bounding box is
+ * scaled per axis to `size` and moved so its base-footprint centre is the origin.
+ */
+function fitToSize(model, size) {
+  const box = new THREE.Box3().setFromObject(model);
+  const extent = box.getSize(new THREE.Vector3());
+  const centre = box.getCenter(new THREE.Vector3());
+  model.position.set(-centre.x, -box.min.y, -centre.z);
+  const fitted = new THREE.Group();
+  fitted.add(model);
+  const sx = extent.x > MIN_EXTENT_M ? size.width / extent.x : 1;
+  const sy = extent.y > MIN_EXTENT_M ? size.height / extent.y : 1;
+  const sz = extent.z > MIN_EXTENT_M ? size.depth / extent.z : 1;
+  fitted.scale.set(sx, sy, sz);
+  return fitted;
+}
+
+function countTriangles(node) {
+  let n = 0;
+  node.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    const g = o.geometry;
+    n += (g.index ? g.index.count : g.attributes.position.count) / 3;
+  });
+  return Math.round(n);
+}
+
 const gltfLoader = new GLTFLoader();
 
-async function loadRoom(msg) {
+async function loadMesh(o, generation) {
   const t0 = performance.now();
+  try {
+    const gltf = await gltfLoader.loadAsync(o.mesh.uri);
+    const entry = objects.get(o.id);
+    if (generation !== roomGeneration || !entry) {
+      disposeTree(gltf.scene);
+      return { ok: false, stale: true };
+    }
+    const fitted = fitToSize(gltf.scene, o.size);
+    entry.node.remove(entry.body);
+    disposeTree(entry.body);
+    entry.node.add(fitted);
+    entry.body = fitted;
+    const ms = Math.round(performance.now() - t0);
+    post({ type: 'mesh', objectId: o.id, ok: true, ms, triangles: countTriangles(fitted) });
+    return { ok: true };
+  } catch (err) {
+    if (generation !== roomGeneration) return { ok: false, stale: true };
+    const ms = Math.round(performance.now() - t0);
+    post({ type: 'mesh', objectId: o.id, ok: false, ms });
+    postError('GLB load failed for ' + o.id + ', keeping its box', err && err.message);
+    return { ok: false };
+  }
+}
+
+function loadRoom(msg) {
+  const t0 = performance.now();
+  roomGeneration += 1;
+  const generation = roomGeneration;
   for (const child of [...roomGroup.children]) {
     roomGroup.remove(child);
     disposeTree(child);
   }
   objects = new Map();
   tracks = new Map();
+  floorPositions = null;
   ground = null;
   clock.pause();
   clock.setDuration(0);
 
   addRoomShell(msg.room);
 
-  let meshes = 0;
-  const meshErrors = [];
-  await Promise.all(
-    msg.objects.map(async (o) => {
-      const node = new THREE.Group();
-      node.name = o.id;
-      let body = null;
-      if (o.mesh && o.mesh.uri) {
-        try {
-          const gltf = await gltfLoader.loadAsync(o.mesh.uri);
-          body = gltf.scene; // same frame as the contract: metres, base-footprint origin
-          meshes += 1;
-        } catch (err) {
-          meshErrors.push(o.id);
-          postError('GLB load failed for ' + o.id + ', using its box', err && err.message);
-        }
-      }
-      node.add(body || makeBox(o));
-      const twin = [...o.position, ...o.quaternion];
-      node.position.fromArray(o.position);
-      node.quaternion.fromArray(o.quaternion);
-      roomGroup.add(node);
-      objects.set(o.id, { node, twin });
-    }),
-  );
-
+  // Boxes first, so the room is complete at once; GLBs replace them as they arrive.
+  for (const o of msg.objects) {
+    const node = new THREE.Group();
+    node.name = o.id;
+    const body = makeBox(o);
+    node.add(body);
+    node.position.fromArray(o.position);
+    node.quaternion.fromArray(o.quaternion);
+    roomGroup.add(node);
+    objects.set(o.id, { node, body, twin: [...o.position, ...o.quaternion] });
+  }
+  const withMesh = msg.objects.filter((o) => o.mesh && o.mesh.uri);
   post({
     type: 'loaded',
     ms: Math.round(performance.now() - t0),
     objectCount: objects.size,
-    meshCount: meshes,
-    meshErrors,
+    meshPending: withMesh.length,
   });
+
+  if (withMesh.length === 0) return;
+  // One at a time: keeps peak memory low on phones and lets boxes turn into meshes in order.
+  (async () => {
+    let meshCount = 0;
+    const meshErrors = [];
+    for (const o of withMesh) {
+      const r = await loadMesh(o, generation);
+      if (generation !== roomGeneration) return;
+      if (r.ok) meshCount += 1;
+      else meshErrors.push(o.id);
+    }
+    post({
+      type: 'meshesDone',
+      ms: Math.round(performance.now() - t0),
+      meshCount,
+      meshErrors,
+      triangles: countTriangles(roomGroup),
+      textures: renderer.info.memory.textures,
+    });
+  })().catch((err) => postError('mesh loading failed', err && err.message));
 }
 
 // --- playback ---------------------------------------------------------------------------
 
-const scratch = new Array(7);
+const pos = [0, 0, 0];
+const quat = [0, 0, 0, 1];
 
 function applyPoses(t) {
-  const d = groundDisplacement(ground, t);
-  roomGroup.position.set(d[0], d[1], d[2]);
+  if (floorPositions) {
+    sampleVec3(floorPositions, poseFps, t, pos);
+    roomGroup.position.set(pos[0], pos[1], pos[2]);
+  } else {
+    const d = groundDisplacement(ground, t);
+    roomGroup.position.set(d[0], d[1], d[2]);
+  }
   for (const [id, { node, twin }] of objects) {
-    const poses = tracks.get(id);
-    const p = poses ? samplePose(poses, poseFps, t, scratch) : twin;
-    if (!p) continue;
-    node.position.set(p[0], p[1], p[2]);
-    node.quaternion.set(p[3], p[4], p[5], p[6]);
+    const track = tracks.get(id);
+    if (track && sampleVec3(track.positions, poseFps, t, pos) && sampleQuat(track.quaternions, poseFps, t, quat)) {
+      node.position.set(pos[0], pos[1], pos[2]);
+      node.quaternion.set(quat[0], quat[1], quat[2], quat[3]);
+    } else {
+      node.position.set(twin[0], twin[1], twin[2]);
+      node.quaternion.set(twin[3], twin[4], twin[5], twin[6]);
+    }
   }
 }
 
 function setPoses(set) {
   poseFps = set.fps;
+  floorPositions = set.floor && set.floor.length >= 3 ? set.floor : null;
   ground = set.ground || null;
-  tracks = new Map(set.tracks.map((tr) => [tr.objectId, tr.poses]));
+  tracks = new Map(
+    set.tracks.map((tr) => [tr.objectId, { positions: tr.positions, quaternions: tr.quaternions }]),
+  );
+  const unknown = set.tracks.filter((tr) => !objects.has(tr.objectId)).map((tr) => tr.objectId);
+  if (unknown.length) postError('tracks for objects not in the room', unknown.join(', '));
   clock.setDuration(set.durationSec);
   clock.seek(0);
 }
@@ -193,7 +285,7 @@ function receive(msg) {
   try {
     switch (msg && msg.type) {
       case 'loadRoom':
-        loadRoom(msg).catch((err) => postError('loadRoom failed', err && err.message));
+        loadRoom(msg);
         break;
       case 'play':
         if (msg.poses) setPoses(msg.poses);

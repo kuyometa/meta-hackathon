@@ -1,7 +1,8 @@
 import {
   createClock,
   groundDisplacement,
-  samplePose,
+  sampleQuat,
+  sampleVec3,
 } from '../../../viewer/src/playback';
 import { spikeGround } from '../syntheticPoses';
 
@@ -19,31 +20,36 @@ describe('viewer playback maths', () => {
     expect(z).toBe(0);
   });
 
-  it('lerps position and slerps rotation between frames', () => {
+  it('lerps position and slerps rotation between frames (poses.v2 layout)', () => {
     // Two frames at 2 fps: origin/identity → (1, 0, 0) rotated 90° about y.
-    const poses = [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, S, 0, S];
-    const out = new Array(7);
-    samplePose(poses, 2, 0.25, out);
-    expect(out[0]).toBeCloseTo(0.5);
+    const positions = [0, 0, 0, 1, 0, 0];
+    const quaternions = [0, 0, 0, 1, 0, S, 0, S];
+    const p = sampleVec3(positions, 2, 0.25, [0, 0, 0]);
+    expect(p?.[0]).toBeCloseTo(0.5);
+    const q = sampleQuat(quaternions, 2, 0.25, [0, 0, 0, 1]);
     // Halfway = 45° about y.
-    expect(out[4]).toBeCloseTo(Math.sin(Math.PI / 8));
-    expect(out[6]).toBeCloseTo(Math.cos(Math.PI / 8));
+    expect(q?.[1]).toBeCloseTo(Math.sin(Math.PI / 8));
+    expect(q?.[3]).toBeCloseTo(Math.cos(Math.PI / 8));
   });
 
-  it('clamps to the first and last frame', () => {
-    const poses = [0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 1];
-    const out = new Array(7);
-    expect(samplePose(poses, 10, -1, out)?.[0]).toBe(0);
-    expect(samplePose(poses, 10, 5, out)?.[0]).toBe(2);
-    expect(samplePose([], 10, 0, out)).toBeNull();
+  it('holds frame 0 before the start and the last frame after the end', () => {
+    const positions = [0, 0, 0, 2, 0, 0];
+    expect(sampleVec3(positions, 10, -1, [0, 0, 0])?.[0]).toBe(0);
+    expect(sampleVec3(positions, 10, 5, [0, 0, 0])?.[0]).toBe(2);
+    expect(sampleVec3([], 10, 0, [0, 0, 0])).toBeNull();
+    expect(sampleQuat([], 10, 0, [0, 0, 0, 1])).toBeNull();
   });
 
   it('takes the short way round for opposite-sign quaternions', () => {
     // q and −q are the same rotation; the midpoint must stay that rotation.
-    const poses = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, -1];
-    const out = new Array(7);
-    samplePose(poses, 1, 0.5, out);
-    expect(Math.abs(out[6])).toBeCloseTo(1);
+    const q = sampleQuat([0, 0, 0, 1, 0, 0, 0, -1], 1, 0.5, [0, 0, 0, 1]);
+    expect(Math.abs(q?.[3] ?? 0)).toBeCloseTo(1);
+  });
+
+  it('writes at an offset', () => {
+    const out = [9, 9, 9, 0, 0, 0, 0];
+    sampleQuat([0, 0, 0, 1], 60, 0, out, 3);
+    expect(out).toEqual([9, 9, 9, 0, 0, 0, 1]);
   });
 
   it('clock plays, clamps frame gaps, ends and replays', () => {

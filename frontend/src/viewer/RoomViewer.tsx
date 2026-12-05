@@ -9,16 +9,17 @@ import { VIEWER_HTML } from '../../viewer/dist/viewerBundle';
 import {
   commandScript,
   parseViewerEvent,
-  type PoseTrackSet,
   type ViewerCommand,
   type ViewerEvent,
   type ViewerObject,
+  type ViewerPoses,
   type ViewerRoom,
 } from './messages';
+import { isAllowedViewerNavigation, VIEWER_BASE_URL } from './navigation';
 
 export interface RoomViewerHandle {
   loadRoom(room: ViewerRoom, objects: ViewerObject[]): void;
-  play(poses?: PoseTrackSet): void;
+  play(poses?: ViewerPoses): void;
   pause(): void;
   seek(t: number): void;
 }
@@ -27,9 +28,6 @@ interface Props {
   ref?: Ref<RoomViewerHandle>;
   onEvent?: (event: ViewerEvent) => void;
 }
-
-// A real origin (not about:blank) so blob: module URLs resolve on both platforms.
-const BASE_URL = 'https://localhost/';
 
 // react-native-webview defaults its extra-props parameter to `undefined`, which makes
 // the props type `never` under this TypeScript version; pass an empty props type.
@@ -77,8 +75,9 @@ export function RoomViewer({ ref, onEvent }: Props) {
     <WebView<NoExtraProps>
       ref={webview}
       style={styles.fill}
-      source={{ html: VIEWER_HTML, baseUrl: BASE_URL }}
+      source={{ html: VIEWER_HTML, baseUrl: VIEWER_BASE_URL }}
       originWhitelist={['*']}
+      onShouldStartLoadWithRequest={(req) => isAllowedViewerNavigation(req.url)}
       onMessage={onMessage}
       onError={(e) => onEvent?.({ type: 'error', message: 'WebView error', detail: e.nativeEvent.description })}
       onContentProcessDidTerminate={() => {
