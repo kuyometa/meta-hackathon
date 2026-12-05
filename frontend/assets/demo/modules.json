@@ -1,0 +1,188 @@
+{
+  "apiVersion": "v1",
+  "modules": [
+    {
+      "id": "earthquake",
+      "version": "1.0.0",
+      "title": "Earthquake",
+      "status": "available",
+      "engine": "physics_shake",
+      "checks": [
+        "Furniture that may wobble, slide, tip or fall in a training shake",
+        "Exits that a fallen object may block"
+      ],
+      "doesNotCheck": [
+        "Building structure or collapse",
+        "Real earthquake magnitudes or ground acceleration",
+        "Whether furniture is actually anchored"
+      ],
+      "profileInputs": [],
+      "scenarios": [
+        {
+          "id": "shake_training_light_v1",
+          "label": "Light training shake",
+          "durationSec": 5,
+          "groundMotion": {
+            "type": "synthetic_sine",
+            "amplitudeM": 0.012,
+            "frequencyHz": 1.5,
+            "seed": 42
+          }
+        },
+        {
+          "id": "shake_training_medium_v1",
+          "label": "Moderate training shake",
+          "durationSec": 5,
+          "groundMotion": {
+            "type": "synthetic_sine",
+            "amplitudeM": 0.025,
+            "frequencyHz": 1.5,
+            "seed": 42
+          }
+        },
+        {
+          "id": "shake_training_strong_v1",
+          "label": "Strong training shake",
+          "durationSec": 5,
+          "groundMotion": {
+            "type": "synthetic_sine",
+            "amplitudeM": 0.04,
+            "frequencyHz": 1.5,
+            "seed": 42
+          }
+        }
+      ],
+      "interventions": [
+        "anchor_assumed",
+        "move_object",
+        "lower_heavy_items",
+        "keep_exit_clear"
+      ],
+      "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
+    },
+    {
+      "id": "child_safety",
+      "version": "1.0.0",
+      "title": "Child Safety",
+      "status": "coming_soon",
+      "engine": "static_rules",
+      "checks": [
+        "Objects within reach for the child's age",
+        "Sharp edges, reachable sockets, unstable TVs, small objects, open windows"
+      ],
+      "doesNotCheck": [
+        "Child development or health",
+        "Whether a child will be injured"
+      ],
+      "profileInputs": [
+        {
+          "key": "childAgeYears",
+          "label": "Child age (years)",
+          "type": "integer",
+          "min": 0,
+          "max": 12,
+          "required": true
+        }
+      ],
+      "scenarios": [],
+      "interventions": [
+        "anchor_assumed",
+        "move_object",
+        "cover_socket",
+        "guard_edge"
+      ],
+      "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
+    },
+    {
+      "id": "elderly",
+      "version": "1.0.0",
+      "title": "Elderly / Fall Prevention",
+      "status": "coming_soon",
+      "engine": "static_rules",
+      "checks": [
+        "Rug and cable trip hazards",
+        "Narrow passages",
+        "High-shelf reach"
+      ],
+      "doesNotCheck": [
+        "Personal fall-risk scoring or any clinical assessment"
+      ],
+      "profileInputs": [],
+      "scenarios": [],
+      "interventions": [
+        "remove_trip_hazard",
+        "move_object",
+        "keep_exit_clear"
+      ],
+      "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
+    },
+    {
+      "id": "accessibility",
+      "version": "1.0.0",
+      "title": "Accessibility",
+      "status": "coming_soon",
+      "engine": "reach_and_path",
+      "checks": [
+        "Door clearance, turning space and path width"
+      ],
+      "doesNotCheck": [
+        "Building code compliance"
+      ],
+      "profileInputs": [],
+      "scenarios": [],
+      "interventions": [],
+      "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
+    },
+    {
+      "id": "fire",
+      "version": "1.0.0",
+      "title": "Fire",
+      "status": "coming_soon",
+      "engine": "smoke_visibility",
+      "checks": [
+        "Exit visibility and blocked routes in a training scenario"
+      ],
+      "doesNotCheck": [
+        "Fire or smoke physics"
+      ],
+      "profileInputs": [],
+      "scenarios": [],
+      "interventions": [],
+      "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
+    },
+    {
+      "id": "flood",
+      "version": "1.0.0",
+      "title": "Flood",
+      "status": "coming_soon",
+      "engine": "water_level",
+      "checks": [
+        "Items below a chosen water level"
+      ],
+      "doesNotCheck": [
+        "Flood prediction"
+      ],
+      "profileInputs": [],
+      "scenarios": [],
+      "interventions": [],
+      "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
+    },
+    {
+      "id": "workplace",
+      "version": "1.0.0",
+      "title": "Workplace",
+      "status": "coming_soon",
+      "engine": "static_rules",
+      "checks": [
+        "Falling materials and blocked aisles"
+      ],
+      "doesNotCheck": [
+        "Occupational safety certification"
+      ],
+      "profileInputs": [],
+      "scenarios": [],
+      "interventions": [],
+      "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
+    }
+  ]
+}

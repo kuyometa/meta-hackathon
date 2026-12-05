@@ -1,0 +1,19 @@
+{
+  "apiVersion": "v1",
+  "jobId": "job_demo_01",
+  "sessionId": "sess_demo_01",
+  "status": "running",
+  "stage": "reconstructing",
+  "progress": 0.45,
+  "objectsTotal": 7,
+  "objectsDone": 3,
+  "source": "live",
+  "modelRun": {
+    "provider": "fal-sam3d-adapter",
+    "status": "ok",
+    "latencyMs": null
+  },
+  "result": null,
+  "error": null,
+  "warnings": []
+}
