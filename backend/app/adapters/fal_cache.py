@@ -33,9 +33,13 @@ class CachingFal:
         self._dir = cache_dir
         self.hits = 0
         self.misses = 0
+        self.detector = getattr(inner, "detector", None)
 
     def detect(self, image_uri: str, prompt: str) -> dict[str, Any]:
-        path = self._dir / f"sam3_{_h(image_uri, prompt)}.json"
+        # Clients without a version are the single-mask SAM 3 requests of #35/#79.
+        version = getattr(self._inner, "detect_version", None)
+        parts = (image_uri, prompt) if version is None else (version, image_uri, prompt)
+        path = self._dir / f"sam3_{_h(*parts)}.json"
         return self._json(path, lambda: self._inner.detect(image_uri, prompt))
 
     def reconstruct(self, image_uri: str, mask_urls: list[str]) -> dict[str, Any]:

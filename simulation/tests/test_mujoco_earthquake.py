@@ -262,3 +262,42 @@ def test_falling_wardrobe_lands_on_its_neighbour(side_label, expected):
     assert hits and hits[0]["objectId"] == "obj_01"
     assert hits[0]["targetId"] in {"obj_02", "obj_03"}
     assert "tip" in kinds(result, "obj_01")
+
+
+def test_contacts_with_a_rug_are_not_collide_events():
+    """#105: a toppling object that lands on a rug did not 'collide' with it."""
+    rug = _obj("obj_02", "rug", (1.2, 0.01, 1.2), 0.9, mass=2)
+    rug2 = _obj("obj_03", "rug", (1.2, 0.01, 1.2), -0.9, mass=2)
+    room = {
+        "room": {"dimensionsM": {"width": 5, "length": 5, "height": 2.6}},
+        "openings": [],
+        "objects": [_obj("obj_01", "wardrobe", (0.6, 1.8, 0.25), 0.0, yaw=math.pi / 2), rug, rug2],
+    }
+    scenario = copy.deepcopy(REQUEST["scenario"])
+    scenario["motion"].update(peakFloorAccelG=0.8, azimuthDeg=0)
+    result, _ = run_physics_mujoco(room, scenario, [], mass_sensitivity=False)
+    assert "tip" in kinds(result, "obj_01")
+    assert not [e for e in result["events"] if e["event"] == "collide"]
+
+
+def test_coacd_budget_reaches_physics_prep(monkeypatch):
+    """#105: offline builds pass a longer CoACD budget; live requests keep the default."""
+    from safetwin_sim.engines.physics_mujoco import room_run
+
+    seen = []
+    real = room_run.prepare_room
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("budget_s"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(room_run, "prepare_room", spy)
+    room = {
+        "room": {"dimensionsM": {"width": 4, "length": 4, "height": 2.6}},
+        "openings": [],
+        "objects": [_obj("obj_01", "dresser", (0.8, 0.9, 0.45), 0.0)],
+    }
+    scenario = copy.deepcopy(REQUEST["scenario"])
+    run_physics_mujoco(room, scenario, [], mass_sensitivity=False, coacd_budget_s=180.0)
+    run_physics_mujoco(room, scenario, [], mass_sensitivity=False)
+    assert seen == [180.0, None]

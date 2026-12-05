@@ -76,10 +76,47 @@ def test_mujoco_story_in_the_stored_runs():
     assert doc["baseline"] == load(ROOM_DIR / "earthquake.run.mujoco.json")
 
 
+MAIN_EVENTS = {"tip", "fall", "path_obstructed"}
+
+
+def main_hazards(doc):
+    """What the demo shows, without cross-machine float noise (#105, leader decision):
+    tip / fall / path_obstructed events, blocked routes and verifier statuses per run;
+    run id, object ids and frame count for poses."""
+    if "tracks" in doc:  # poses.v2
+        return {
+            "runId": doc["runId"],
+            "objects": sorted(t["objectId"] for t in doc["tracks"]),
+            "frameCount": doc["frameCount"],
+        }
+    runs = (
+        {"baseline": doc["baseline"], "after": doc["withInterventions"]}
+        if "baseline" in doc
+        else {"run": doc}
+    )
+    return {
+        name: {
+            "runId": run["runId"],
+            "events": sorted(
+                (e["objectId"], e["event"], e.get("targetId") or "")
+                for e in run["events"]
+                if e["event"] in MAIN_EVENTS
+            ),
+            "blockedRoutes": sorted(run["summary"]["blockedRoutes"]),
+            "verification": {v["objectId"]: v["status"] for v in run.get("verification") or []},
+        }
+        for name, run in runs.items()
+    }
+
+
 @pytest.mark.skipif(importlib.util.find_spec("mujoco") is None, reason="mujoco not installed")
 def test_mujoco_fixtures_are_current(script, tmp_path_factory):
-    """Regenerates every file (CoACD on 9 meshes: ~25 s cold) and compares byte for byte."""
+    """Regenerates every file (CoACD on 9 meshes, 180 s budget: ~25 s cold here) and
+    compares the main hazards, not bytes: low-severity events and float details differ
+    between machines (#105: Computer 1 vs Computer 3), and that is no regression.
+    ``scripts/make_scanned_fixtures.py --check`` still does the byte comparison."""
     cache = tmp_path_factory.getbasetemp().parent / "safetwin-coacd-test"
     docs = script.generate(cache)
     for path, doc in docs.items():
-        assert path.read_text(encoding="utf-8") == script.dump(doc), path.name
+        committed = json.loads(path.read_text(encoding="utf-8"))
+        assert main_hazards(doc) == main_hazards(committed), path.name

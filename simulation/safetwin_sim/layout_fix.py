@@ -34,6 +34,14 @@ Rules (room frame from contracts/README.md: y up, ``position`` = base-footprint 
    the engines treat it as fixed, and it never takes part in the floor snap or the
    overlap pass (that is what removes the bookshelf / air-conditioner overlap of #35).
 
+4. **Objects resting on others** (#105, a user correction). An object with
+   ``attributes.supportedBy`` naming another floor object rests on that object's top:
+   ``position.y`` = the supporter's top after the floor snap, its x/z offset to the
+   supporter is kept (it moves with it in the overlap pass), and it takes no part in the
+   floor snap or the overlap pass. There is no automatic detection (that is a
+   post-hackathon follow-up). The engines treat it as an elevated free body, so it can
+   fall in the shake. Moves: ``reason`` ``supported``.
+
 The function is pure: same input, same output. Units: meters.
 """
 
@@ -78,7 +86,8 @@ def fix_layout(
     """Return ``{"objects": corrected copy, "moves": [...], "warnings": [...]}``.
 
     Each move is ``{"objectId", "axis": "x" | "y" | "z", "deltaM", "reason"}`` with
-    ``reason`` ``floor_snap``, ``overlap`` or ``wall_mount``. The input is not modified.
+    ``reason`` ``floor_snap``, ``overlap``, ``wall_mount`` or ``supported``. The input is
+    not modified.
     """
     walls = set(wall_labels)
     fixed = [copy.deepcopy(dict(o)) for o in objects]
@@ -86,6 +95,18 @@ def fix_layout(
     warnings: List[str] = []
 
     floor = [o for o in fixed if not _is_wall(o, walls)]
+    by_id = {o.get("id"): o for o in floor}
+    resting = []
+    for obj in floor:
+        sup = by_id.get((obj.get("attributes") or {}).get("supportedBy"))
+        if sup is not None and sup is not obj:
+            resting.append((obj, sup))
+    resting = [(o, sup) for o, sup in resting if all(sup is not r for r, _ in resting)]
+    offsets = {
+        id(o): (_position(o)[0] - _position(sup)[0], _position(o)[2] - _position(sup)[2])
+        for o, sup in resting
+    }
+    floor = [o for o in floor if id(o) not in offsets]
     solid = [o for o in floor if str(o.get("label", "")) not in FLOOR_COVERING_LABELS]
     if mount_walls and _room_half_extents(room_dimensions) is not None:
         ceiling = ceiling_m if ceiling_m is not None else (room_dimensions or {}).get("height")
@@ -119,6 +140,17 @@ def fix_layout(
                     moved = True
         if not moved:
             break
+
+    # 4. Objects resting on others, onto the supporter's top at their x/z offset.
+    for obj, sup in resting:
+        position, base = _position(obj), _position(sup)
+        dx, dz = offsets[id(obj)]
+        top = base[1] + float(sup["dimensionsM"]["height"])
+        for axis, value in ((0, base[0] + dx), (1, top), (2, base[2] + dz)):
+            if abs(value - position[axis]) > EPS:
+                moves.append(_move(obj["id"], "xyz"[axis], value - position[axis], "supported"))
+                position[axis] = value
+        obj.setdefault("attributes", {})["heightFromFloorM"] = round(top, 4)
 
     remaining = [
         (solid[i]["id"], solid[j]["id"])

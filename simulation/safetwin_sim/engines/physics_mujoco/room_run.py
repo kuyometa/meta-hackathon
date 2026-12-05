@@ -27,7 +27,9 @@ are reporting choices for the app, not physical constants:
 * ``slide``: no tip, base centre moved ``SLIDE_M`` (5 cm) or more relative to the floor.
 * ``wobble``: neither, but tilt above ``WOBBLE_TILT_RAD`` (0.5°) or base moved > 1 cm.
 * ``collide``: two objects touch that did not touch after settling. Reported once per
-  pair, on the object that had moved more, with ``targetId`` the other one.
+  pair, on the object that had moved more, with ``targetId`` the other one. Contacts
+  with a floor covering (``FLOOR_COVERING_LABELS``: rug, carpet, mat) are not events:
+  landing on or brushing a rug is no hazard (#105, view B's chairs on the rug).
 * ``on_bed``: like ``collide``, but the target is a bed and the object tipped or fell.
   It replaces the ``collide`` event for that pair.
 * ``path_obstructed``: at the end of the run the object's floor footprint overlaps the
@@ -66,6 +68,7 @@ import numpy as np
 from safetwin_sim.api import PhysicsMujocoInputError
 from safetwin_sim.engines import physics_shake as ps
 from safetwin_sim.engines.physics_mujoco.shake_table import TIMESTEP_S, FloorMotion, G
+from safetwin_sim.layout_fix import FLOOR_COVERING_LABELS
 from safetwin_sim.physics_prep import prepare_room
 from safetwin_sim.physics_prep.mesh import MeshSource
 from safetwin_sim.verifier import LIMITATIONS as VERIFIER_LIMITATIONS
@@ -132,12 +135,14 @@ def run_physics_mujoco(
     meshes: Optional[Mapping[str, MeshSource]] = None,
     cache_dir: Optional[Path] = None,
     mass_sensitivity: bool = True,
+    coacd_budget_s: Optional[float] = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Run the earthquake module on MuJoCo. Returns ``(ModuleRunResult, poses.v2)``.
 
     ``meshes`` maps object ids to their normalized GLB (bytes or path); objects without
     one are boxes. ``cache_dir`` holds the CoACD hull cache (#54).
     ``mass_sensitivity`` runs the verifier's ±20% mass re-runs (3 runs in total).
+    ``coacd_budget_s`` is the CoACD time budget per mesh (``None``: ``BUDGET_S``, 20 s).
     """
     interventions = [dict(i) for i in interventions]
     motion, duration = floor_motion(scenario)
@@ -154,6 +159,7 @@ def run_physics_mujoco(
         cache_dir=cache_dir,
         export_poses=True,
         run_id=run_id,
+        coacd_budget_s=coacd_budget_s,
     )
 
     rerun = None
@@ -169,6 +175,7 @@ def run_physics_mujoco(
                 anchored=anchored,
                 cache_dir=cache_dir,
                 export_poses=False,
+                coacd_budget_s=coacd_budget_s,
             ).outcomes
 
     acceleration = FloorAcceleration.from_function(
@@ -348,9 +355,11 @@ def simulate_room(
     cache_dir: Optional[Path] = None,
     export_poses: bool = True,
     run_id: str = "run_unsaved",
+    coacd_budget_s: Optional[float] = None,
 ) -> RoomRun:
     """Settle, shake and record one room. Events and (optionally) ``poses.v2``."""
-    prepared = prepare_room(twin, meshes, anchored_ids=anchored, cache_dir=cache_dir)
+    budget = {} if coacd_budget_s is None else {"budget_s": coacd_budget_s}
+    prepared = prepare_room(twin, meshes, anchored_ids=anchored, cache_dir=cache_dir, **budget)
     model = mujoco.MjModel.from_xml_string(prepared["mjcf"])
     data = mujoco.MjData(model)
     jx, jz = model.joint("floor_x"), model.joint("floor_z")
@@ -494,6 +503,8 @@ def simulate_room(
             outcome[b.object_id] = "no_tip"  # welded: listed for the verifier's note
     labels = {b.object_id: b.label for b in bodies}
     for (a, c), (t, _) in sorted(contact_first.items(), key=lambda kv: (kv[1][0], kv[0])):
+        if labels.get(a) in FLOOR_COVERING_LABELS or labels.get(c) in FLOOR_COVERING_LABELS:
+            continue
         mover, other = _mover(a, c, toppled, moved)
         if mover is None:
             continue

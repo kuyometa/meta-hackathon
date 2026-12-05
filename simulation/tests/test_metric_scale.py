@@ -165,6 +165,41 @@ def test_wall_items_take_the_wall_nearest_to_the_furniture_not_the_room_box():
     assert frame["rotation"][1] == pytest.approx(-math.pi / 2)  # facing into the room
 
 
+def test_a_wall_set_by_the_user_is_kept():
+    """#105 view B: the user puts the AC on the back wall above the bookshelf."""
+    objects = [
+        obj("obj_01", "desk", PRIORS["desk"], (0.9, 0, 0.3)),
+        obj("obj_02", "bookshelf", (0.8, 1.6, 0.4), (0.9, 0, -0.9)),
+        obj("obj_03", "office_chair", PRIORS["office_chair"], (-0.8, 0, -0.2)),
+        obj(
+            "obj_04",
+            "air_conditioner",
+            (0.85, 0.3, 0.24),
+            (1.35, 2.1, -0.9),  # nearest side: +x
+            attributes={"mount": "wall", "wall": "-z"},
+        ),
+    ]
+    out, room, _ = apply_metric_scale(objects, ROOM, PRIORS)
+    assert {o["id"]: o["attributes"].get("wall") for o in out}["obj_04"] == "-z"
+    fixed = {o["id"]: o for o in fix_layout(out, room["dimensionsM"])["objects"]}
+    ac = fixed["obj_04"]["transform"]
+    assert ac["position"][2] == pytest.approx(-room["dimensionsM"]["length"] / 2 + 0.12, abs=0.01)
+
+
+def test_standard_furniture_clamps_height_only_and_doors_every_axis():
+    objects = [
+        obj("obj_01", "bed", PRIORS["bed"], (-1.0, 0, 0)),
+        obj("obj_02", "bookshelf", (0.8, 1.9, 0.5), (1.0, 0, 0)),  # deep, seen at an angle
+        obj("obj_03", "office_chair", PRIORS["office_chair"], (0, 0, 0.5)),
+        obj("obj_04", "door", (0.39, 1.0, 0.11), (1.5, 0, 1.0)),  # half-visible door
+    ]
+    out, _, report = apply_metric_scale(objects, ROOM, PRIORS)
+    by_id = {o["id"]: o["dimensionsM"] for o in out}
+    assert by_id["obj_02"]["depth"] == 0.5  # plausible: no mesh stretch
+    assert (by_id["obj_04"]["width"], by_id["obj_04"]["height"]) == (0.9, 2.0)
+    assert {c["objectId"] for c in report["clamped"]} == {"obj_04"}
+
+
 # --- Openings ----------------------------------------------------------------------------
 
 

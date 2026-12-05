@@ -333,6 +333,8 @@ def with_door(fal: FakeFal) -> FakeFal:
     curtain = copy.deepcopy(fal._by_prompt["curtain"])
     door = {**curtain, "prompt": "door", "glbUrl": "https://v3.fal.media/files/door.glb"}
     door["sam3"]["masks"] = [{**door["sam3"]["masks"][0], "url": "https://v3.fal.media/door.png"}]
+    for item in door["sam3"].get("metadata") or []:  # its own place in the photo
+        item["box"] = [0.95, 0.5, 0.08, 0.9]
     fal._by_prompt["door"] = door
     RECORDED_WITH_DOOR = [*RECORDED["objects"], door]
     fal.reconstruct = lambda image_uri, mask_urls: _reconstruct(fal, mask_urls, RECORDED_WITH_DOOR)
@@ -411,3 +413,153 @@ def test_a_single_mask_uses_the_combined_model(settings: Settings) -> None:
     job = run_job(settings, fal, [*PROMPTS, "door"])
     assert [o["kind"] for o in job["result"]["openings"]] == ["door"]
     assert not any("meshes were made" in w for w in job["warnings"])
+
+
+# --- #106: every instance, de-dup across labels, SAM 3.1 label ----------------------------------
+
+
+def _det(label: str, score: float, box: tuple[float, float, float, float]) -> dict:
+    x, y, w, h = box
+    return {
+        "label": label,
+        "confidence": score,
+        "bbox2d": {"x": x, "y": y, "width": w, "height": h},
+    }
+
+
+def test_dedupe_keeps_one_per_instance_and_the_order() -> None:
+    from app.jobs.reconstruct import dedupe
+
+    found = [
+        (_det("chair", 0.95, (0.40, 0.46, 0.12, 0.28)), "m1"),  # = the armchair below
+        (_det("chair", 0.80, (0.10, 0.50, 0.10, 0.25)), "m2"),  # a second, separate chair
+        (_det("armchair", 0.71, (0.40, 0.46, 0.12, 0.28)), "m3"),
+        (_det("desk", 0.90, (0.60, 0.60, 0.30, 0.20)), "m4"),
+    ]
+    assert [url for _, url in dedupe(found)] == ["m1", "m2", "m4"]
+
+
+def test_every_instance_of_a_prompt_becomes_an_object(settings: Settings) -> None:
+    fal = FakeFal()
+    sofa = fal._by_prompt["sofa"]
+    second = copy.deepcopy(sofa)
+    second["glbUrl"] = "https://v3.fal.media/files/sofa2.glb"
+    second["sam3"]["masks"][0]["url"] = "https://v3.fal.media/sofa2.png"
+    second["sam3"]["metadata"][0]["box"] = [0.15, 0.7, 0.2, 0.2]
+    both = {
+        "metadata": [sofa["sam3"]["metadata"][0], {**second["sam3"]["metadata"][0], "index": 1}],
+        "masks": [sofa["sam3"]["masks"][0], second["sam3"]["masks"][0]],
+    }
+    objects = [*RECORDED["objects"], second]
+    fal.detect = lambda image_uri, prompt: (
+        both if prompt == "sofa" else FakeFal().detect(image_uri, prompt)
+    )
+    fal.reconstruct = lambda image_uri, mask_urls: _reconstruct(fal, mask_urls, objects)
+    fal.download = lambda url: _download(fal, url, objects)
+    job = run_job(settings, fal, PROMPTS)
+    labels = [o["label"] for o in job["result"]["objects"]]
+    assert labels.count("sofa") == 2
+
+
+def test_objects_are_labelled_with_the_detector(settings: Settings) -> None:
+    fal = FakeFal()
+    fal.detector = "sam31"
+    job = run_job(settings, fal, PROMPTS)
+    assert {o["source"] for o in job["result"]["objects"]} == {"sam31"}
+    assert_valid(job["result"], "room-session")
+
+
+def test_a_specific_label_replaces_the_generic_one_it_overlaps() -> None:
+    from app.jobs.reconstruct import dedupe
+
+    found = [
+        (_det("chair", 0.96, (0.40, 0.46, 0.12, 0.28)), "m1"),
+        (_det("office chair", 0.70, (0.40, 0.46, 0.12, 0.28)), "m2"),
+        (_det("armchair", 0.80, (0.70, 0.40, 0.20, 0.30)), "m3"),
+        (_det("chair", 0.90, (0.70, 0.40, 0.20, 0.30)), "m4"),
+    ]
+    kept = dedupe(found)
+    assert [(d["label"], url) for d, url in kept] == [("office chair", "m1"), ("armchair", "m4")]
+    assert found[0][0]["label"] == "chair"  # the input is not changed
+
+
+def test_masks_pair_with_their_box_by_position_not_by_index() -> None:
+    from app.jobs.reconstruct import by_position
+
+    # Shape of the live SAM 3.1 answer for "chair" in demo view B (#106): metadata[k]
+    # matches boxes[k]/masks[k], but its index runs backwards.
+    response = {
+        "metadata": [
+            {"index": 2, "score": 0.965, "box": [0.45, 0.72, 0.35, 0.48]},  # office chair
+            {"index": 1, "score": 0.953, "box": [0.18, 0.60, 0.20, 0.26]},
+            {"index": 0, "score": 0.785, "box": [0.06, 0.59, 0.11, 0.31]},  # armchair
+        ],
+        "boxes": [[0.45, 0.72, 0.35, 0.48], [0.18, 0.60, 0.20, 0.26], [0.06, 0.59, 0.11, 0.31]],
+        "masks": [
+            {"url": "https://m/office.png"},
+            {"url": "https://m/wood.png"},
+            {"url": "https://m/arm.png"},
+        ],
+    }
+    perception, _ = simulation.perception()
+    found = perception.detections_from_fal(by_position(response), "chair", min_score=0.5)
+    left_to_right = sorted(found, key=lambda d: d["bbox2d"]["x"])
+    urls = [response["masks"][d["maskIndex"]]["url"] for d in left_to_right]
+    assert urls == ["https://m/arm.png", "https://m/wood.png", "https://m/office.png"]
+
+
+def test_a_user_yaw_correction_is_applied_before_the_layout(settings: Settings) -> None:
+    import math
+
+    client = make_client(settings.model_copy(update={"reconstruct_prompts": PROMPTS}), FakeFal())
+    client.app.state.reconstructor.yaw_corrections = {"obj_02": 90.0}
+    job = client.get(f"{API}/jobs/{reconstruct(client, scan(client)).json()['jobId']}").json()
+    assert job["status"] == "done", job.get("error")
+    obj = next(o for o in job["result"]["objects"] if o["id"] == "obj_02")
+    assert math.isclose(abs(math.sin(obj["transform"]["rotation"][1])), 1.0, abs_tol=1e-3)
+    assert obj["dimensionsM"]["source"] == "user_confirmed"
+    others = [o for o in job["result"]["objects"] if o["id"] != "obj_02"]
+    assert all(o["dimensionsM"]["source"] != "user_confirmed" for o in others)
+
+
+def _room_with(*objects: dict) -> dict:
+    return {
+        "room": {"dimensionsM": {"width": 2.6, "length": 2.6, "height": 2.6}},
+        "objects": list(objects),
+    }
+
+
+def _obj(oid: str, pos: list, dims: tuple, yaw: float = 0.0) -> dict:
+    w, h, d = dims
+    return {
+        "id": oid,
+        "transform": {"position": pos, "rotation": [0.0, yaw, 0.0]},
+        "dimensionsM": {"width": w, "height": h, "depth": d},
+        "attributes": {"mount": "floor"},
+    }
+
+
+def test_placements_put_the_ac_above_the_shelf_and_the_board_on_top() -> None:
+    import math
+
+    from app.jobs.reconstruct import apply_placements
+
+    shelf = _obj("obj_01", [0.6, 0.0, -1.0], (0.84, 1.7, 0.51))  # against the back wall (-z)
+    ac = _obj("obj_07", [1.2, 2.24, -0.5], (0.8, 0.36, 0.26), yaw=-math.pi / 2)  # wrong wall
+    board = _obj("obj_10", [0.4, 0.0, -0.3], (0.19, 0.1, 0.76))  # on the floor, long along z
+    twin = _room_with(shelf, ac, board)
+    notes = apply_placements(
+        twin, {"obj_07": ("wall_above", "obj_01"), "obj_10": ("on_top", "obj_01")}
+    )
+
+    assert ac["transform"]["position"] == [0.6, 2.24, -1.3 + 0.13]
+    assert ac["transform"]["rotation"][1] == 0.0
+    assert (ac["attributes"]["mount"], ac["attributes"]["wall"]) == ("wall", "-z")
+    assert board["transform"]["position"] == [0.6, 1.7, -1.0]
+    assert math.isclose(
+        board["transform"]["rotation"][1], math.pi / 2, abs_tol=1e-5
+    )  # long side along x
+    assert board["attributes"]["supportedBy"] == "obj_01"
+    assert board["attributes"]["mount"] != "wall"  # a free body
+    assert {o["dimensionsM"]["source"] for o in (ac, board)} == {"user_confirmed"}
+    assert len(notes) == 2
