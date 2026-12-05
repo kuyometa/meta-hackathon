@@ -59,6 +59,24 @@ class Counting:
         return self._inner.download(url, **kwargs)
 
 
+class CacheOnly:
+    """--replay: rebuild from the per-call cache; any call that would reach fal is refused."""
+
+    detector = "sam31"
+
+    def __init__(self, version: str) -> None:
+        self.detect_version = version
+
+    def detect(self, image_uri: str, prompt: str) -> dict[str, Any]:
+        raise RuntimeError(f"REFUSED: a SAM 3.1 call for {prompt!r} is not in the cache")
+
+    def reconstruct(self, image_uri: str, mask_urls: list[str]) -> dict[str, Any]:
+        raise RuntimeError("REFUSED: a SAM 3D call is not in the cache")
+
+    def download(self, url: str, **kwargs: Any) -> bytes:
+        raise RuntimeError("REFUSED: a file download is not in the cache")
+
+
 class DryFal:
     """--dry-run: no key, no network. One instance per prompt, a small box mesh."""
 
@@ -105,6 +123,7 @@ def main() -> int:
     ap.add_argument("--data-dir", required=True, help="output + fal cache, outside the repo")
     ap.add_argument("--dry-run", action="store_true", help="fake fal: no key, no cost")
     ap.add_argument("--yes", action="store_true", help="confirm the paid run")
+    ap.add_argument("--replay", action="store_true", help="rebuild from the cache only, $0")
     args = ap.parse_args()
 
     data_dir = Path(args.data_dir).resolve()
@@ -115,7 +134,7 @@ def main() -> int:
     if not photos:
         print("STOP: no photos found")
         return 2
-    if not args.dry_run and not args.yes:
+    if not (args.dry_run or args.replay or args.yes):
         print("STOP: add --yes to make the paid run (or --dry-run)")
         return 2
 
@@ -133,7 +152,12 @@ def main() -> int:
         sam_detector="sam31",
         fal_timeout_s=1200.0,
     )
-    if args.dry_run:
+    if args.replay:
+        for twin in (run_dir / "cache").glob("*.json"):  # twins and reports, not fal/
+            twin.unlink()
+        version = FalClient("unused", detector="sam31").detect_version
+        counter = Counting(CacheOnly(version))
+    elif args.dry_run:
         counter = Counting(DryFal())
     else:
         if not settings.fal_enabled or settings.fal_key is None:

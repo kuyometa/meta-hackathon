@@ -42,6 +42,7 @@ logger = logging.getLogger("safetwin.reconstruct")
 MIN_SCORE = 0.5
 MAX_OBJECTS = 30  # every instance of 17 prompts (#106)
 DUPLICATE_IOU = 0.7
+GENERIC_LABELS = frozenset({"chair"})
 
 FalFactory = Callable[[], FalClient | None]
 
@@ -417,14 +418,28 @@ def _iou(a: dict[str, float] | None, b: dict[str, float] | None) -> float:
 def dedupe(found: list[tuple[dict[str, Any], str]]) -> list[tuple[dict[str, Any], str]]:
     """One detection per instance (#106): boxes overlapping by IoU > 0.7, across labels,
     are the same object seen under two prompts (e.g. ``chair`` / ``armchair``). The
-    higher score wins; the order of the survivors is kept, so object ids stay stable."""
+    higher score keeps its mask, but a generic label (``chair``) takes the more specific
+    one it absorbed (``office chair``), so the size and mass priors fit. The order of the
+    survivors is kept, so object ids stay stable."""
     ranked = sorted(range(len(found)), key=lambda i: -(found[i][0].get("confidence") or 0.0))
     keep: list[int] = []
+    label: dict[int, str] = {}
     for i in ranked:
-        box = found[i][0].get("bbox2d")
-        if all(_iou(box, found[j][0].get("bbox2d")) <= DUPLICATE_IOU for j in keep):
+        det = found[i][0]
+        twin = next(
+            (j for j in keep if _iou(det.get("bbox2d"), found[j][0].get("bbox2d")) > DUPLICATE_IOU),
+            None,
+        )
+        if twin is None:
             keep.append(i)
-    return [found[i] for i in sorted(keep)]
+        elif label.get(twin, found[twin][0]["label"]) in GENERIC_LABELS and (
+            det["label"] not in GENERIC_LABELS
+        ):
+            label[twin] = det["label"]
+    return [
+        ({**found[i][0], "label": label[i]} if i in label else found[i][0], found[i][1])
+        for i in sorted(keep)
+    ]
 
 
 def _is_opening(label: str) -> bool:

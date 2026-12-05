@@ -467,3 +467,17 @@ def test_objects_are_labelled_with_the_detector(settings: Settings) -> None:
     job = run_job(settings, fal, PROMPTS)
     assert {o["source"] for o in job["result"]["objects"]} == {"sam31"}
     assert_valid(job["result"], "room-session")
+
+
+def test_a_specific_label_replaces_the_generic_one_it_overlaps() -> None:
+    from app.jobs.reconstruct import dedupe
+
+    found = [
+        (_det("chair", 0.96, (0.40, 0.46, 0.12, 0.28)), "m1"),
+        (_det("office chair", 0.70, (0.40, 0.46, 0.12, 0.28)), "m2"),
+        (_det("armchair", 0.80, (0.70, 0.40, 0.20, 0.30)), "m3"),
+        (_det("chair", 0.90, (0.70, 0.40, 0.20, 0.30)), "m4"),
+    ]
+    kept = dedupe(found)
+    assert [(d["label"], url) for d, url in kept] == [("office chair", "m1"), ("armchair", "m4")]
+    assert found[0][0]["label"] == "chair"  # the input is not changed
