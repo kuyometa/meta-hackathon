@@ -342,5 +342,17 @@
     "provider": "fixture",
     "status": "mock",
     "latencyMs": null
-  }
+  },
+  "modelRuns": [
+    {
+      "provider": "fixture",
+      "status": "mock",
+      "latencyMs": null
+    },
+    {
+      "provider": "glimmer-attributes",
+      "status": "mock",
+      "latencyMs": null
+    }
+  ]
 }

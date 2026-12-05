@@ -82,6 +82,56 @@
         }
       ]
     },
+    "mask": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mask image (e.g. fal mask URL or a cached copy)."
+            },
+            "rle": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "score": {
+              "$ref": "common.schema.json#/$defs/confidence"
+            },
+            "source": {
+              "enum": [
+                "sam3",
+                "sam31",
+                "demo"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "score",
+            "source"
+          ]
+        }
+      ],
+      "description": "Segmentation mask from SAM 3 (spec §7.1). Never contains the photo itself."
+    },
     "transform": {
       "type": "object",
       "properties": {
@@ -126,6 +176,7 @@
           "enum": [
             "user_confirmed",
             "user_estimate",
+            "glimmer_estimate",
             "model_estimate",
             "demo"
           ]
@@ -176,6 +227,48 @@
             "static",
             "movable"
           ]
+        },
+        "massSource": {
+          "enum": [
+            "glimmer_estimate",
+            "user_confirmed",
+            "demo"
+          ],
+          "description": "Where massKg came from. A category fallback is still glimmer_estimate; attributes.estimateSource says glimmer or fallback."
+        },
+        "massUncertainty": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Relative, e.g. 0.2 = ±20%."
+        },
+        "comHeightM": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Center-of-mass height above the object's base; null = box center. Raised when contents are top-heavy."
+        },
+        "contents": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Short user-facing text, e.g. 'books, full'. Display escaped."
+        },
+        "inertiaFrom": {
+          "enum": [
+            "mesh_volume",
+            "box"
+          ]
+        },
+        "friction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
         }
       },
       "additionalProperties": false,
@@ -183,7 +276,8 @@
         "massKg",
         "anchored",
         "mobility"
-      ]
+      ],
+      "description": "Simulation inputs (spec §7.1, §10). anchored unknown is treated as not anchored and shown as an assumption."
     },
     "attributes": {
       "type": "object",
@@ -209,13 +303,76 @@
               "type": "null"
             }
           ]
+        },
+        "metricScale": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Factor that brings the SAM 3D mesh to the confirmed dimensionsM (physics prep)."
+        },
+        "triangles": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
       "required": [
         "kind",
         "url"
-      ]
+      ],
+      "description": "The spec's `mesh` field: kind primitive = labelled box fallback (spec primitive_fallback); glb/sam3d = mesh served from /assets/{id}."
+    },
+    "collision": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "method": {
+              "enum": [
+                "coacd",
+                "box"
+              ]
+            },
+            "hulls": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "hulls"
+          ]
+        }
+      ],
+      "description": "Collision geometry from physics prep (simulation/). box = fallback when CoACD fails or the asset is primitive."
     }
   },
   "additionalProperties": false,
