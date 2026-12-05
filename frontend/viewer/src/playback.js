@@ -163,3 +163,63 @@ export function cameraShake(floor, reduceMotion, out) {
   out[2] = floor[2] * k;
   return out;
 }
+
+// --- room look (#136) -------------------------------------------------------------------
+
+/** Start view: a three-quarter view from above, from the front-right corner. */
+export const START_VIEW = { azimuthDeg: 40, elevationDeg: 38, margin: 1.08 };
+
+/**
+ * Camera position and target that fit the whole room (w × l × h, metres) in a camera with
+ * vertical field of view `fovDeg` and aspect `aspect` (width / height). The room's
+ * bounding sphere is fitted to the narrower of the two fields of view.
+ */
+export function startView(room, fovDeg, aspect, view = START_VIEW) {
+  const h = Math.min(room.height, 2.7);
+  const radius = 0.5 * Math.hypot(room.width, room.length, h);
+  const vHalf = (fovDeg * Math.PI) / 360;
+  const hHalf = Math.atan(Math.tan(vHalf) * Math.max(aspect, 0.1));
+  const distance = (radius / Math.sin(Math.min(vHalf, hHalf))) * view.margin;
+  const az = (view.azimuthDeg * Math.PI) / 180;
+  const el = (view.elevationDeg * Math.PI) / 180;
+  const target = [0, h * 0.35, 0];
+  const position = [
+    target[0] + distance * Math.cos(el) * Math.sin(az),
+    target[1] + distance * Math.sin(el),
+    target[2] + distance * Math.cos(el) * Math.cos(az),
+  ];
+  return { position, target, distance };
+}
+
+/**
+ * Dollhouse cut-away: a wall is shown only while the camera is on the room's side of it,
+ * so walls never hide the room. `cam` is the camera in the room's frame; the front (+z)
+ * is always open.
+ */
+export function wallVisibility(cam, room) {
+  return {
+    back: cam[2] >= -room.length / 2,
+    left: cam[0] >= -room.width / 2,
+    right: cam[0] <= room.width / 2,
+  };
+}
+
+/**
+ * Floor grid as line segments [x0, z0, x1, z1], `cell` metres apart, centred on the floor
+ * and clipped to the room's footprint (its outline is not included).
+ */
+export function gridSegments(width, length, cell = 0.5) {
+  const out = [];
+  const lines = (span) => {
+    const n = Math.floor(span / 2 / cell + 1e-9);
+    const at = [];
+    for (let i = -n; i <= n; i += 1) {
+      const v = i * cell;
+      if (Math.abs(Math.abs(v) - span / 2) > 1e-6) at.push(v);
+    }
+    return at;
+  };
+  for (const x of lines(width)) out.push([x, -length / 2, x, length / 2]);
+  for (const z of lines(length)) out.push([-width / 2, z, width / 2, z]);
+  return out;
+}

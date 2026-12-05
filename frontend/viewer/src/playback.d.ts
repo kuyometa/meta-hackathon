@@ -50,3 +50,27 @@ export declare function doorState(
 ): 'clear' | 'blocked';
 export declare const CAMERA_FOLLOW: number;
 export declare function cameraShake(floor: ArrayLike<number>, reduceMotion: boolean, out: number[]): number[];
+
+// --- room look (#136) ---
+export interface RoomSize {
+  width: number;
+  length: number;
+  height: number;
+}
+export interface ViewAngles {
+  azimuthDeg: number;
+  elevationDeg: number;
+  margin: number;
+}
+export declare const START_VIEW: ViewAngles;
+export declare function startView(
+  room: RoomSize,
+  fovDeg: number,
+  aspect: number,
+  view?: ViewAngles,
+): { position: [number, number, number]; target: [number, number, number]; distance: number };
+export declare function wallVisibility(
+  cam: ArrayLike<number>,
+  room: Pick<RoomSize, 'width' | 'length'>,
+): { back: boolean; left: boolean; right: boolean };
+export declare function gridSegments(width: number, length: number, cell?: number): [number, number, number, number][];
