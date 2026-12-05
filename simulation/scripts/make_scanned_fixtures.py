@@ -28,8 +28,10 @@ Usage (from ``simulation/``)::
     .venv/bin/python scripts/make_scanned_fixtures.py            # write the files
     .venv/bin/python scripts/make_scanned_fixtures.py --check    # compare, write nothing
 
-CoACD hulls are cached outside the repo (``--cache-dir``, default: the system temp
-directory), so the first run takes about 25 s and later runs about 2 s.
+CoACD runs with the offline budget (``OFFLINE_BUDGET_S``, 180 s per mesh) so no mesh
+falls back to a box on a slower machine. Hulls are cached outside the repo
+(``--cache-dir``, default: the system temp directory), so the first run takes about 25 s
+and later runs about 2 s.
 """
 
 from __future__ import annotations
@@ -48,6 +50,7 @@ sys.path.insert(0, str(SIM_DIR))
 
 from safetwin_sim import api  # noqa: E402
 from safetwin_sim.perception.glb import local_bounds  # noqa: E402
+from safetwin_sim.physics_prep.collision import OFFLINE_BUDGET_S  # noqa: E402
 
 FIXTURES = REPO / "contracts" / "fixtures"
 ROOM_DIR = FIXTURES / "scanned-room"
@@ -179,7 +182,7 @@ def run(room, request, interventions, engine, mesh_bytes=None, cache_dir=None):
     req = {**copy.deepcopy(request), "interventions": interventions}
     kwargs = {"engine": engine}
     if engine == "physics_mujoco":
-        kwargs.update(meshes=mesh_bytes, cache_dir=cache_dir)
+        kwargs.update(meshes=mesh_bytes, cache_dir=cache_dir, coacd_budget_s=OFFLINE_BUDGET_S)
     return api.run_module("earthquake", room, req, **kwargs)
 
 

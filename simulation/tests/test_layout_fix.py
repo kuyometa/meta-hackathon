@@ -128,3 +128,30 @@ def test_unresolvable_overlap_is_reported():
     ]
     result = fix_layout(objects, {"width": 2.0, "length": 1.0})
     assert result["warnings"]
+
+
+def test_an_object_supported_by_another_rests_on_its_top_and_moves_with_it():
+    """#105 view B: the user puts the skateboard on top of the bookshelf."""
+    room = {"width": 3.0, "length": 3.0, "height": 2.6}
+    board = box("obj_02", "skateboard", 0.6, 0.0, -1.0, 0.18, 0.1, 0.6)
+    board["attributes"]["supportedBy"] = "obj_01"
+    objects = [
+        box("obj_01", "bookshelf", 0.6, 0.5, -1.0, 0.8, 1.6, 0.5),  # base 0.5 before the snap
+        board,
+        box("obj_03", "desk", 0.6, 0.1, -0.4, 1.2, 0.75, 0.4),  # overlaps the shelf
+        box("obj_04", "office_chair", -0.8, 0.0, 0.5, 0.6, 1.0, 0.6),
+    ]
+    result = fix_layout(objects, room)
+    by_id = {o["id"]: o for o in result["objects"]}
+    shelf, top = pos(result, "obj_01"), pos(result, "obj_02")
+    assert shelf[1] == 0.0
+    assert top == pytest.approx([shelf[0], 1.6, shelf[2]])  # on the top, not the floor
+    assert by_id["obj_02"]["attributes"]["heightFromFloorM"] == pytest.approx(1.6)
+    assert {m["reason"] for m in result["moves"] if m["objectId"] == "obj_02"} == {"supported"}
+    assert not result["warnings"]  # the board takes no part in the overlap pass
+
+
+def test_an_unknown_supporter_falls_back_to_the_floor():
+    board = box("obj_02", "skateboard", 0.0, 1.0, 0.0, 0.18, 0.1, 0.6)
+    board["attributes"]["supportedBy"] = "obj_99"
+    assert pos(fix_layout([board]), "obj_02")[1] == 0.0

@@ -17,7 +17,10 @@ is known:
    value, flagged in the report, and the object's ``dimensionsM.confidence`` is lowered.
 
    * **Which objects:** ``STANDARD_SIZE_LABELS`` (the anchors plus table, dresser,
-     tv_stand) on every axis. Decor and soft items are not clamped, except physically
+     tv_stand) on their **height** only: a footprint seen at an angle varies more, and a
+     clamped footprint visibly stretches the mesh (#105: the bookshelf's 0.50 m depth is
+     plausible). Doors and windows (``OPENING_LABELS``) clamp every axis, since they become
+     openings without a mesh. Decor and soft items are not clamped, except physically
      impossible values (``IMPOSSIBLE_ONLY``: rug height, curtain depth). Everything else
      keeps its scanned shape.
    * **Range:** ``[prior / 1.5, prior × 1.5]`` (``CLAMP_FACTOR``), or a per-label override
@@ -30,7 +33,8 @@ is known:
 5. **Room** (#103: tight walls). Each wall item (``attributes.mount == "wall"`` or a
    wall-mounted label) is assigned, in ``attributes.wall`` (``+x``/``-x``/``+z``/``-z``),
    to the nearest side of the **floor objects'** footprint, i.e. before the walls exist, so
-   a room box made wider by margins can't pull it to the wrong wall. The walls are then the
+   a room box made wider by margins can't pull it to the wrong wall. A wall already set in
+   ``attributes.wall`` (a user correction, #105) is kept. The walls are then the
    footprint of all objects except floor coverings, plus ``ROOM_MARGIN_M`` (0.1 m), so they
    touch the outermost objects; ``MIN_ROOM_M`` × ``MIN_ROOM_M`` only applies when the
    objects span less. The room is re-centred on the origin. The ceiling
@@ -71,7 +75,9 @@ ROOM_MARGIN_M = 0.1
 MIN_ROOM_M = 2.5
 CLAMPED_CONFIDENCE_FACTOR = 0.5
 STANDARD_SIZE_LABELS = ANCHOR_LABELS | {"table", "dresser", "tv_stand"}
-"""Categories with standardized sizes: clamped on every axis."""
+"""Categories with standardized sizes: their height is clamped."""
+OPENING_LABELS = frozenset({"door", "window"})
+"""Become openings (no mesh): clamped on every axis."""
 IMPOSSIBLE_ONLY: Dict[str, frozenset] = {
     "rug": frozenset({"height"}),
     "carpet": frozenset({"height"}),
@@ -218,8 +224,10 @@ def _size(obj: Mapping[str, Any]) -> Size:
 def _clamp(dims: Dict[str, Any], prior: Sequence[float], label: str):
     """Set axes outside their plausible range to the prior (height vs height, sorted
     horizontal vs sorted horizontal). Returns ``[(axis, before, after)]``."""
-    if label in STANDARD_SIZE_LABELS:
+    if label in OPENING_LABELS:
         allowed = {"height", "thin", "wide"}
+    elif label in STANDARD_SIZE_LABELS:
+        allowed = {"height"}
     else:
         allowed = set(IMPOSSIBLE_ONLY.get(label, ()))
     pw, ph, pd = (float(v) for v in prior)
@@ -274,6 +282,8 @@ def _room_box(objects: List[Dict[str, Any]], dims: Mapping[str, Any]) -> Dict[st
     for obj in solid:
         if obj in floor or not _is_wall(obj, walls):
             continue
+        if (obj.get("attributes") or {}).get("wall") in ("+x", "-x", "+z", "-z"):
+            continue  # set by the user (#105): keep it
         x, _, z = obj["transform"]["position"]
         distances = {"+x": abs(fx1 - x), "-x": abs(x - fx0), "+z": abs(fz1 - z), "-z": abs(z - fz0)}
         obj.setdefault("attributes", {})["wall"] = min(distances, key=lambda k: (distances[k], k))

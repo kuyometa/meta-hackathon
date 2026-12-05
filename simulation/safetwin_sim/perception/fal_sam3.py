@@ -34,39 +34,38 @@ def box_cxcywh_to_bbox2d(box: Sequence[float]) -> Dict[str, float]:
 def detections_from_fal(
     response: Mapping[str, Any], label: str, *, min_score: float = 0.0
 ) -> List[Dict[str, Any]]:
-    """One fal SAM 3 response for prompt ``label`` → detections in mask-index order.
+    """One fal SAM 3 response for prompt ``label`` → detections in mask order.
 
     Each detection is ``{"label", "maskIndex", "confidence", "bbox2d"}``. ``confidence``
     is the model score in [0, 1], an estimate and not a calibrated probability (spec §7).
     It is ``None`` when fal returned no score. Detections without a box are kept with
     ``bbox2d: None``, because the mask may still feed SAM 3D.
+
+    **Pairing is by position** (#105): ``masks[k]``, ``boxes[k]``, ``scores[k]`` and
+    ``metadata[k]`` describe the same instance, and ``maskIndex`` is ``k``. The
+    ``metadata[k].index`` field is *not* the mask position: in live multi-mask answers it
+    runs backwards (backend finding on #105, the ``chair`` prompt in view B: indices
+    2, 1, 0 for boxes [office chair, wooden chair, armchair]). Sorting by it swapped the
+    office chair's and the armchair's masks.
     """
-    items = response.get("metadata")
-    if items is None:
-        boxes = response.get("boxes") or []
-        scores = response.get("scores") or []
-        count = max(len(boxes), len(scores))
-        items = [
-            {
-                "index": i,
-                "box": boxes[i] if i < len(boxes) else None,
-                "score": scores[i] if i < len(scores) else None,
-            }
-            for i in range(count)
-        ]
+    metadata = list(response.get("metadata") or [])
+    boxes = list(response.get("boxes") or [])
+    scores = list(response.get("scores") or [])
+    count = max(len(metadata), len(boxes), len(scores))
 
     detections = []
-    for item in sorted(items, key=lambda m: int(m.get("index", 0))):
-        score: Optional[float] = item.get("score")
+    for k in range(count):
+        item = metadata[k] if k < len(metadata) else {}
+        score: Optional[float] = scores[k] if k < len(scores) else item.get("score")
         if score is not None:
             score = round(_clamp(float(score)), 4)
             if score < min_score:
                 continue
-        box = item.get("box")
+        box = boxes[k] if k < len(boxes) else item.get("box")
         detections.append(
             {
                 "label": label,
-                "maskIndex": int(item.get("index", 0)),
+                "maskIndex": k,
                 "confidence": score,
                 "bbox2d": box_cxcywh_to_bbox2d(box) if box else None,
             }
