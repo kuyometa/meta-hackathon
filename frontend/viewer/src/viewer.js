@@ -97,7 +97,6 @@ let markers = [];
 const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00' };
 const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
 const markerBox = new THREE.Box3();
-/** Bumped by every loadRoom, so late GLBs from an old room are dropped. */
 /** Doors drawn as outlines: green while clear, red once a fallen object blocks them. */
 let doors = [];
 /** The pose set's raw markers (doors read their path_obstructed events). */
@@ -106,7 +105,11 @@ let rawMarkers = [];
 let reduceMotion = false;
 const camShake = [0, 0, 0];
 const lastShake = new THREE.Vector3();
+/** Per-frame scratch for applyCameraShake, so the shake allocates nothing. */
+const floorScratch = [0, 0, 0];
+const shakeDelta = new THREE.Vector3();
 
+/** Bumped by every loadRoom, so late GLBs from an old room are dropped. */
 let roomGeneration = 0;
 const clock = createClock(0);
 
@@ -190,10 +193,13 @@ function applyDoors(t) {
 
 /** The camera follows the floor gently (#129); the user's orbit is kept. */
 function applyCameraShake() {
-  cameraShake([roomGroup.position.x, roomGroup.position.y, roomGroup.position.z], reduceMotion, camShake);
-  const delta = new THREE.Vector3(camShake[0], camShake[1], camShake[2]).sub(lastShake);
-  camera.position.add(delta);
-  controls.target.add(delta);
+  floorScratch[0] = roomGroup.position.x;
+  floorScratch[1] = roomGroup.position.y;
+  floorScratch[2] = roomGroup.position.z;
+  cameraShake(floorScratch, reduceMotion, camShake);
+  shakeDelta.set(camShake[0], camShake[1], camShake[2]).sub(lastShake);
+  camera.position.add(shakeDelta);
+  controls.target.add(shakeDelta);
   lastShake.set(camShake[0], camShake[1], camShake[2]);
 }
 

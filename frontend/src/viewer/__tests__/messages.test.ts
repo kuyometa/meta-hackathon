@@ -1,4 +1,4 @@
-import { commandScript, parseViewerEvent } from '../messages';
+import { commandScript, parseViewerEvent, readyCommands } from '../messages';
 
 describe('viewer bridge messages', () => {
   it('parses known events', () => {
@@ -23,5 +23,15 @@ describe('viewer bridge messages', () => {
     const js = commandScript({ type: 'seek', t: 2 });
     expect(js).toContain('window.__stViewer.receive({"type":"seek","t":2})');
     expect(js.trim().endsWith('true;')).toBe(true);
+  });
+
+  it('restores Reduce Motion when a reloaded page reports ready', () => {
+    const pause = { type: 'pause' } as const;
+    expect(readyCommands([], true)).toEqual([{ type: 'settings', reduceMotion: true }]);
+    expect(readyCommands([pause], false)).toEqual([{ type: 'settings', reduceMotion: false }, pause]);
+    // Unknown setting yet, or already queued: the queue goes as is.
+    expect(readyCommands([pause], null)).toEqual([pause]);
+    const queued = [{ type: 'settings', reduceMotion: true } as const, pause];
+    expect(readyCommands(queued, true)).toBe(queued);
   });
 });
