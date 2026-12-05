@@ -99,3 +99,35 @@ def test_deterministic(room):
     a = build_scene(room, SCENARIO, run_physics_shake(room, SCENARIO))
     b = build_scene(room, SCENARIO, run_physics_shake(room, SCENARIO))
     assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+# --- Contract (contracts/scene, scene.v1) ---------------------------------------------
+
+CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
+
+
+def _contract(path: str):
+    return json.loads((CONTRACTS / path).read_text())
+
+
+def test_generator_reproduces_contract_fixture_and_validates():
+    from jsonschema import Draft202012Validator
+    from referencing import Registry, Resource
+
+    room = _contract("fixtures/demo-room.json")
+    request = _contract("fixtures/earthquake.run-request.json")
+    run = _contract("fixtures/earthquake.run.json")
+    result = run_physics_shake(
+        room, request["scenario"], request["interventions"], run_id=run["runId"]
+    )
+    scene = build_scene(room, request["scenario"], result)
+
+    assert scene == _contract("scene/fixtures/earthquake.playback.json")
+
+    schemas = [_contract(f"schemas/{p.name}") for p in (CONTRACTS / "schemas").glob("*.json")]
+    playback_schema = _contract("scene/playback.schema.json")
+    registry = Registry().with_resources(
+        (s["$id"], Resource.from_contents(s)) for s in [*schemas, playback_schema]
+    )
+    errors = list(Draft202012Validator(playback_schema, registry=registry).iter_errors(scene))
+    assert errors == []
