@@ -48,6 +48,47 @@ result = run_physics_shake(
 
 `run_module()` (the module-aware entry point) arrives with #18.
 
+### Perception (fal SAM 3 / SAM 3D → twin, ADR-0003, #32)
+
+The backend makes the fal calls (`FAL_KEY` lives only on Computer 1) and passes JSON and
+GLB bytes in. These functions are pure: no network, no keys.
+
+```python
+from safetwin_sim.perception import (
+    detections_from_fal, build_twin_objects, local_bounds, normalize_glb, glb_stats)
+
+dets = detections_from_fal(fal_sam3_json, "sofa")   # [{label, maskIndex, confidence, bbox2d}]
+entries = [{"label": "sofa", "translation": [...], "scale": [...], "rotation": [...],
+            "boundsLocal": local_bounds(glb_bytes)}, ...]          # fal object_index order
+twin = build_twin_objects(entries, detections=dets_aligned_by_index)
+# -> {"room": {"dimensionsM"}, "objects": [Object...], "glbRoots": {objectId: TRS}, "warnings"}
+glb_out = normalize_glb(glb_bytes, **twin["glbRoots"]["obj_01"])   # object-frame GLB
+glb_stats(glb_out)   # {"triangles", "textures", "bytes", "warnings"} vs 20k / 1024² / 2 MB
+```
+
+**Convention (tested):**
+- **fal camera frame:** +x = photo-left, +y = up, +z = away from the camera, meters. A
+  GLB vertex `v` sits at `translation + scale ⊙ v`. fal's `rotation` is already baked
+  into the GLB and is **not applied again**.
+- **Room frame:** camera → room is a **180° rotation about y**, `(x, y, z) → (−x, y, −z)`.
+  Photo-left becomes room −x, the camera side is +z, and objects face +z. The farthest
+  object from the camera gets the lowest z.
+- **Translation:** y = 0 is the lowest bottom of the floor-standing objects. x = z = 0
+  is the centre of all objects' footprint.
+- **Wall-mounted labels** (default `television, tv, shelf, curtain, window, socket`)
+  don't define the floor and keep their height (`attributes.mount: "wall"`).
+- **Objects:** `rotation [0,0,0]`, `dimensionsM` = scaled GLB bounds (width x, height y,
+  depth z), `source: "model_estimate"`. `confidence` is `null` because SAM 3D gives no
+  metric-scale guarantee and the user confirms in the twin editor. Other fields:
+  `source: "sam3"`, `asset.kind: "sam3d"`, `anchored: "unknown"`.
+- **Room size:** the objects' extent + 0.3 m on each side (`model_estimate`).
+- **GLB normalization:** the scene is wrapped in one root node (TRS = 180° about y,
+  `scale`, translation to the base-footprint centre). Vertices and the BIN chunk are
+  untouched. The result is in the scene.v1 object frame: meters, base-footprint origin,
+  +z front.
+
+Snapping to the floor and separating overlaps is the layout fix (#33).
+
 ## physics_shake v0: model and assumptions
 
 Every output is "observed in this simplified scenario" (spec §10). This is not a
