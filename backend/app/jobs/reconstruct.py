@@ -406,9 +406,13 @@ def _pair(out: dict[str, Any], group: list[int]) -> list[tuple[int, Any, dict[st
     the list we sent (``group``). Pair by index, never by sorted position.
     """
     glbs = out.get("individual_glbs") or []
+    metadata = out.get("metadata") or []
+    if not glbs and len(metadata) == 1 and out.get("model_glb"):
+        # One mask in, one object out: fal returns only the combined model (#79, live).
+        glbs = [out["model_glb"]]
     pairs: list[tuple[int, Any, dict[str, Any]]] = []
     seen: set[int] = set()
-    for pos, m in enumerate(out.get("metadata") or []):
+    for pos, m in enumerate(metadata):
         local = int(m.get("object_index", pos))
         if pos < len(glbs) and 0 <= local < len(group) and local not in seen:
             seen.add(local)

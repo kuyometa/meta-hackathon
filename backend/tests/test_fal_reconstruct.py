@@ -394,3 +394,20 @@ def test_the_metric_report_is_stored_next_to_the_twin(settings: Settings) -> Non
     side = json.loads(reports[0].read_text("utf-8"))
     assert {"metricReport", "cameraFrame"} <= side.keys()
     assert len(side["cameraFrame"]) == len(PROMPTS) + 1  # every entry, door included
+
+
+def test_a_single_mask_uses_the_combined_model(settings: Settings) -> None:
+    """Live #79: SAM 3D with one mask returns ``model_glb`` and no ``individual_glbs``."""
+    fal = with_door(FakeFal())
+    inner = fal.reconstruct
+
+    def single(image_uri, mask_urls):
+        out = inner(image_uri, mask_urls)
+        if len(mask_urls) == 1:
+            out = {"model_glb": out["individual_glbs"][0], "metadata": out["metadata"]}
+        return out
+
+    fal.reconstruct = single
+    job = run_job(settings, fal, [*PROMPTS, "door"])
+    assert [o["kind"] for o in job["result"]["openings"]] == ["door"]
+    assert not any("meshes were made" in w for w in job["warnings"])
