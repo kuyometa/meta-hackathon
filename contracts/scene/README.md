@@ -94,6 +94,36 @@ last keyframe of the tip/fall track. Icons and colours belong to the app.
 - Motion curves are simplified for awareness. They show what happens in this
   simplified scenario, not a physical prediction (spec §10).
 
+## Pose keyframes (`poses.v2`, #51, ADR-0004)
+
+For `physics_mujoco` runs the viewer (three.js in `react-native-webview`, #58) plays
+**pose keyframes** instead of the parametric `scene.v1` tracks. `scene.v1` stays for
+`physics_shake`, the fallback. A run says which one it uses in `playback.format`
+(`scene.v1 | poses.v2`, #50); for `poses.v2`, `playback.keyframesUrl` points to the document.
+Format proposed by simulation-worker on #51 and accepted by the leader.
+
+| File | What |
+|---|---|
+| `poses.schema.json` | JSON Schema of the `poses.v2` document |
+| `fixtures/earthquake.poses.json` | 2 s at 60 fps (121 frames): bookshelf `obj_01` tips, coffee table `obj_05` slides, the rest has no track. **Synthetic**; simulation replaces it with exporter output after #55 |
+
+Rules:
+
+1. **Frame:** the same as `scene.v1` (metres, y up, floor-centre origin). Quaternions are
+   `[x, y, z, w]` (three.js order). An object position is its base-footprint centre, the
+   same point as `Object.transform.position`, so the viewer sets the GLB root pose directly.
+2. **Floor-relative:** `floor.positions` is the floor offset per frame. The viewer moves one
+   room group (room + all objects) by it, and each tracked object inside the group by its
+   track. Objects that never move relative to the floor (< 1 mm and < 0.5°) get **no
+   track** and keep their `Object.transform`.
+3. **Flat arrays:** `positions.length = 3·frameCount`, `quaternions.length = 4·frameCount`.
+   Frame `i` is at `t = i / fps`; `durationSec = (frameCount − 1) / fps`. Positions are
+   rounded to 1 mm and quaternions to 1e-4. Producer and consumer tests check the lengths.
+4. **Markers:** `timeSec`, `objectId`, `event` (the run's event enum, #50), and optional
+   `targetId`. `path_obstructed` uses the landing time.
+5. **Budget:** ≤ 2 MB per document (10 s, 15 tracks at 60 fps ≈ 0.6 MB). Above that, the
+   exporter halves `fps`. The viewer always reads `fps` and interpolates (lerp / slerp).
+
 ## Validating
 
 `fixtures/earthquake.playback.json` validates against `playback.schema.json` with a
