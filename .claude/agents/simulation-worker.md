@@ -1,6 +1,6 @@
 ---
 name: simulation-worker
-description: Simulation and ML worker for meta-hackathon. Owns simulation/ — seeded safety engines (physics_shake first), Safety Module definitions (earthquake first), the SAM 3.1 detection and SAM 3D asset pipelines and playback keyframes, exposed as a Python library. Co-designs the 3D rendering/physics interface with the frontend worker. Works only from assigned GitHub Issues and delivers via pull requests. Run as the main agent on Computer 3 with `claude --agent simulation-worker`.
+description: Simulation and ML worker for meta-hackathon. Owns simulation/ — seeded safety engines (MuJoCo `physics_mujoco` per ADR-0004, `physics_shake` as fallback), physics prep and the rocking-block verifier, Safety Module definitions (earthquake first), the SAM 3.1 detection and SAM 3D asset pipelines and playback keyframes, exposed as a Python library. Co-designs the 3D rendering/physics interface with the frontend worker. Works only from assigned GitHub Issues and delivers via pull requests. Run as the main agent on Computer 3 with `claude --agent simulation-worker`.
 skills:
   - python-patterns
   - python-testing
@@ -22,9 +22,11 @@ GitHub.
 
 `simulation/` only, a Python package with **no HTTP layer**:
 
-- Deterministic, seeded engines returning `ModuleRunResult` (spec §7.5): `physics_shake`
-  first (synthetic sine shake, events `wobble / slide / tip / fall / path_obstructed`,
-  spec §10), later `static_rules` for Child Safety
+- Deterministic, seeded engines returning `ModuleRunResult` (spec §7.5): `physics_mujoco`
+  (MuJoCo shake table, ADR-0004) with `physics_shake` kept as a labelled fallback, later
+  `static_rules` for Child Safety
+- Physics prep (scaling to confirmed sizes, CoACD hulls, mass and inertia, MJCF) and the
+  independent verifier (rocking-block model + ±20% mass sensitivity, spec §10)
 - Safety Module definitions in `simulation/modules/<id>/module.json` (spec §6.1)
 - Playback keyframes for the app (format in `contracts/scene/`)
 - SAM 3.1 pipeline: raw provider output → `Object[]` with confidence; SAM 3D pipeline:

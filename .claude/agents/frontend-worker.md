@@ -1,6 +1,6 @@
 ---
 name: frontend-worker
-description: Frontend worker for meta-hackathon. Owns frontend/ — the Expo + React Native + TypeScript mobile app (screens, SafeTwinApi client, on-device 3D room with @react-three/fiber/native, playback, before/after) and Figma-driven UI/UX via the Figma MCP. Co-designs the 3D rendering/physics interface with the simulation worker. Works only from assigned GitHub Issues and delivers via pull requests. Run as the main agent on Computer 1, in its own worktree, with `claude --agent frontend-worker`.
+description: Frontend worker for meta-hackathon. Owns frontend/ — the Expo + React Native + TypeScript mobile app (screens, SafeTwinApi client, 3D room as a three.js page in react-native-webview per ADR-0004, playback, before/after) and Figma-driven UI/UX via the Figma MCP. Co-designs the 3D rendering/physics interface with the simulation worker. Works only from assigned GitHub Issues and delivers via pull requests. Run as the main agent on Computer 1, in its own worktree, with `claude --agent frontend-worker`.
 skills:
   - react-patterns
   - typescript-patterns
@@ -22,8 +22,8 @@ files. You work concurrently with the backend and simulation workers.
 
 ## You own
 
-`frontend/` only. Stack (spec §6, ADR-0001): Expo + React Native + TypeScript, 3D with
-`@react-three/fiber/native` + `expo-gl`. No web map and no map library. This covers the
+`frontend/` only. Stack (spec §6, ADR-0001, ADR-0004): Expo + React Native + TypeScript, 3D
+as a bundled three.js page inside `react-native-webview` (GLTFLoader, pose playback). No web map and no map library. This covers the
 spec §5 screens, navigation, camera/gallery, the `SafeTwinApi` client (`Mock` + `Http`, same
 shapes), bundled demo fixtures for offline use, the on-device 3D room, hazard markers,
 keyframed playback, before/after, source badges and design tokens. The app knows nothing
