@@ -100,6 +100,12 @@ All additions are optional; v1 / v1.1 objects stay valid.
   `attributes` stays open; the backend writes `material` and `estimateSource`
   (`glimmer | fallback`) there.
 - **Never overwrite `user_confirmed`** values with estimates (spec §8).
+- **Mesh scale (viewer):** the viewer fits each GLB's bounding box to the object's current
+  `dimensionsM` (the GLB is in the object frame: metres, base-footprint origin, +z front),
+  so a size the user edits shows without re-serving the mesh. `metricScale` is
+  informational for the viewer; physics prep uses it.
+- **URLs:** `asset.url`, `keyframesUrl` and `meshesUrl` may be relative. Resolve them
+  against the API base URL.
 - **Room analysis:** optional `modelRuns[]` (e.g. `sam3-adapter`, `glimmer-attributes`);
   `modelRun` stays the detection run.
 - **`GET /rooms/{sessionId}/assets`** returns `room-assets` (`fixtures/room-assets.demo.json`);
