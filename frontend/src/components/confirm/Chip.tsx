@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
 export function Chip({
@@ -21,15 +21,16 @@ export function Chip({
       accessibilityState={role === 'radio' ? { checked: selected } : undefined}
       accessibilityLabel={label}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.chip,
         {
           borderColor: selected ? colors.primary : colors.border,
-          backgroundColor: selected ? colors.primary : colors.surface,
+          backgroundColor: selected ? colors.primarySoft : colors.surface,
+          opacity: stateOpacity(pressed),
         },
       ]}
     >
-      <Text style={[typography.body, { color: selected ? colors.onPrimary : colors.text }]}>
+      <Text style={[typography.body, { color: selected ? colors.primary : colors.text, fontWeight: selected ? '600' : '400' }]}>
         {label}
       </Text>
     </Pressable>

@@ -8,7 +8,7 @@ import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Group } from 'three';
 
-import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { OrbitController, PlaybackClock } from './controllers';
 import { groundDisplacement, tipAngle, tipDurationSec } from './motion';
@@ -206,7 +206,7 @@ function ControlButton(props: {
         {
           backgroundColor: props.color,
           borderColor: props.border ?? props.color,
-          opacity: pressed ? 0.8 : 1,
+          opacity: stateOpacity(pressed),
         },
       ]}
     >

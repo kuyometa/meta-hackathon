@@ -119,6 +119,6 @@ export function ScanReveal({
 const styles = StyleSheet.create({
   frame: { width: '100%', borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   note: { position: 'absolute', bottom: spacing.xs, left: spacing.sm, right: spacing.sm },
-  box: { position: 'absolute', borderWidth: 2, borderRadius: 4 },
+  box: { position: 'absolute', borderWidth: 2, borderRadius: radius.sm },
   label: { alignSelf: 'flex-start', fontSize: 11, fontWeight: '600', paddingHorizontal: 4, overflow: 'hidden' },
 });

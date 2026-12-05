@@ -40,7 +40,7 @@ export async function pickPhoto(source: PhotoSource): Promise<PickResult> {
 
 export const pickerCopy = {
   camera: 'Take a photo',
-  library: 'Choose from gallery',
+  library: 'Photo library',
   denied:
     'SafeTwin can’t use the camera. You can allow it in Settings, choose a photo from the gallery, or use the demo room.',
   tip: 'Stand in a corner and fit as much of the floor and furniture as you can.',

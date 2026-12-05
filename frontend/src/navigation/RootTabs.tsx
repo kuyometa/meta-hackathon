@@ -7,6 +7,7 @@ import { RecommendationsScreen } from '../screens/RecommendationsScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { ScanScreen } from '../screens/ScanScreen';
 import { SimulateScreen } from '../screens/SimulateScreen';
+import { typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { RootTabParamList } from './types';
 
@@ -23,7 +24,7 @@ export function RootTabs() {
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
         // No icon package is approved yet; labels only, vertically centred.
         tabBarIconStyle: { display: 'none' },
-        tabBarLabelStyle: { fontSize: 14, fontWeight: '600' },
+        tabBarLabelStyle: typography.label,
         tabBarItemStyle: { justifyContent: 'center' },
       }}
     >

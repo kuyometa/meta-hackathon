@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'rea
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ReconstructionJob, RoomAnalysis, RoomSession, TwinObject } from '../../api/types';
-import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { SourceBadge } from '../badges';
 import { Chip } from '../confirm/Chip';
@@ -109,7 +109,7 @@ export function ScanFlow({
               accessibilityState={{ busy, disabled: busy }}
               disabled={busy}
               onPress={() => pick(src)}
-              style={[styles.primary, styles.half, { backgroundColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+              style={({ pressed }) => [styles.primary, styles.half, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, busy) }]}
             >
               <Text style={[typography.headline, { color: colors.onPrimary }]}>{pickerCopy[src]}</Text>
             </Pressable>
@@ -120,7 +120,7 @@ export function ScanFlow({
           accessibilityState={{ busy, disabled: busy }}
           disabled={busy}
           onPress={useDemo}
-          style={[styles.secondary, { borderColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+          style={({ pressed }) => [styles.secondary, { borderColor: colors.primary, opacity: stateOpacity(pressed, busy) }]}
         >
           <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>{scanCopy.useDemo}</Text>
         </Pressable>
@@ -153,7 +153,7 @@ export function ScanFlow({
               {s.source ? <SourceBadge source={s.source} /> : null}
             </View>
           ))}
-          <View style={[styles.bar, { backgroundColor: colors.border }]}>
+          <View style={[styles.bar, { backgroundColor: colors.surfaceMuted }]}>
             <View style={[styles.fill, { backgroundColor: colors.primary, width: `${pct}%` }]} />
           </View>
           <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -221,7 +221,7 @@ export function ScanFlow({
         <Pressable
           accessibilityRole="button"
           onPress={() => onDone(twin)}
-          style={[styles.primary, { backgroundColor: colors.primary }]}
+          style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
         >
           <Text style={[typography.headline, { color: colors.onPrimary }]}>{scanCopy.check}</Text>
         </Pressable>
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   thumb: { width: 72, height: 72, borderRadius: radius.md, borderWidth: 1 },
   grow: { flexGrow: 1, flexShrink: 1 },
   step: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, minHeight: 32 },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: radius.sm, overflow: 'hidden' },
   fill: { height: 6 },
   objects: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   object: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 2 },

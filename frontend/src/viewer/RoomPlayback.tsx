@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 import { createSafeTwinApi } from '../api';
-import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { ViewerEvent } from './messages';
 import { RoomViewer, type RoomViewerHandle } from './RoomViewer';
@@ -326,7 +326,7 @@ export function RoomPlayback() {
           onPress={(e) => seekTo(e.nativeEvent.locationX)}
           style={styles.barHit}
         >
-          <View style={[styles.bar, { backgroundColor: colors.border }]}>
+          <View style={[styles.bar, { backgroundColor: colors.surfaceMuted }]}>
             <View
               style={[styles.barFill, { backgroundColor: colors.primary, width: `${progress * 100}%` }]}
             />
@@ -385,7 +385,7 @@ function ControlButton(props: {
         {
           backgroundColor: props.color,
           borderColor: props.border ?? props.color,
-          opacity: props.disabled ? 0.5 : pressed ? 0.8 : 1,
+          opacity: stateOpacity(pressed, props.disabled),
         },
       ]}
     >
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   grow: { flexShrink: 1, flexGrow: 1 },
   badge: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm },
   barHit: { minHeight: 32, justifyContent: 'center' },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: radius.sm, overflow: 'hidden' },
   barFill: { height: 6 },
   controls: { flexDirection: 'row', gap: spacing.sm },
   button: {

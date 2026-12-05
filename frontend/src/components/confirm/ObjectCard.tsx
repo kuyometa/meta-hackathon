@@ -191,7 +191,7 @@ export function ObjectCard({
 
 const styles = StyleSheet.create({
   tag: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs },
+  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   grow: { flexShrink: 1, flexGrow: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

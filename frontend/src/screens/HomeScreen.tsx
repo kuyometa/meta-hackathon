@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { RootTabScreenProps } from '../navigation/types';
-import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
 // Copy from spec §5.1 and §12.
@@ -39,7 +39,7 @@ export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
             onPress={() => navigation.navigate('Scan')}
             style={({ pressed }) => [
               styles.button,
-              { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 },
+              { backgroundColor: colors.primary, opacity: stateOpacity(pressed) },
             ]}
           >
             <Text style={[typography.headline, { color: colors.onPrimary }]}>{homeCopy.scanCta}</Text>
@@ -50,7 +50,7 @@ export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
             style={({ pressed }) => [
               styles.button,
               styles.secondary,
-              { borderColor: colors.primary, opacity: pressed ? 0.7 : 1 },
+              { borderColor: colors.primary, opacity: stateOpacity(pressed) },
             ]}
           >
             <Text style={[typography.headline, { color: colors.primary }]}>{homeCopy.demoCta}</Text>

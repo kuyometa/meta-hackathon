@@ -1,7 +1,7 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SafetyAnalysis, Verification, VerificationStatus } from '../../api/types';
-import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { VerificationBadge, dependsOnText } from '../badges';
 import {
@@ -52,7 +52,7 @@ export function RecommendationCard({
       accessibilityState={{ busy, disabled: busy }}
       disabled={busy}
       onPress={onTryFix}
-      style={[styles.small, { borderColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.small, { borderColor: colors.primary, opacity: stateOpacity(pressed, busy) }]}
     >
       <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>
         {busy ? 'Comparing…' : 'See the effect'}
@@ -139,7 +139,7 @@ export function RecommendationCard({
             accessibilityState={{ busy, disabled: busy }}
             disabled={busy}
             onPress={onTryFix}
-            style={[styles.button, { backgroundColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+            style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, busy) }]}
           >
             <Text style={[typography.body, { color: colors.onPrimary, fontWeight: '600' }]}>
               {busy ? 'Comparing…' : 'Try this fix'}
@@ -176,7 +176,7 @@ export const doneCopy = {
 };
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs },
+  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   link: { minHeight: minTouchTarget, justifyContent: 'center' },
   grow: { flexGrow: 1, flexShrink: 1 },
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   check: { minHeight: minTouchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  box: { width: 22, height: 22, borderWidth: 2, borderRadius: 4 },
+  box: { width: 22, height: 22, borderWidth: 2, borderRadius: radius.sm },
   button: {
     marginTop: spacing.sm,
     minHeight: minTouchTarget,
