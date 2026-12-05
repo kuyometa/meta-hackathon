@@ -15,7 +15,9 @@ import {
   type ViewerObject,
   type ViewerPoses,
   type ViewerRoom,
+  type ViewerSettings,
 } from './messages';
+import { useTheme } from '../theme/useTheme';
 import { isAllowedViewerNavigation, VIEWER_BASE_URL } from './navigation';
 
 export interface RoomViewerHandle {
@@ -39,8 +41,9 @@ export function RoomViewer({ ref, onEvent }: Props) {
   const webview = useRef<WebView<NoExtraProps>>(null);
   const ready = useRef(false);
   const queue = useRef<ViewerCommand[]>([]);
-  /** Last Reduce Motion value, re-sent on every `ready` (a reloaded page starts at false). */
-  const reduceMotion = useRef<boolean | null>(null);
+  const { scheme } = useTheme();
+  /** Current settings, re-sent whole on every change and on every `ready`. */
+  const settings = useRef<ViewerSettings>({ reduceMotion: false, colorScheme: scheme });
 
   const send = useCallback((command: ViewerCommand) => {
     if (!ready.current || !webview.current) {
@@ -50,23 +53,34 @@ export function RoomViewer({ ref, onEvent }: Props) {
     webview.current.injectJavaScript(commandScript(command));
   }, []);
 
+  const updateSettings = useCallback(
+    (patch: Partial<ViewerSettings>) => {
+      settings.current = { ...settings.current, ...patch };
+      send({ type: 'settings', ...settings.current });
+    },
+    [send],
+  );
+
+  // The 3D room follows the app's light/dark theme (#136).
+  useEffect(() => {
+    updateSettings({ colorScheme: scheme });
+  }, [scheme, updateSettings]);
+
   // iOS Reduce Motion → the page skips the camera follow and marker pulses (#129).
   useEffect(() => {
     let live = true;
-    const apply = (value: boolean) => {
-      reduceMotion.current = value;
-      send({ type: 'settings', reduceMotion: value });
-    };
     AccessibilityInfo.isReduceMotionEnabled().then(
-      (value) => live && apply(value),
+      (value) => live && updateSettings({ reduceMotion: value }),
       () => {},
     );
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', apply);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) =>
+      updateSettings({ reduceMotion: value }),
+    );
     return () => {
       live = false;
       sub.remove();
     };
-  }, [send]);
+  }, [updateSettings]);
 
   useImperativeHandle(
     ref,
@@ -87,7 +101,7 @@ export function RoomViewer({ ref, onEvent }: Props) {
         ready.current = true;
         const pending = queue.current;
         queue.current = [];
-        readyCommands(pending, reduceMotion.current).forEach(send);
+        readyCommands(pending, settings.current).forEach(send);
       }
       onEvent?.(event);
     },

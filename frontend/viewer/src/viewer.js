@@ -22,6 +22,7 @@ import {
   gridSegments,
   groundDisplacement,
   pulseScale,
+  roomPalette,
   sampleQuat,
   sampleVec3,
   startView,
@@ -62,12 +63,14 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#E6E6EA');
+/** Light or dark room, following the app theme (settings.colorScheme). */
+let palette = roomPalette('light');
+scene.background = new THREE.Color(palette.background);
 {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = new RoomEnvironment();
   scene.environment = pmrem.fromScene(env, 0.04).texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = palette.environment;
   env.dispose();
   pmrem.dispose();
 }
@@ -83,9 +86,10 @@ controls.maxDistance = 14;
 controls.maxPolarAngle = Math.PI * 0.49;
 controls.update();
 
-scene.add(new THREE.HemisphereLight('#ffffff', '#b4b4bd', 0.6));
+const hemisphere = new THREE.HemisphereLight('#ffffff', '#b4b4bd', palette.hemisphere);
+scene.add(hemisphere);
 /** Key light from the front-left and above, so shadows fall back and to the right. */
-const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+const sun = new THREE.DirectionalLight('#ffffff', palette.sun);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.7).normalize();
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
@@ -179,10 +183,29 @@ function disposeTree(node) {
 }
 
 const GRID_CELL_M = 0.5;
+/** The current room's shell materials, recoloured when the theme changes. */
+const roomMaterials = { floor: null, wall: null, grid: null };
+
+/** Applies the light or dark palette to the background, lights and the room shell. */
+function applyPalette(colorScheme) {
+  palette = roomPalette(colorScheme);
+  scene.background.set(palette.background);
+  scene.environmentIntensity = palette.environment;
+  hemisphere.intensity = palette.hemisphere;
+  sun.intensity = palette.sun;
+  if (roomMaterials.floor) roomMaterials.floor.color.set(palette.floor);
+  if (roomMaterials.wall) roomMaterials.wall.color.set(palette.wall);
+  if (roomMaterials.grid) {
+    roomMaterials.grid.color.set(palette.grid);
+    roomMaterials.grid.opacity = palette.gridOpacity;
+  }
+}
 
 function addRoomShell(room) {
-  const floorMat = new THREE.MeshStandardMaterial({ color: '#BDBDC4', roughness: 0.92 });
-  const wallMat = new THREE.MeshStandardMaterial({ color: '#F0F0F3', roughness: 0.95 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: palette.floor, roughness: 0.92 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: palette.wall, roughness: 0.95 });
+  roomMaterials.floor = floorMat;
+  roomMaterials.wall = wallMat;
   const t = 0.06;
   const shell = [
     // floor
@@ -210,7 +233,8 @@ function addGrid(room) {
   segs.forEach(([x0, z0, x1, z1], i) => pts.set([x0, 0.002, z0, x1, 0.002, z1], i * 6));
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-  const material = new THREE.LineBasicMaterial({ color: '#9A9AA6', transparent: true, opacity: 0.6 });
+  const material = new THREE.LineBasicMaterial({ color: palette.grid, transparent: true, opacity: palette.gridOpacity });
+  roomMaterials.grid = material;
   const grid = new THREE.LineSegments(geometry, material);
   grid.name = 'grid';
   roomGroup.add(grid);
@@ -592,6 +616,7 @@ function receive(msg) {
         break;
       case 'settings':
         reduceMotion = !!msg.reduceMotion;
+        applyPalette(msg.colorScheme);
         break;
       default:
         postError('unknown message type', msg && msg.type);

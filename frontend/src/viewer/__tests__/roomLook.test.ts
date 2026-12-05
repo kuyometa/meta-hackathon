@@ -1,4 +1,4 @@
-import { gridSegments, START_VIEW, startView, wallVisibility } from '../../../viewer/src/playback';
+import { gridSegments, ROOM_PALETTES, roomPalette, START_VIEW, startView, wallVisibility } from '../../../viewer/src/playback';
 
 const room = { width: 3.2, length: 2.6, height: 2.5 };
 
@@ -59,5 +59,20 @@ describe('gridSegments (#136)', () => {
     const segs = gridSegments(3.2, 2.6, 0.5);
     expect(segs.filter((s) => s[0] === s[2]).map((s) => s[0])).toEqual([-1.5, -1, -0.5, 0, 0.5, 1, 1.5]);
     expect(segs.filter((s) => s[1] === s[3])).toHaveLength(5);
+  });
+});
+
+describe('roomPalette (#136)', () => {
+  it('follows the app theme, light by default', () => {
+    expect(roomPalette('dark')).toBe(ROOM_PALETTES.dark);
+    expect(roomPalette('light')).toBe(ROOM_PALETTES.light);
+    expect(roomPalette(undefined)).toBe(ROOM_PALETTES.light);
+  });
+
+  it('dark room sits on the app dark background, with the floor grid lighter than the floor', () => {
+    expect(ROOM_PALETTES.dark.background).toBe('#121117');
+    const lum = (hex: string) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
+    expect(lum(ROOM_PALETTES.dark.grid)).toBeGreaterThan(lum(ROOM_PALETTES.dark.floor));
+    expect(lum(ROOM_PALETTES.light.grid)).toBeLessThan(lum(ROOM_PALETTES.light.floor));
   });
 });

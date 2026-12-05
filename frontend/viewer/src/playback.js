@@ -223,3 +223,35 @@ export function gridSegments(width, length, cell = 0.5) {
   for (const z of lines(length)) out.push([-width / 2, z, width / 2, z]);
   return out;
 }
+
+/**
+ * The room's two palettes, matching the app theme (#136). Greys only; risk colours
+ * (markers, door outline) are the same in both.
+ */
+export const ROOM_PALETTES = {
+  light: {
+    background: '#E6E6EA',
+    wall: '#F0F0F3',
+    floor: '#BDBDC4',
+    grid: '#9A9AA6',
+    gridOpacity: 0.6,
+    hemisphere: 0.6,
+    sun: 2.2,
+    environment: 0.55,
+  },
+  dark: {
+    background: '#121117',
+    wall: '#2A2933',
+    floor: '#1F1E26',
+    grid: '#4A4956',
+    gridOpacity: 0.7,
+    hemisphere: 0.75,
+    sun: 2.4,
+    environment: 0.7,
+  },
+};
+
+/** Palette for an app colour scheme; anything but 'dark' is light. */
+export function roomPalette(colorScheme) {
+  return colorScheme === 'dark' ? ROOM_PALETTES.dark : ROOM_PALETTES.light;
+}

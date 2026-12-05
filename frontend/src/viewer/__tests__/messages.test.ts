@@ -25,13 +25,13 @@ describe('viewer bridge messages', () => {
     expect(js.trim().endsWith('true;')).toBe(true);
   });
 
-  it('restores Reduce Motion when a reloaded page reports ready', () => {
+  it('re-sends the current settings first when a (re)loaded page reports ready', () => {
     const pause = { type: 'pause' } as const;
-    expect(readyCommands([], true)).toEqual([{ type: 'settings', reduceMotion: true }]);
-    expect(readyCommands([pause], false)).toEqual([{ type: 'settings', reduceMotion: false }, pause]);
-    // Unknown setting yet, or already queued: the queue goes as is.
-    expect(readyCommands([pause], null)).toEqual([pause]);
-    const queued = [{ type: 'settings', reduceMotion: true } as const, pause];
-    expect(readyCommands(queued, true)).toBe(queued);
+    const dark = { reduceMotion: true, colorScheme: 'dark' } as const;
+    expect(readyCommands([], dark)).toEqual([{ type: 'settings', ...dark }]);
+    expect(readyCommands([pause], dark)).toEqual([{ type: 'settings', ...dark }, pause]);
+    // Queued settings are older than the current ones and are dropped.
+    const stale = { type: 'settings', reduceMotion: false, colorScheme: 'light' } as const;
+    expect(readyCommands([stale, pause, stale], dark)).toEqual([{ type: 'settings', ...dark }, pause]);
   });
 });

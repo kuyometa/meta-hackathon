@@ -74,3 +74,15 @@ export declare function wallVisibility(
   room: Pick<RoomSize, 'width' | 'length'>,
 ): { back: boolean; left: boolean; right: boolean };
 export declare function gridSegments(width: number, length: number, cell?: number): [number, number, number, number][];
+export interface RoomPalette {
+  background: string;
+  wall: string;
+  floor: string;
+  grid: string;
+  gridOpacity: number;
+  hemisphere: number;
+  sun: number;
+  environment: number;
+}
+export declare const ROOM_PALETTES: { light: RoomPalette; dark: RoomPalette };
+export declare function roomPalette(colorScheme: string | undefined): RoomPalette;
