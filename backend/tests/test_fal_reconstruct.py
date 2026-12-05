@@ -520,3 +520,46 @@ def test_a_user_yaw_correction_is_applied_before_the_layout(settings: Settings) 
     assert obj["dimensionsM"]["source"] == "user_confirmed"
     others = [o for o in job["result"]["objects"] if o["id"] != "obj_02"]
     assert all(o["dimensionsM"]["source"] != "user_confirmed" for o in others)
+
+
+def _room_with(*objects: dict) -> dict:
+    return {
+        "room": {"dimensionsM": {"width": 2.6, "length": 2.6, "height": 2.6}},
+        "objects": list(objects),
+    }
+
+
+def _obj(oid: str, pos: list, dims: tuple, yaw: float = 0.0) -> dict:
+    w, h, d = dims
+    return {
+        "id": oid,
+        "transform": {"position": pos, "rotation": [0.0, yaw, 0.0]},
+        "dimensionsM": {"width": w, "height": h, "depth": d},
+        "attributes": {"mount": "floor"},
+    }
+
+
+def test_placements_put_the_ac_above_the_shelf_and_the_board_on_top() -> None:
+    import math
+
+    from app.jobs.reconstruct import apply_placements
+
+    shelf = _obj("obj_01", [0.6, 0.0, -1.0], (0.84, 1.7, 0.51))  # against the back wall (-z)
+    ac = _obj("obj_07", [1.2, 2.24, -0.5], (0.8, 0.36, 0.26), yaw=-math.pi / 2)  # wrong wall
+    board = _obj("obj_10", [0.4, 0.0, -0.3], (0.19, 0.1, 0.76))  # on the floor, long along z
+    twin = _room_with(shelf, ac, board)
+    notes = apply_placements(
+        twin, {"obj_07": ("wall_above", "obj_01"), "obj_10": ("on_top", "obj_01")}
+    )
+
+    assert ac["transform"]["position"] == [0.6, 2.24, -1.3 + 0.13]
+    assert ac["transform"]["rotation"][1] == 0.0
+    assert (ac["attributes"]["mount"], ac["attributes"]["wall"]) == ("wall", "-z")
+    assert board["transform"]["position"] == [0.6, 1.7, -1.0]
+    assert math.isclose(
+        board["transform"]["rotation"][1], math.pi / 2, abs_tol=1e-5
+    )  # long side along x
+    assert board["attributes"]["supportedBy"] == "obj_01"
+    assert board["attributes"]["mount"] != "wall"  # a free body
+    assert {o["dimensionsM"]["source"] for o in (ac, board)} == {"user_confirmed"}
+    assert len(notes) == 2

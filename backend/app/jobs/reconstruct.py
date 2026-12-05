@@ -66,6 +66,10 @@ class Reconstructor:
     # 90°", #114), applied before the layout fix so overlaps are resolved with them. Only
     # the offline demo build sets this; the twin cache does not key on it.
     yaw_corrections: dict[str, float] = {}  # noqa: RUF012
+    # User placement corrections {objectId: (kind, targetId)}, kind "wall_above" or
+    # "on_top". Applied after the metric step (positions are then metres in the room
+    # frame, and the layout fix would otherwise snap them back). Demo build only.
+    placements: dict[str, tuple[str, str]] = {}  # noqa: RUF012
 
     def __init__(
         self,
@@ -294,6 +298,7 @@ class Reconstructor:
         for obj in session["objects"]:
             if obj["id"] in corrected:
                 obj["dimensionsM"]["source"] = "user_confirmed"
+        apply_placements(session, self.placements)
         lines = list(report.get("warnings") or [])
         if report.get("scale") is not None:
             lines.insert(
@@ -421,6 +426,65 @@ def apply_yaw_corrections(twin: dict[str, Any], yaw_deg: dict[str, float]) -> se
             rotation[1] = round(rotation[1] + math.radians(yaw_deg[obj["id"]]), 6)
             done.add(obj["id"])
     return done
+
+
+# Wall normal → yaw that makes an object face the room (the layout fix's convention).
+WALL_YAW = {"-z": 0.0, "+x": -math.pi / 2, "+z": math.pi, "-x": math.pi / 2}
+
+
+def _nearest_wall(obj: dict[str, Any], room: dict[str, Any]) -> str:
+    x, _, z = obj["transform"]["position"]
+    half_w, half_l = room["width"] / 2, room["length"] / 2
+    gaps = {"-x": x + half_w, "+x": half_w - x, "-z": z + half_l, "+z": half_l - z}
+    return min(gaps, key=gaps.__getitem__)
+
+
+def apply_placements(twin: dict[str, Any], placements: dict[str, tuple[str, str]]) -> list[str]:
+    """User placement corrections (in place; ADR-0005 §7: the user places, never measures).
+
+    * ``wall_above``: onto the wall the target stands against, centred above it, keeping
+      the scanned height; ``mount: wall`` (welded in physics).
+    * ``on_top``: centred on the target's top, long side along the target's long side;
+      ``attributes.supportedBy`` = target, a free body (it can fall in the shake).
+    """
+    by_id = {o["id"]: o for o in twin["objects"]}
+    room = twin["room"]["dimensionsM"]
+    notes = []
+    for object_id, (kind, target_id) in placements.items():
+        obj, target = by_id.get(object_id), by_id.get(target_id)
+        if obj is None or target is None:
+            raise ValueError(f"placement {object_id} -> {target_id}: unknown object")
+        tx, ty, tz = target["transform"]["position"]
+        attributes = obj.setdefault("attributes", {})
+        transform = obj["transform"]
+        if kind == "wall_above":
+            wall = _nearest_wall(target, room)
+            y = transform["position"][1]
+            inset = obj["dimensionsM"]["depth"] / 2
+            half_w, half_l = room["width"] / 2, room["length"] / 2
+            x, z = {
+                "-z": (tx, -half_l + inset), "+z": (tx, half_l - inset),
+                "-x": (-half_w + inset, tz), "+x": (half_w - inset, tz),
+            }[wall]  # fmt: skip
+            transform["position"] = [round(x, 4), y, round(z, 4)]
+            transform["rotation"] = [0.0, WALL_YAW[wall], 0.0]
+            attributes.update(mount="wall", wall=wall, heightFromFloorM=y)
+            notes.append(f"{object_id} placed on wall {wall} above {target_id}")
+        elif kind == "on_top":
+            top = round(ty + target["dimensionsM"]["height"], 4)
+            dims, tdims = obj["dimensionsM"], target["dimensionsM"]
+            along_x = tdims["width"] >= tdims["depth"]  # the target's long side (yaw 0)
+            yaw = target["transform"]["rotation"][1]
+            if (dims["width"] >= dims["depth"]) != along_x:
+                yaw += math.pi / 2
+            transform["position"] = [tx, top, tz]
+            transform["rotation"] = [0.0, round(yaw, 6), 0.0]
+            attributes.update(mount="on_object", supportedBy=target_id, heightFromFloorM=top)
+            notes.append(f"{object_id} placed on top of {target_id}")
+        else:
+            raise ValueError(f"unknown placement kind {kind!r}")
+        obj["dimensionsM"]["source"] = "user_confirmed"
+    return notes
 
 
 def by_position(response: dict[str, Any]) -> dict[str, Any]:

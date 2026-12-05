@@ -141,6 +141,10 @@ def main() -> int:
         "--rotate", action="append", default=[], metavar="VIEW:OBJ=DEG",
         help="user correction: turn one object, e.g. view-b-desk:obj_02=90",
     )  # fmt: skip
+    ap.add_argument(
+        "--place", action="append", default=[], metavar="VIEW:OBJ=KIND:TARGET",
+        help="user correction: wall_above / on_top, e.g. view-b-desk:obj_10=on_top:obj_01",
+    )  # fmt: skip
     ap.add_argument("--max-calls", type=int, help="refuse beyond this many fal model calls")
     args = ap.parse_args()
 
@@ -204,6 +208,14 @@ def main() -> int:
             if rview == view:
                 yaw[obj_id] = float(deg)
         client.app.state.reconstructor.yaw_corrections = yaw
+        place = {}
+        for spec in args.place:
+            where, what = spec.split("=", 1)
+            pview, obj_id = where.split(":", 1)
+            if pview == view:
+                kind, target = what.split(":", 1)
+                place[obj_id] = (kind, target)
+        client.app.state.reconstructor.placements = place
         mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         r = client.post(f"{API}/rooms/analyze", files={"image": (f"{view}.jpg", data, mime)})
         r.raise_for_status()
@@ -250,12 +262,14 @@ def main() -> int:
                 for o in twin["objects"]
             ]
             entry["manualCorrections"] = [
-                {
-                    "objectId": k,
-                    "yawDeg": v,
-                    "note": f"{k} rotated {v:g}° (as on the confirm screen)",
-                }
-                for k, v in yaw.items()
+                *(
+                    {"objectId": k, "yawDeg": v, "note": f"{k} rotated {v:g}° (confirm screen)"}
+                    for k, v in yaw.items()
+                ),
+                *(
+                    {"objectId": k, "placement": kind, "target": t, "note": f"{k} {kind} {t}"}
+                    for k, (kind, t) in place.items()
+                ),
             ]
             entry["openings"] = twin.get("openings")
             entry["room"] = twin["room"]["dimensionsM"]
