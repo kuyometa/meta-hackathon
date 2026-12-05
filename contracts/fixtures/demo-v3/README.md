@@ -1,4 +1,4 @@
-# `demo-v3`: candidate demo room from the bed side, view D (#148)
+# `demo-v3`: candidate demo room from the bed side, view D (#148, #152)
 
 **Candidate hand-off; `demo-v2` stays the served demo room** until the leader and the human
 decide. One room view (view D, the bed side), its metric twin, three `physics_mujoco` runs
@@ -38,7 +38,10 @@ furniture along the window wall 0.8–1.6 m in front of it.
 | `--size obj_03=0.58 × 0.67 × 1.37` | desk | `demo-v2`'s confirmed size (only its corner is in view D) |
 | `--size obj_06=0.70 × 1.00 × 0.68` | office chair | `demo-v2`'s size (only its back is in view D) |
 | `--move` bed, armchair, wooden chair, bookshelf | against the window wall (the bed also against the left wall) | the photo (and `demo-v2`: the bookshelf stands beside the window) |
-| `--move` desk, office chair | the desk 0.19 m in front of the bookshelf, the chair at its left side | `demo-v2`'s gap (view B sees the whole desk) |
+| `--rotate obj_02=180` | bed turned in place: the black headboard against the window wall | the human's check against the room (#152) |
+| `--move obj_03=1.54,-0.31` | the desk 0.10 m in front of the bookshelf | #148 used `demo-v2`'s 0.19 m; with the turned bed that left the desk 3.8 cm from the door's approach zone, and anchoring the shelf no longer cleared the door. 0.10 m keeps the tip and gives 12.9 cm (#152) |
+| `--rotate obj_06=90`, `--move obj_06=0.91,-0.25` | the office chair faces the desk, at its left side | the human's reference look (#151: x 1.12, slightly under the desk); the desk's collision hulls are solid under the top, so x is 0.91, the smallest shift with no contact at t = 0 (at 1.12 the hulls overlap by 20.6 cm) |
+| office chair mesh | `glb/obj_06.glb` is **`demo-v2`'s `glb/obj_04.glb`** (byte-identical) | mesh from view B of the same room: view D sees only the chair's back (#152) |
 | `--move` rug | under the chairs | the photo |
 | `--place obj_10=on_top:obj_01` | skateboard on top of the bookshelf | the photo |
 | `openings[door_01]` | **added**: on the wall opposite the window, 0.56 m from the right wall | not in view D; `demo-v2`'s door, placed as there |
@@ -49,9 +52,9 @@ Room: 4.12 × 3.01 × 2.6 m.
 
 | run | interventions | result |
 |---|---|---|
-| `earthquake.run.strong.baseline.json` (`run_earthquake_mj_bda226e1982e`) | none | **the bookshelf tips (high, verifier agrees)** onto the desk and the office chair; the desk is pushed into the exit route and the skateboard falls from the top into it (both high). The wooden chair tips (medium). **Blocked: `door_01`** |
-| `earthquake.run.strong.anchor-bookshelf.json` (`run_earthquake_mj_e8079b50524c`) | anchor `obj_01` bookshelf | the bookshelf stays up, **door clear**; the skateboard still falls, the wooden and office chairs still tip (medium) |
-| `earthquake.run.strong.fixed.json` (`run_earthquake_mj_610fc2c58644`) | anchor `obj_01` bookshelf; move `obj_10` skateboard to the floor at the foot of the bed; anchor `obj_06` office chair ("lock the castors / put it away") | **door clear**; low events only, **except the wooden chair, which still tips (medium)** and bumps the office chair |
+| `earthquake.run.strong.baseline.json` (`run_earthquake_mj_fc4a8a79e3f9`) | none | **the bookshelf tips (high, verifier agrees)** onto the desk; the skateboard falls from its top (medium); the desk and the office chair (which tips) end up in the exit route (both high). **Blocked: `door_01`** |
+| `earthquake.run.strong.anchor-bookshelf.json` (`run_earthquake_mj_cdec3cdd7666`) | anchor `obj_01` bookshelf | the bookshelf stays up, **door clear**; the skateboard still falls, the wooden and office chairs still tip (medium) |
+| `earthquake.run.strong.fixed.json` (`run_earthquake_mj_355fb32eb151`) | anchor `obj_01` bookshelf; move `obj_10` skateboard to the floor at the foot of the bed; anchor `obj_06` office chair ("lock the castors / put it away") | **door clear**; low events only, **except the wooden chair, which still tips (medium)** |
 
 - **Verifier (rocking block):** `obj_01` bookshelf **agrees** in all three runs.
 - **Comparisons** (`comparison-result`, built like `POST /modules/earthquake/compare`):
@@ -67,13 +70,18 @@ Room: 4.12 × 3.01 × 2.6 m.
 
 - **Corrected by hand:** the scale, the positions along the window wall, the desk and office
   chair sizes and the door come from the photo and `demo-v2`, not from the scan alone (see
-  the table). The bookshelf only tips with `demo-v2`'s 0.19 m desk gap; with the desk 2 cm
-  in front it leans on the desk and slides (verifier uncertain).
+  the table). The bookshelf tips with the desk 0.10–0.19 m in front of it; with the desk
+  2 cm in front it leans on the desk and slides (verifier uncertain).
+- **Desk/door margin: 12.9 cm.** The desk's door-side end is at z 0.375; the door's
+  approach zone starts at z 0.504. At 3.8 cm (#148) a change elsewhere in the room (the
+  turned bed) let the desk slide into the zone in the anchored run, so the margin was
+  raised (#152). Under Strong a re-run on another machine can still differ in details
+  (#149): serve these cached runs, don't recompute them.
 - **Masses are the backend's category priors** (no model), e.g. bookshelf 45 kg;
   `attributes.estimateSource: fallback` on every object says so.
 - **Strong is sensitive:** small changes in the twin move the outcome. The runs here are
   exact for this twin and these meshes; change either and rerun them.
-- **Not in view D:** the door, the air conditioner, the picture frame. Object ids skip
-  `obj_08` (the removed rug).
+- **Not in view D:** the door, the air conditioner, the picture frame, the office chair's
+  front (its mesh is from view B). Object ids skip `obj_08` (the removed rug).
 - **`SHA256SUMS`** covers every file here byte for byte (`sha256sum -c SHA256SUMS`);
   `.gitattributes` keeps them exact on Windows checkouts (#122).

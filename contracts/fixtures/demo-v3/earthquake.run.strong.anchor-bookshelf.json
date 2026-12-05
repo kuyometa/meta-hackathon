@@ -1,5 +1,5 @@
 {
-  "runId": "run_earthquake_mj_e8079b50524c",
+  "runId": "run_earthquake_mj_cdec3cdd7666",
   "moduleId": "earthquake",
   "engine": "physics_mujoco",
   "source": "engine",
@@ -15,46 +15,31 @@
   ],
   "events": [
     {
-      "objectId": "obj_10",
-      "event": "fall",
-      "timeSec": 2.808,
-      "severity": "medium",
+      "objectId": "obj_03",
+      "event": "wobble",
+      "timeSec": 2.928,
+      "severity": "low",
       "evidence": "engine_observed"
     },
     {
       "objectId": "obj_10",
       "event": "collide",
-      "timeSec": 2.84,
+      "timeSec": 2.932,
       "severity": "medium",
       "evidence": "engine_observed",
       "targetId": "obj_03"
     },
     {
-      "objectId": "obj_03",
-      "event": "wobble",
-      "timeSec": 2.968,
-      "severity": "low",
-      "evidence": "engine_observed"
-    },
-    {
       "objectId": "obj_02",
       "event": "wobble",
-      "timeSec": 2.992,
+      "timeSec": 3.004,
       "severity": "low",
       "evidence": "engine_observed"
-    },
-    {
-      "objectId": "obj_04",
-      "event": "collide",
-      "timeSec": 3.004,
-      "severity": "medium",
-      "evidence": "engine_observed",
-      "targetId": "obj_09"
     },
     {
       "objectId": "obj_07",
       "event": "wobble",
-      "timeSec": 3.104,
+      "timeSec": 3.056,
       "severity": "low",
       "evidence": "engine_observed"
     },
@@ -66,11 +51,26 @@
       "evidence": "engine_observed"
     },
     {
-      "objectId": "obj_04",
-      "event": "tip",
-      "timeSec": 3.572,
+      "objectId": "obj_10",
+      "event": "fall",
+      "timeSec": 3.52,
       "severity": "medium",
       "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_04",
+      "event": "tip",
+      "timeSec": 3.684,
+      "severity": "medium",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_06",
+      "event": "collide",
+      "timeSec": 3.684,
+      "severity": "medium",
+      "evidence": "engine_observed",
+      "targetId": "obj_03"
     },
     {
       "objectId": "obj_04",
@@ -81,43 +81,43 @@
       "targetId": "obj_03"
     },
     {
-      "objectId": "obj_04",
+      "objectId": "obj_06",
       "event": "collide",
-      "timeSec": 3.904,
+      "timeSec": 4.06,
       "severity": "medium",
       "evidence": "engine_observed",
-      "targetId": "obj_06"
+      "targetId": "obj_04"
     },
     {
-      "objectId": "obj_04",
+      "objectId": "obj_05",
       "event": "collide",
-      "timeSec": 4.14,
+      "timeSec": 4.132,
+      "severity": "low",
+      "evidence": "engine_observed",
+      "targetId": "obj_09"
+    },
+    {
+      "objectId": "obj_10",
+      "event": "collide",
+      "timeSec": 4.404,
       "severity": "medium",
       "evidence": "engine_observed",
-      "targetId": "obj_01"
+      "targetId": "obj_04"
     },
     {
       "objectId": "obj_06",
       "event": "tip",
-      "timeSec": 4.516,
+      "timeSec": 4.468,
       "severity": "medium",
       "evidence": "engine_observed"
     },
     {
-      "objectId": "obj_06",
+      "objectId": "obj_04",
       "event": "collide",
-      "timeSec": 4.92,
+      "timeSec": 4.72,
       "severity": "medium",
       "evidence": "engine_observed",
-      "targetId": "obj_01"
-    },
-    {
-      "objectId": "obj_06",
-      "event": "collide",
-      "timeSec": 4.948,
-      "severity": "medium",
-      "evidence": "engine_observed",
-      "targetId": "obj_03"
+      "targetId": "obj_05"
     }
   ],
   "findings": [],
@@ -140,10 +140,10 @@
     }
   ],
   "playback": {
-    "keyframesUrl": "runs/run_earthquake_mj_e8079b50524c.poses.json",
+    "keyframesUrl": "runs/run_earthquake_mj_cdec3cdd7666.poses.json",
     "format": "poses.v2",
     "fps": 60,
-    "meshesUrl": "rooms/sess_ecc9cdd9ffbd22e7/assets"
+    "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"
   },
   "summary": {
     "eventCount": 14,
