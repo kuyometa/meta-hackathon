@@ -167,7 +167,7 @@ export function cameraShake(floor, reduceMotion, out) {
 // --- room look (#136) -------------------------------------------------------------------
 
 /** Start view: a three-quarter view from above, from the front-right corner. */
-export const START_VIEW = { azimuthDeg: 40, elevationDeg: 38, margin: 1.08 };
+export const START_VIEW = { azimuthDeg: 40, elevationDeg: 38, margin: 1 };
 
 /**
  * Camera position and target that fit the whole room (w × l × h, metres) in a camera with

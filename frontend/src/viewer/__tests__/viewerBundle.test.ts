@@ -23,6 +23,7 @@ describe('inlined viewer bundle (viewer/build.mjs)', () => {
       'skeleton_utils',
       'gltf_loader',
       'orbit_controls',
+      'room_environment',
       'playback',
       'viewer',
     ]);

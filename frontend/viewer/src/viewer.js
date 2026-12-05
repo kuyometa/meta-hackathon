@@ -12,16 +12,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import {
   DOOR_COLOR,
   cameraShake,
   createClock,
   doorState,
+  gridSegments,
   groundDisplacement,
   pulseScale,
   sampleQuat,
   sampleVec3,
+  startView,
+  wallVisibility,
 } from './playback.js';
 
 const FPS_WINDOW_MS = 500;
@@ -47,9 +51,26 @@ const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+// Calm architectural-diorama look (#136): neutral tone mapping keeps the furniture's own
+// colours; soft shadows from one key light; a soft studio environment for the fill.
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1;
+renderer.shadowMap.enabled = true;
+// PCFSoftShadowMap was removed in r18x; PCFShadowMap with shadow.radius gives the soft edge.
+renderer.shadowMap.type = THREE.PCFShadowMap;
+// Shadows are re-rendered only when something moved (see frame()), not every frame.
+renderer.shadowMap.autoUpdate = false;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#EEF2F5');
+scene.background = new THREE.Color('#E6E6EA');
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(env, 0.04).texture;
+  scene.environmentIntensity = 0.55;
+  env.dispose();
+  pmrem.dispose();
+}
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 100);
 camera.position.set(0.5, 4.2, 6.8);
@@ -62,10 +83,32 @@ controls.maxDistance = 14;
 controls.maxPolarAngle = Math.PI * 0.49;
 controls.update();
 
-scene.add(new THREE.HemisphereLight('#ffffff', '#8a8f99', 1.6));
-const sun = new THREE.DirectionalLight('#ffffff', 1.8);
-sun.position.set(3, 6, 4);
+scene.add(new THREE.HemisphereLight('#ffffff', '#b4b4bd', 0.6));
+/** Key light from the front-left and above, so shadows fall back and to the right. */
+const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.7).normalize();
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.radius = 4;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
 scene.add(sun);
+scene.add(sun.target);
+
+/** A tight shadow camera around the room (plus a margin for the shake). */
+function fitSunToRoom(room) {
+  const half = 0.5 * Math.hypot(room.width, room.length, room.height) + 0.3;
+  sun.target.position.set(0, room.height * 0.3, 0);
+  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, half * 2);
+  const cam = sun.shadow.camera;
+  cam.left = -half;
+  cam.right = half;
+  cam.top = half;
+  cam.bottom = -half;
+  cam.near = 0.1;
+  cam.far = half * 4;
+  cam.updateProjectionMatrix();
+}
 
 function resize() {
   const w = window.innerWidth;
@@ -109,6 +152,14 @@ const lastShake = new THREE.Vector3();
 const floorScratch = [0, 0, 0];
 const shakeDelta = new THREE.Vector3();
 
+/** The room's side walls, hidden while the camera is behind them (dollhouse cut-away). */
+let walls = null;
+let currentRoom = null;
+const camLocal = new THREE.Vector3();
+/** Set when the scene changed without the clock moving (room or mesh loaded). */
+let shadowsDirty = true;
+let lastShadowT = -1;
+
 /** Bumped by every loadRoom, so late GLBs from an old room are dropped. */
 let roomGeneration = 0;
 const clock = createClock(0);
@@ -127,9 +178,11 @@ function disposeTree(node) {
   });
 }
 
+const GRID_CELL_M = 0.5;
+
 function addRoomShell(room) {
-  const floorMat = new THREE.MeshStandardMaterial({ color: '#D9D4CC', roughness: 0.9 });
-  const wallMat = new THREE.MeshStandardMaterial({ color: '#F7F5F2', roughness: 1 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: '#BDBDC4', roughness: 0.92 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#F0F0F3', roughness: 0.95 });
   const t = 0.06;
   const shell = [
     // floor
@@ -139,11 +192,38 @@ function addRoomShell(room) {
     [t, room.height, room.length, -room.width / 2 - t / 2, room.height / 2, 0, wallMat],
     [t, room.height, room.length, room.width / 2 + t / 2, room.height / 2, 0, wallMat],
   ];
-  for (const [w, h, d, x, y, z, mat] of shell) {
+  const meshes = shell.map(([w, h, d, x, y, z, mat]) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
+    m.receiveShadow = true; // walls take shadows but cast none into the room
     roomGroup.add(m);
-  }
+    return m;
+  });
+  walls = { back: meshes[1], left: meshes[2], right: meshes[3] };
+  addGrid(room);
+}
+
+/** Fine, low-contrast floor grid inside the footprint; it moves with the floor. */
+function addGrid(room) {
+  const segs = gridSegments(room.width, room.length, GRID_CELL_M);
+  const pts = new Float32Array(segs.length * 6);
+  segs.forEach(([x0, z0, x1, z1], i) => pts.set([x0, 0.002, z0, x1, 0.002, z1], i * 6));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+  const material = new THREE.LineBasicMaterial({ color: '#9A9AA6', transparent: true, opacity: 0.6 });
+  const grid = new THREE.LineSegments(geometry, material);
+  grid.name = 'grid';
+  roomGroup.add(grid);
+}
+
+/** Hides each side wall while the camera is behind it, so no wall blocks the room. */
+function applyWalls() {
+  if (!walls || !currentRoom) return;
+  roomGroup.worldToLocal(camLocal.copy(camera.position));
+  const v = wallVisibility([camLocal.x, camLocal.y, camLocal.z], currentRoom);
+  walls.back.visible = v.back;
+  walls.left.visible = v.left;
+  walls.right.visible = v.right;
 }
 
 const DOOR_BAR_M = 0.025;
@@ -203,13 +283,13 @@ function applyCameraShake() {
   lastShake.set(camShake[0], camShake[1], camShake[2]);
 }
 
-/** Points the camera at the room from the open front, at a distance that fits its size. */
+/** Opens on a three-quarter view from above (front-right corner), framed to fit. */
 function frameRoom(room) {
-  const span = Math.max(room.width, room.length, 2);
-  controls.target.set(0, Math.min(room.height, 2.7) * 0.3, 0);
-  camera.position.set(span * 0.1, span * 0.85, span * 1.35);
-  controls.minDistance = span * 0.4;
-  controls.maxDistance = span * 3;
+  const view = startView(room, camera.fov, camera.aspect);
+  controls.target.fromArray(view.target);
+  camera.position.fromArray(view.position);
+  controls.minDistance = view.distance * 0.3;
+  controls.maxDistance = view.distance * 2;
   controls.update();
 }
 
@@ -217,9 +297,11 @@ function makeBox(o) {
   const { width, height, depth } = o.size;
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(width, height, depth),
-    new THREE.MeshStandardMaterial({ color: o.color || '#9AA5AD', roughness: 0.7 }),
+    new THREE.MeshStandardMaterial({ color: o.color || '#9C9CA6', roughness: 0.7 }),
   );
   mesh.position.y = height / 2; // object origin = base-footprint centre
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   return mesh;
 }
 
@@ -263,6 +345,13 @@ async function loadMesh(o, generation) {
       return { ok: false, stale: true };
     }
     const fitted = fitToSize(gltf.scene, o.size);
+    fitted.traverse((n) => {
+      if (n.isMesh) {
+        n.castShadow = true;
+        n.receiveShadow = true;
+      }
+    });
+    shadowsDirty = true;
     entry.node.remove(entry.body);
     disposeTree(entry.body);
     entry.node.add(fitted);
@@ -295,8 +384,11 @@ function loadRoom(msg) {
   clock.pause();
   clock.setDuration(0);
 
+  currentRoom = msg.room;
   addRoomShell(msg.room);
   addDoors(msg.room);
+  fitSunToRoom(msg.room);
+  shadowsDirty = true;
   rawMarkers = [];
   lastShake.set(0, 0, 0);
   frameRoom(msg.room);
@@ -523,6 +615,13 @@ function frame(now) {
   applyDoors(clock.t);
   applyCameraShake();
   controls.update();
+  applyWalls();
+  // Static shadows: re-render the shadow map only when objects moved or the scene changed.
+  if (shadowsDirty || clock.t !== lastShadowT) {
+    renderer.shadowMap.needsUpdate = true;
+    shadowsDirty = false;
+    lastShadowT = clock.t;
+  }
   renderer.render(scene, camera);
 
   frames += 1;
