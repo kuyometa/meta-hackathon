@@ -31,6 +31,41 @@ curl http://localhost:8000/api/v1/health   # {"status":"ok","apiVersion":"v1"}
 
 Interactive docs: `http://localhost:8000/api/v1/docs`.
 
+For the demo on Computer 1, run **one** API process without `--reload`, with
+`SAFETWIN_ENGINE=physics_mujoco` in `backend/.env`: "Use the demo room" then serves demo-v2's
+pre-computed Strong runs as `cached_run` (#127).
+
+### Muse Glimmer (local llama-server, Computer 1, #13 / #28)
+
+```powershell
+C:\tools\llama.cpp\b12973\llama-server.exe -m C:\models\glimmer\Muse-Glimmer-30B-UD-Q4_K_XL.gguf `
+  --jinja -c 8192 -ngl 18 -t 8 --host 127.0.0.1 --port 8001 --alias muse-glimmer `
+  --temp 1.0 --top-p 0.95 --top-k 64 --reasoning-budget 0 --reasoning-format none
+```
+
+- **One copy only** (~15–20 GB RAM). Check `Get-Process llama-server` before starting one, and
+  don't restart a server someone stopped on purpose; ask on #28 first.
+- **`--reasoning-format none` is required.** Without it, the server parses Glimmer's reasoning
+  and does not enforce the JSON schema; Glimmer then invents keys until `max_tokens`, and the
+  reply fails with HTTP 500 ("does not match the expected peg-native format"). With it,
+  `content` is a short reasoning followed by the schema-valid JSON, which the adapter extracts.
+- The adapter sends `chat_template_kwargs: {"reasoning_strength": "minimal"}`; the template
+  defaults to `high`, and `--reasoning-budget 0` alone does not turn reasoning off. The schema
+  it sends has `$ref`s inlined, no `pattern`s (they break the server's grammar) and the run's
+  ids, actions and sources as enums; replies are still validated against the full schema.
+- About 4 tok/s: one analysis takes 5–8 min, so live analyses stay `rule_fallback`. Record
+  them offline and the API serves them as `muse_glimmer` / `cached` for a matching run:
+
+```bash
+GLIMMER_BASE_URL=http://127.0.0.1:8001/v1 GLIMMER_MODEL=muse-glimmer \
+  python -m app.agent.record analysis --twin <room-session.json> --run <run.json> --max-tokens 2000
+GLIMMER_BASE_URL=http://127.0.0.1:8001/v1 GLIMMER_MODEL=muse-glimmer \
+  python -m app.agent.record attributes --objects <room-analysis.json>
+```
+
+Recordings go to `DATA_DIR/glimmer/` (git-ignored). The demo-v2 analyses are recorded there
+on Computer 1 (#28).
+
 ## Configuration
 
 All settings come from environment variables (or an uncommitted `backend/.env`). Every
@@ -49,6 +84,9 @@ fixture or rule-based), and the app still starts.
 | `FAL_TIMEOUT_S` | wall-clock limit per fal call (default 300) | |
 | `RECONSTRUCT_PROMPTS` | JSON list of SAM 3 prompts | built-in furniture list |
 | `DATA_DIR` | local GLB store + reconstruction cache (default `backend/.data/`, git-ignored) | |
+| `SAFETWIN_ENGINE` | `physics_mujoco` or `physics_shake`; the demo uses `physics_mujoco` (its cached runs are MuJoCo) | the module default (`physics_shake`) |
+| `SAM_DETECTOR` | `sam31` (default) or `sam3` | `sam31` |
+| `COACD_BUDGET_S` | CoACD seconds per mesh for `physics_mujoco` | the library default (20 s) |
 | `CORS_ORIGINS` | JSON list of allowed web origins | Expo dev ports on localhost; private LAN addresses are allowed by regex |
 
 Never commit `.env` files or keys.
