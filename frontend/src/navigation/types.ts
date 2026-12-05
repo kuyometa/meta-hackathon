@@ -1,6 +1,6 @@
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 
-import type { ComparisonResult, ModuleRunRequest, ModuleRunResult } from '../api/types';
+import type { ComparisonResult, ModuleRunRequest, ModuleRunResult, RoomSession } from '../api/types';
 
 /** Bottom tabs from spec §5: Home · Scan · Simulate · Agent · Reports. */
 export type RootTabParamList = {
@@ -12,7 +12,7 @@ export type RootTabParamList = {
   Agent: { request: ModuleRunRequest; run: ModuleRunResult } | undefined;
   Reports: undefined;
   /** Confirm objects (#59): reached from Home / Scan, not shown as a tab. */
-  Confirm: undefined;
+  Confirm: { twin: RoomSession } | undefined;
   /** Before / after (#92): reached from "Try this fix", not shown as a tab. */
   Compare: { comparison: ComparisonResult; sessionId?: string } | undefined;
 };

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import App from '../../App';
 import { confirmCopy } from '../screens/ConfirmObjectsScreen';
+import { scanCopy } from '../components/scan/ScanFlow';
 import { homeCopy } from '../screens/HomeScreen';
 
 describe('App shell', () => {
@@ -26,7 +27,7 @@ describe('App shell', () => {
     await render(<App />);
 
     await fireEvent.press(await screen.findByRole('button', { name: homeCopy.scanCta }));
-    expect(await screen.findByText('Capture or upload a room photo.')).toBeOnTheScreen();
+    expect(await screen.findByText(scanCopy.how)).toBeOnTheScreen();
   });
 
   it('Try the demo room opens the confirm-objects screen', async () => {
