@@ -95,7 +95,8 @@ export function agentBadges(source: SafetyAnalysis['source'], run: ModelRun): An
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === 'demo_run_unavailable') {
-      return 'This fix has no recorded run in demo mode. Only anchoring the bookshelf can be compared offline.';
+      // The mock and the backend say what *is* recorded; keep their words.
+      return `There is no recorded run in demo mode for this. ${e.message}`;
     }
     return e.retryable ? `${e.message} Please try again.` : e.message;
   }

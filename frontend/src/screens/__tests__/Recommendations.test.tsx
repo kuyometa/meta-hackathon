@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
+import { demoV2 } from '../../api/demoV2';
 import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ComparisonResult } from '../../api/types';
@@ -17,7 +18,8 @@ jest.mock('../../components/simulate/LazyPlayer', () => {
 
 async function setup(api = new MockSafeTwinApi()) {
   const compared: ComparisonResult[] = [];
-  await render(<Recommendations api={api} onCompare={(c) => compared.push(c)} />);
+  // The synthetic room's request: these tests pin the legacy fixtures; demo-v2 has its own below.
+  await render(<Recommendations api={api} request={fixtures.runRequestMujoco} onCompare={(c) => compared.push(c)} />);
   await screen.findByText(recCopy.title);
   return { api, compared };
 }
@@ -116,5 +118,52 @@ describe('Compare replay (#91)', () => {
   it('has no replay without a session', async () => {
     await render(<Compare comparison={fixtures.compareMujoco} />);
     expect(screen.queryByTestId('player')).toBeNull();
+  });
+});
+
+describe('Recommendations on the demo-v2 room (#128)', () => {
+  async function demoSetup() {
+    const compared: ComparisonResult[] = [];
+    await render(<Recommendations api={new MockSafeTwinApi()} onCompare={(c) => compared.push(c)} />);
+    await screen.findByText(recCopy.title);
+    return compared;
+  }
+
+  it('defaults to the demo room: demo-labelled advice on the Strong run, three fixes', async () => {
+    await demoSetup();
+    const badges = within(screen.getByTestId('agent-badges'));
+    expect(badges.getByText('◇ Demo')).toBeOnTheScreen();
+    expect(badges.getByText('⚙ MuJoCo')).toBeOnTheScreen();
+    expect(badges.getByText('◐ Cached run')).toBeOnTheScreen();
+    expect(screen.getByText('Consider anchoring the bookshelf to the wall')).toBeOnTheScreen();
+    expect(screen.getByText('Consider keeping the skateboard on the floor')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('rec-rec_01')).getByText('✓ Verified')).toBeOnTheScreen();
+  });
+
+  it('Try this fix on the bookshelf → the recorded anchor-bookshelf compare (door clear)', async () => {
+    const compared = await demoSetup();
+    await fireEvent.press(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ }));
+    await waitFor(() => expect(compared).toHaveLength(1));
+    expect(compared[0].withInterventions.runId).toBe(demoV2.runs.anchorBookshelf.runId);
+    expect(compared[0].diff.blockedRoutesAfter).toEqual([]);
+  });
+
+  it('Try all fixes → the recorded "fixed" compare, with the skateboard’s recorded spot', async () => {
+    const api = new MockSafeTwinApi();
+    const spy = jest.spyOn(api, 'compare');
+    const compared: ComparisonResult[] = [];
+    await render(<Recommendations api={api} onCompare={(c) => compared.push(c)} />);
+    await screen.findByText(recCopy.title);
+    expect(screen.getByText(/Runs the same shake again if the bookshelf were anchored, if the skateboard were moved, if the office chair were anchored\./)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^Try all fixes/ }));
+    await waitFor(() => expect(compared).toHaveLength(1));
+    expect(spy.mock.calls[0][1].interventions).toEqual(demoV2.requests.fixed.interventions);
+    expect(compared[0].withInterventions.runId).toBe(demoV2.runs.fixed.runId);
+  });
+
+  it('the skateboard alone has no recorded run: says what is recorded', async () => {
+    await demoSetup();
+    await fireEvent.press(within(screen.getByTestId('rec-rec_02')).getByRole('button', { name: /Try this fix/ }));
+    expect(await screen.findByText(/no recorded run in demo mode.*anchored bookshelf, or all fixes together/)).toBeOnTheScreen();
   });
 });

@@ -1,13 +1,14 @@
-// The 3D replay for result screens (#91), with the scanned room's bundled meshes.
+// The 3D replay for result screens (#91), with the demo room's bundled meshes (#128).
 // Loaded lazily (WebView + GLB assets stay out of app start-up and unit tests).
 
-import { fixtures } from '../../api/fixtures';
+import { demoV2 } from '../../api/demoV2';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ModuleRunResult } from '../../api/types';
 import { bundledLoadersByAssetUrl } from '../../viewer/bundledMeshes';
 import { RunPlayer } from './RunPlayer';
 
-const LOADERS = bundledLoadersByAssetUrl(fixtures.scannedRoom.objects);
+// The bundled meshes are demo-v2's; keyed by its asset urls, they never land on another room.
+const LOADERS = bundledLoadersByAssetUrl(demoV2.room.objects);
 
 export function SimulatePlayer(props: {
   api: SafeTwinApi;

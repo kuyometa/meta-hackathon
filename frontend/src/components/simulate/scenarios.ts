@@ -2,6 +2,8 @@
 // Levels are training shakes labelled by peak floor acceleration in g, never magnitudes
 // (spec §5), and never a prediction (spec §2).
 
+import { isDemoSession } from '../../api/demo';
+import { demoV2 } from '../../api/demoV2';
 import { fixtures } from '../../api/fixtures';
 import type { ModuleRunRequest, Scenario, SafetyModuleSummary } from '../../api/types';
 
@@ -14,6 +16,16 @@ export const LEVELS: { key: LevelKey; label: string; g: number; scenarioId: stri
 ];
 
 export const DEFAULT_LEVEL: LevelKey = 'moderate';
+
+/** The demo room's recorded story is the Strong shake (#128); other rooms start at Moderate. */
+export function defaultLevel(sessionId: string): LevelKey {
+  return isDemoSession(sessionId) ? 'strong' : DEFAULT_LEVEL;
+}
+
+/** The request the demo room's runs were recorded with; otherwise the MuJoCo contract request. */
+export function baseRequestFor(sessionId: string): ModuleRunRequest {
+  return isDemoSession(sessionId) ? demoV2.requests.baseline : fixtures.runRequestMujoco;
+}
 
 export function trainingNote(level: LevelKey): string {
   const l = LEVELS.find((x) => x.key === level)!;
@@ -28,7 +40,7 @@ export function buildRunRequest(
   module: SafetyModuleSummary | undefined,
   level: LevelKey,
   sessionId: string,
-  base: ModuleRunRequest = fixtures.runRequestMujoco,
+  base: ModuleRunRequest = baseRequestFor(sessionId),
 ): ModuleRunRequest {
   const l = LEVELS.find((x) => x.key === level)!;
   const fromModule = module?.scenarios?.find((s) => s.id === l.scenarioId);

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { createSafeTwinApi, fixtures } from '../api';
+import { createSafeTwinApi } from '../api';
 import type { SafeTwinApi } from '../api/SafeTwinApi';
 import type { Opening, RoomSession } from '../api/types';
 import { ObjectCard } from '../components/confirm/ObjectCard';
@@ -12,6 +12,7 @@ import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { useSession } from '../state/session';
+import { demoTwin } from '../api/demo';
 
 export const confirmCopy = {
   title: 'Check the objects',
@@ -24,7 +25,7 @@ export const confirmCopy = {
 };
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
-const demoTwin = () => Promise.resolve(clone(fixtures.demoRoom));
+const loadDemoTwin = () => Promise.resolve(demoTwin());
 
 function wallName(twin: RoomSession, d: Opening): string {
   const [x, , z] = d.position;
@@ -36,7 +37,7 @@ function wallName(twin: RoomSession, d: Opening): string {
 /** Confirm objects (spec §5, #59, ADR-0005), testable without navigation. */
 export function ConfirmObjects({
   api,
-  loadTwin = demoTwin,
+  loadTwin = loadDemoTwin,
   onConfirmed,
 }: {
   api: SafeTwinApi;
@@ -156,7 +157,7 @@ export function ConfirmObjectsScreen({ navigation, route }: RootTabScreenProps<'
   const { colors } = useTheme();
   const api = useMemo(() => createSafeTwinApi(), []);
   const given = route.params?.twin;
-  const loadTwin = useMemo(() => (given ? () => Promise.resolve(clone(given)) : demoTwin), [given]);
+  const loadTwin = useMemo(() => (given ? () => Promise.resolve(clone(given)) : loadDemoTwin), [given]);
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
       <ConfirmObjects

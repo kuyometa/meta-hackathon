@@ -1,4 +1,4 @@
-// The demo-room SAM 3D meshes bundled with the app (#36, from contracts/fixtures/demo35
+// The demo-room SAM 3D meshes bundled with the app (#36, #128: from contracts/fixtures/demo-v2/glb
 // via scripts/sync-fixtures.mjs). Metro bundles them as assets (metro.config.js), and
 // expo-asset (approved on #36) gives a local file. The viewer page is an HTML string and
 // cannot read app files, so the bytes are read here and handed over as a data: URI.
@@ -18,6 +18,7 @@ const MESHES: Record<string, number> = {
   obj_07: require('../../assets/demo/meshes/obj_07.glb'),
   obj_08: require('../../assets/demo/meshes/obj_08.glb'),
   obj_09: require('../../assets/demo/meshes/obj_09.glb'),
+  obj_10: require('../../assets/demo/meshes/obj_10.glb'),
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 

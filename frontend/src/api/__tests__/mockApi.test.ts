@@ -1,4 +1,5 @@
 import { ApiError } from '../errors';
+import { demoV2 } from '../demoV2';
 import { fixtures } from '../fixtures';
 import { MockSafeTwinApi } from '../MockSafeTwinApi';
 import type { ModuleRunRequest } from '../types';
@@ -8,13 +9,14 @@ const PIPELINE = ['live', 'cached', 'demo', 'fallback'];
 describe('MockSafeTwinApi on the bundled fixtures', () => {
   const api = new MockSafeTwinApi();
 
-  it('analyzeRoom returns the demo analysis, labelled demo', async () => {
+  it('analyzeRoom returns the demo-v2 room, labelled cached (recorded SAM 3.1, #128)', async () => {
     const a = await api.analyzeRoom({ useDemo: true });
     expect(a.apiVersion).toBe('v1');
-    expect(a.source).toBe('demo');
-    expect(a.sessionId).toBe('sess_demo_01');
-    expect(a.objects).toHaveLength(7);
-    expect(a.modelRun.status).toBe('mock');
+    expect(a.source).toBe('cached');
+    expect(a.sessionId).toBe(demoV2.sessionId);
+    expect(a.objects).toHaveLength(10);
+    expect(a.modelRun.status).toBe('cached');
+    expect(a.warnings.join(' ')).toMatch(/no live model call/);
     for (const o of a.objects) {
       expect(o.id).toMatch(/^obj_/);
       expect(o.transform.position).toHaveLength(3);
@@ -24,7 +26,7 @@ describe('MockSafeTwinApi on the bundled fixtures', () => {
 
   it('says so when a real photo is not analysed', async () => {
     const a = await api.analyzeRoom({ imageUri: 'file:///room.jpg' });
-    expect(a.source).toBe('demo');
+    expect(a.source).toBe('cached');
     expect(a.warnings.join(' ')).toMatch(/not analysed/);
   });
 
@@ -148,7 +150,7 @@ describe('MockSafeTwinApi on the bundled fixtures', () => {
   it('never hands out the bundled objects themselves', async () => {
     const a = await api.analyzeRoom({ useDemo: true });
     a.objects[0].displayName = 'mutated';
-    expect(fixtures.roomAnalysis.objects[0].displayName).not.toBe('mutated');
+    expect(demoV2.room.objects[0].displayName).not.toBe('mutated');
   });
 
   it('bundles the scene fixtures for the viewer', () => {
@@ -160,5 +162,68 @@ describe('MockSafeTwinApi on the bundled fixtures', () => {
       expect(t.quaternions).toHaveLength(4 * p.frameCount);
     }
     expect(fixtures.scenePlayback.version).toBe('scene.v1');
+  });
+});
+
+describe('MockSafeTwinApi: the demo-v2 room (#128)', () => {
+  const api = new MockSafeTwinApi();
+  const req = demoV2.requests;
+
+  it('reconstruct returns the 10-object twin, cached, never live', async () => {
+    const stages: string[] = [];
+    const t = await api.reconstructObjects({ sessionId: demoV2.sessionId, onProgress: (j) => stages.push(`${j.stage}:${j.source}`) });
+    expect(stages).toEqual(['reconstructing:cached', 'done:cached']);
+    expect(t.objects).toHaveLength(10);
+    expect(t.provenance.pipelineSource).toBe('cached');
+    expect(demoV2.room.provenance.pipelineSource).toBe('live'); // the bundled copy is untouched
+  });
+
+  it('Strong baseline, anchored bookshelf and all fixes replay their recorded runs as cached_run', async () => {
+    const base = await api.runModule('earthquake', req.baseline);
+    expect(base.runId).toBe('run_earthquake_mj_8dfd3e5cf25a');
+    expect(base.source).toBe('cached_run');
+    expect(base.engine).toBe('physics_mujoco');
+    expect(base.summary.blockedRoutes).toEqual(['door_01']);
+    expect((await api.runModule('earthquake', req.anchorBookshelf)).summary.blockedRoutes).toEqual([]);
+    expect((await api.runModule('earthquake', req.fixed)).runId).toBe('run_earthquake_mj_b2ec9c1a8d7e');
+  });
+
+  it('compares the bookshelf fix and all fixes; anything else is honestly unavailable', async () => {
+    const one = await api.compare('earthquake', req.anchorBookshelf);
+    expect(one.diff.blockedRoutesBefore).toEqual(['door_01']);
+    expect(one.diff.blockedRoutesAfter).toEqual([]);
+    expect(one.baseline.source).toBe('cached_run');
+    const all = await api.compare('earthquake', req.fixed);
+    expect(all.withInterventions.events.every((e) => e.severity === 'low')).toBe(true);
+    await expect(
+      api.compare('earthquake', { ...req.baseline, interventions: [{ type: 'move_object', objectId: 'obj_10' }] }),
+    ).rejects.toMatchObject({ code: 'demo_run_unavailable' });
+  });
+
+  it('Light / Moderate have no recorded run: demo_run_unavailable with the demo fallback', async () => {
+    for (const id of ['shake_training_light_v1', 'shake_training_medium_v1']) {
+      const r = { ...req.baseline, scenario: { ...req.baseline.scenario!, id } };
+      await expect(api.runModule('earthquake', r)).rejects.toMatchObject({
+        code: 'demo_run_unavailable',
+        fallbackAvailable: true,
+      });
+    }
+  });
+
+  it('serves each run its own poses.v2, and labelled demo advice', async () => {
+    for (const run of Object.values(demoV2.runs)) {
+      const p = await api.getPoses(run.playback.keyframesUrl!);
+      expect(p.runId).toBe(run.runId);
+      expect(p.frameCount).toBe(301);
+    }
+    const a = await api.getAgentAnalysis({
+      apiVersion: 'v1',
+      sessionId: demoV2.sessionId,
+      moduleId: 'earthquake',
+      runId: demoV2.runs.baseline.runId,
+      profile: {},
+    });
+    expect(a.source).toBe('demo');
+    expect(a.recommendations.map((r) => r.targetObjectId)).toEqual(['obj_01', 'obj_10', 'obj_04']);
   });
 });

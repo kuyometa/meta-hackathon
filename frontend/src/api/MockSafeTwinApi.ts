@@ -2,11 +2,13 @@
 // Results keep the fixtures' own labels (`demo`, `deterministic_demo`, `cached_run`,
 // `cached`), so every screen shows honest badges in mock mode.
 
+import { demoV2 } from './demoV2';
 import { ApiError } from './errors';
 import { fixtures as defaultFixtures, type Fixtures } from './fixtures';
 import { roomAssetsFromSession } from './roomAssets';
 import type { AnalyzeRoomInput, ReconstructInput, SafeTwinApi } from './SafeTwinApi';
 import type {
+  ReconstructionJob,
   AgentAnalyzeRequest,
   AgentAnswer,
   AgentAskRequest,
@@ -47,6 +49,15 @@ function sameInterventions(a: Intervention[], b: Intervention[]): boolean {
   return ka.length === kb.length && ka.every((k, i) => k === kb[i]);
 }
 
+/** A recorded engine run, replayed: labelled `cached_run`, never `engine` (live). */
+function replayed(run: ModuleRunResult): ModuleRunResult {
+  return { ...clone(run), source: 'cached_run' };
+}
+
+function replayedCompare(c: ComparisonResult): ComparisonResult {
+  return { ...clone(c), baseline: replayed(c.baseline), withInterventions: replayed(c.withInterventions) };
+}
+
 function mockError(
   code: string,
   message: string,
@@ -77,8 +88,27 @@ export class MockSafeTwinApi implements SafeTwinApi {
     return clone(value);
   }
 
+  /** The canonical demo room (demo-v2, #128): recorded once, so labelled `cached` here. */
+  private demoTwin(): RoomSession {
+    const t = clone(demoV2.room);
+    t.provenance.pipelineSource = 'cached';
+    return t;
+  }
+
+  private isDemo(sessionId: SessionId): boolean {
+    return sessionId === demoV2.sessionId;
+  }
+
   async analyzeRoom(input: AnalyzeRoomInput): Promise<RoomAnalysis> {
-    const analysis = clone(this.fx.roomAnalysis);
+    const twin = this.demoTwin();
+    const analysis: RoomAnalysis = {
+      apiVersion: 'v1',
+      sessionId: twin.sessionId,
+      source: 'cached',
+      objects: twin.objects,
+      warnings: ['Recorded SAM 3.1 result for the demo room; no live model call was made.'],
+      modelRun: { provider: 'fixture', status: 'cached', latencyMs: null },
+    };
     if (input.imageUri && !input.useDemo) {
       analysis.warnings.push('Demo mode: your photo was not analysed; showing the demo room.');
     }
@@ -86,6 +116,28 @@ export class MockSafeTwinApi implements SafeTwinApi {
   }
 
   async reconstructObjects(input: ReconstructInput): Promise<RoomSession> {
+    if (this.isDemo(input.sessionId)) {
+      const twin = this.demoTwin();
+      const total = twin.objects.length;
+      const job = (stage: ReconstructionJob['stage'], done: number): ReconstructionJob => ({
+        apiVersion: 'v1',
+        jobId: 'job_demo_v2',
+        sessionId: twin.sessionId,
+        status: stage === 'done' ? 'done' : 'running',
+        stage,
+        progress: done / total,
+        objectsTotal: total,
+        objectsDone: done,
+        source: 'cached',
+        modelRun: { provider: 'fixture', status: 'cached', latencyMs: 0 },
+        result: stage === 'done' ? twin : null,
+        error: null,
+        warnings: [],
+      });
+      input.onProgress?.(job('reconstructing', Math.floor(total / 2)));
+      input.onProgress?.(job('done', total));
+      return this.respond(twin);
+    }
     input.onProgress?.(clone(this.fx.jobRunning));
     const done = clone(this.fx.jobDone);
     input.onProgress?.(done);
@@ -105,12 +157,14 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   /** The last twin saved in this mock, or that session's demo room. */
   getSavedTwin(sessionId: SessionId): RoomSession {
-    const fallback = this.isScanned(sessionId) ? this.fx.scannedRoom : this.fx.demoRoom;
-    return clone(this.twins.get(sessionId) ?? fallback);
+    const saved = this.twins.get(sessionId);
+    if (saved) return clone(saved);
+    if (this.isDemo(sessionId)) return this.demoTwin();
+    return clone(this.isScanned(sessionId) ? this.fx.scannedRoom : this.fx.demoRoom);
   }
 
   async getRoomAssets(sessionId: SessionId): Promise<RoomAssets> {
-    if (this.isScanned(sessionId)) {
+    if (this.isScanned(sessionId) || this.isDemo(sessionId)) {
       return this.respond(roomAssetsFromSession(this.getSavedTwin(sessionId)));
     }
     return this.respond(this.fx.roomAssets);
@@ -154,8 +208,37 @@ export class MockSafeTwinApi implements SafeTwinApi {
     }
   }
 
+  /** demo-v2 has the Strong runs only: baseline, the anchored bookshelf, all fixes. */
+  private demoCheckScenario(input: ModuleRunRequest) {
+    if (input.scenario && input.scenario.id !== demoV2.scenarioId) {
+      throw mockError(
+        'demo_run_unavailable',
+        'The demo room has a recorded run only for the Strong training shake.',
+        422,
+        true,
+      );
+    }
+  }
+
+  private demoFix(interventions: Intervention[]): 'anchorBookshelf' | 'fixed' | null {
+    if (sameInterventions(interventions, demoV2.requests.anchorBookshelf.interventions)) return 'anchorBookshelf';
+    if (sameInterventions(interventions, demoV2.requests.fixed.interventions)) return 'fixed';
+    return null;
+  }
+
   async runModule(moduleId: ModuleId, input: ModuleRunRequest): Promise<ModuleRunResult> {
     this.checkModule(moduleId);
+    if (this.isDemo(input.sessionId)) {
+      this.demoCheckScenario(input);
+      if (input.interventions.length === 0) return this.respond(replayed(demoV2.runs.baseline));
+      const fix = this.demoFix(input.interventions);
+      if (fix) return this.respond(replayed(demoV2.runs[fix]));
+      throw mockError(
+        'demo_run_unavailable',
+        'Demo mode has recorded runs only for the baseline, the anchored bookshelf and all fixes together.',
+        422,
+      );
+    }
     const { run, compare } = this.runSet(input);
     if (input.interventions.length === 0) return this.respond(run);
     if (sameInterventions(input.interventions, compare.withInterventions.interventions)) {
@@ -170,6 +253,16 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async compare(moduleId: ModuleId, input: ModuleRunRequest): Promise<ComparisonResult> {
     this.checkModule(moduleId);
+    if (this.isDemo(input.sessionId)) {
+      this.demoCheckScenario(input);
+      const fix = this.demoFix(input.interventions);
+      if (fix) return this.respond(replayedCompare(demoV2.compares[fix]));
+      throw mockError(
+        'demo_run_unavailable',
+        'Demo mode can compare only the anchored bookshelf, or all fixes together, with the baseline.',
+        422,
+      );
+    }
     const { compare } = this.runSet(input);
     if (!sameInterventions(input.interventions, compare.withInterventions.interventions)) {
       throw mockError(
@@ -182,6 +275,8 @@ export class MockSafeTwinApi implements SafeTwinApi {
   }
 
   async getPoses(keyframesUrl: string): Promise<PosesDocument> {
+    const demo = demoV2.posesByUrl[keyframesUrl];
+    if (demo) return this.respond(demo);
     // The scanned room's runs have their own engine poses (#98).
     const scanned = this.fx.scannedCompareMujoco;
     if (keyframesUrl === scanned.baseline.playback.keyframesUrl) {
@@ -207,6 +302,10 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {
     this.checkModule(input.moduleId);
+    if (this.isDemo(input.sessionId)) {
+      // Labelled demo advice for the demo room until #127's recorded Glimmer analysis.
+      return this.respond({ ...demoV2.analysis, runId: input.runId ?? demoV2.analysis.runId });
+    }
     // The bundled analysis describes the synthetic demo room (TV, dresser); never pair it
     // with the scanned room. Its analysis comes from Glimmer window 4 / the backend (#80).
     if (this.isScanned(input.sessionId)) {
@@ -225,7 +324,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
       source: 'demo',
       answer:
         'Demo mode: the safety agent is offline. In the demo room the bookshelf can tip ' +
-        'across the door approach in a moderate shake. Anchoring it keeps the exit clear.',
+        'across the door in the Strong training shake. Anchoring it keeps the exit clear.',
       intent: null,
       disclaimer: this.fx.analysis.disclaimer,
       modelRun: { provider: 'fixture', status: 'mock', latencyMs: null },
