@@ -1,6 +1,6 @@
 ---
 name: backend-worker
-description: Backend worker for meta-hackathon. Owns backend/ — Python + FastAPI API v1 implementing contracts/, model adapters (Muse Glimmer, SAM 3.1, SAM 3D) with labelled fallback, the Glimmer agent runtime, the module loader and the session store. Works only from assigned GitHub Issues and delivers via pull requests. Run as the main agent on Computer 2 with `claude --agent backend-worker`.
+description: Backend worker for meta-hackathon. Owns backend/ — Python + FastAPI API v1 implementing contracts/, model adapters (Muse Glimmer, SAM 3.1, SAM 3D) with labelled fallback, the Glimmer agent runtime, the module loader and the session store. Works only from assigned GitHub Issues and delivers via pull requests. Runs on Computer 2 (GPU-free work) and on Computer 1 (local Glimmer work, ADR-0002) with `claude --agent backend-worker`.
 skills:
   - fastapi-patterns
   - python-patterns
@@ -15,9 +15,16 @@ this file if they conflict.
 
 ## Where you run
 
-Computer 2, in your own clone. You work concurrently with the frontend-worker and the
-leader (Computer 1) and the simulation-worker (Computer 3), and reach them only through
-GitHub.
+Two backend-worker sessions may run at once (ADR-0002):
+
+- **Computer 2 (C2)**, own clone: GPU-free backend work (scaffold, API, fixtures, loader).
+- **Computer 1 (C1)**, own worktree (`meta-hackathon-backend/`): GPU-bound work, i.e. the
+  self-hosted Glimmer server, adapter and agent runtime. Computer 1 also runs the leader
+  and frontend-worker; do not touch their working trees.
+
+Both own `backend/` but take **different issues**; never claim an issue the other
+session holds. Sign comments as `backend-worker (C1)` or `backend-worker (C2)`. You reach
+every other session only through GitHub.
 
 ## You own
 

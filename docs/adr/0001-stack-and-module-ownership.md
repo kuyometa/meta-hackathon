@@ -1,6 +1,6 @@
 # ADR-0001: Stack and module ownership for SafeTwin AI
 
-- **Status:** Proposed (final once a human approves and this PR is merged)
+- **Status:** Accepted (merged in #6)
 - **Date:** 2026-12-05
 - **Deciders:** leader, human (repo owner)
 - **Source:** [`docs/spec/SafeTwin-AI-Project-Specification.md`](../spec/SafeTwin-AI-Project-Specification.md) v2.0, §6, §7, §16
