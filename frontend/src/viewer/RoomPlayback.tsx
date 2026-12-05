@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 import { createSafeTwinApi } from '../api';
-import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { ViewerEvent } from './messages';
 import { RoomViewer, type RoomViewerHandle } from './RoomViewer';
@@ -385,7 +385,7 @@ function ControlButton(props: {
         {
           backgroundColor: props.color,
           borderColor: props.border ?? props.color,
-          opacity: props.disabled ? 0.5 : pressed ? 0.8 : 1,
+          opacity: stateOpacity(pressed, props.disabled),
         },
       ]}
     >

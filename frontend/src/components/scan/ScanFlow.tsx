@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'rea
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ReconstructionJob, RoomAnalysis, RoomSession, TwinObject } from '../../api/types';
-import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { SourceBadge } from '../badges';
 import { Chip } from '../confirm/Chip';
@@ -109,7 +109,7 @@ export function ScanFlow({
               accessibilityState={{ busy, disabled: busy }}
               disabled={busy}
               onPress={() => pick(src)}
-              style={[styles.primary, styles.half, { backgroundColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+              style={({ pressed }) => [styles.primary, styles.half, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, busy) }]}
             >
               <Text style={[typography.headline, { color: colors.onPrimary }]}>{pickerCopy[src]}</Text>
             </Pressable>
@@ -120,7 +120,7 @@ export function ScanFlow({
           accessibilityState={{ busy, disabled: busy }}
           disabled={busy}
           onPress={useDemo}
-          style={[styles.secondary, { borderColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+          style={({ pressed }) => [styles.secondary, { borderColor: colors.primary, opacity: stateOpacity(pressed, busy) }]}
         >
           <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>{scanCopy.useDemo}</Text>
         </Pressable>
@@ -221,7 +221,7 @@ export function ScanFlow({
         <Pressable
           accessibilityRole="button"
           onPress={() => onDone(twin)}
-          style={[styles.primary, { backgroundColor: colors.primary }]}
+          style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
         >
           <Text style={[typography.headline, { color: colors.onPrimary }]}>{scanCopy.check}</Text>
         </Pressable>

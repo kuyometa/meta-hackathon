@@ -24,7 +24,7 @@ import {
 } from '../components/agent/agentCopy';
 import { EngineBadge, SourceBadge, VerificationBadge } from '../components/badges';
 import type { RootTabScreenProps } from '../navigation/types';
-import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { useSession } from '../state/session';
 import { useTwin } from '../state/useTwin';
@@ -202,7 +202,7 @@ export function Recommendations({
             accessibilityState={{ busy: busyRec === ALL, disabled: busyRec !== null }}
             disabled={busyRec !== null}
             onPress={() => tryFix(ALL)}
-            style={[styles.allButton, { borderColor: colors.primary, opacity: busyRec === ALL ? 0.7 : 1 }]}
+            style={({ pressed }) => [styles.allButton, { borderColor: colors.primary, opacity: stateOpacity(pressed, busyRec !== null) }]}
           >
             <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>
               {busyRec === ALL ? 'Comparing…' : recCopy.tryAll}

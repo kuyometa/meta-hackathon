@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type LayoutChange
 
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ModuleRunResult } from '../../api/types';
-import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import type { ViewerEvent } from '../../viewer/messages';
 import { RoomViewer, type RoomViewerHandle } from '../../viewer/RoomViewer';
@@ -139,7 +139,7 @@ export function RunPlayer({
           accessibilityRole="button"
           disabled={!scene}
           onPress={toggle}
-          style={[styles.button, { backgroundColor: colors.primary, opacity: scene ? 1 : 0.6 }]}
+          style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, !scene) }]}
         >
           <Text style={[typography.body, { color: colors.onPrimary, fontWeight: '600' }]}>
             {playing ? 'Pause' : 'Play'}
@@ -149,7 +149,7 @@ export function RunPlayer({
           accessibilityRole="button"
           disabled={!scene}
           onPress={replay}
-          style={[styles.button, { borderColor: colors.primary, borderWidth: 1, opacity: scene ? 1 : 0.6 }]}
+          style={({ pressed }) => [styles.button, { borderColor: colors.primary, borderWidth: 1, opacity: stateOpacity(pressed, !scene) }]}
         >
           <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>Replay</Text>
         </Pressable>

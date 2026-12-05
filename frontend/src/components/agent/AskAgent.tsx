@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { AgentAnswer } from '../../api/types';
-import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { SourceBadge } from '../badges';
 import { agentBadges, errorText } from './agentCopy';
@@ -51,7 +51,7 @@ export function AskAgent({ api, sessionId }: { api: SafeTwinApi; sessionId: stri
         accessibilityState={{ busy, disabled: busy || !question.trim() }}
         disabled={busy || !question.trim()}
         onPress={ask}
-        style={[styles.button, { borderColor: colors.primary, opacity: busy || !question.trim() ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.button, { borderColor: colors.primary, opacity: stateOpacity(pressed, busy || !question.trim()) }]}
       >
         <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>
           {busy ? 'Asking…' : 'Ask'}

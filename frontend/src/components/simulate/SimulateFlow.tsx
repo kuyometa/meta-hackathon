@@ -6,7 +6,7 @@ import { demoV2 } from '../../api/demoV2';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult, RoomSession, SafetyModuleSummary } from '../../api/types';
-import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { errorText, nameOfTwin } from '../agent/agentCopy';
 import { Chip } from '../confirm/Chip';
@@ -147,7 +147,7 @@ export function SimulateFlow({
         accessibilityState={{ busy, disabled: busy || !earthquake }}
         disabled={busy || !earthquake}
         onPress={run}
-        style={[styles.primary, { backgroundColor: colors.primary, opacity: busy || !earthquake ? 0.7 : 1 }]}
+        style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, busy || !earthquake) }]}
       >
         <Text style={[typography.headline, { color: colors.onPrimary }]}>
           {busy ? simulateCopy.running : simulateCopy.run}
@@ -176,7 +176,7 @@ export function SimulateFlow({
           <Pressable
             accessibilityRole="button"
             onPress={() => onSeeWhatHelps(result.request, result.run)}
-            style={[styles.primary, { backgroundColor: colors.primary }]}
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
           >
             <Text style={[typography.headline, { color: colors.onPrimary }]}>{simulateCopy.seeWhatHelps}</Text>
           </Pressable>

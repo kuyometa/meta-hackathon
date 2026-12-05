@@ -9,7 +9,7 @@ import { ObjectCard } from '../components/confirm/ObjectCard';
 import { RoomPlan } from '../components/confirm/RoomPlan';
 import { addDoor, applyEdit, doorFromTap, hasDoor } from '../components/confirm/twinEdits';
 import type { RootTabScreenProps } from '../navigation/types';
-import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { useSession } from '../state/session';
 import { demoTwin } from '../api/demo';
@@ -142,7 +142,7 @@ export function ConfirmObjects({
         onPress={save}
         style={({ pressed }) => [
           styles.primary,
-          { backgroundColor: colors.primary, opacity: pressed || saving ? 0.8 : 1 },
+          { backgroundColor: colors.primary, opacity: stateOpacity(pressed, saving) },
         ]}
       >
         <Text style={[typography.headline, { color: colors.onPrimary }]}>
