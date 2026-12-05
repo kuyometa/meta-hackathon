@@ -17,33 +17,33 @@
     "interventions": [],
     "events": [
       {
-        "objectId": "obj_06",
-        "event": "wobble",
-        "timeSec": 0.9,
-        "severity": "low",
-        "evidence": "engine_observed"
-      },
-      {
-        "objectId": "obj_01",
-        "event": "tip",
-        "timeSec": 2.1,
-        "severity": "high",
-        "evidence": "engine_observed"
-      },
-      {
         "objectId": "obj_03",
         "event": "fall",
-        "timeSec": 2.4,
+        "timeSec": 2.03,
         "severity": "medium",
         "evidence": "engine_observed"
       },
       {
         "objectId": "obj_01",
+        "event": "tip",
+        "timeSec": 2.36,
+        "severity": "high",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
         "event": "path_obstructed",
-        "timeSec": 2.6,
+        "timeSec": 2.8,
         "severity": "high",
         "evidence": "engine_observed",
         "targetId": "door_01"
+      },
+      {
+        "objectId": "obj_06",
+        "event": "wobble",
+        "timeSec": 3.04,
+        "severity": "low",
+        "evidence": "engine_observed"
       }
     ],
     "findings": [],
@@ -59,7 +59,8 @@
       "limitations": [
         "Simplified model for prevention awareness.",
         "Synthetic training shake; does not represent a real earthquake magnitude.",
-        "Mass, friction and anchoring are assumptions where not confirmed."
+        "Mass, friction and anchoring are assumptions where not confirmed.",
+        "Objects are treated as rigid uniform blocks checked in their least stable direction."
       ]
     }
   },
@@ -80,17 +81,17 @@
     ],
     "events": [
       {
-        "objectId": "obj_06",
-        "event": "wobble",
-        "timeSec": 0.9,
-        "severity": "low",
+        "objectId": "obj_03",
+        "event": "fall",
+        "timeSec": 2.03,
+        "severity": "medium",
         "evidence": "engine_observed"
       },
       {
-        "objectId": "obj_03",
-        "event": "fall",
-        "timeSec": 2.4,
-        "severity": "medium",
+        "objectId": "obj_06",
+        "event": "wobble",
+        "timeSec": 3.04,
+        "severity": "low",
         "evidence": "engine_observed"
       }
     ],
@@ -105,7 +106,8 @@
       "limitations": [
         "Simplified model for prevention awareness.",
         "Synthetic training shake; does not represent a real earthquake magnitude.",
-        "Mass, friction and anchoring are assumptions where not confirmed."
+        "Mass, friction and anchoring are assumptions where not confirmed.",
+        "Objects are treated as rigid uniform blocks checked in their least stable direction."
       ]
     }
   },
@@ -114,14 +116,14 @@
       {
         "objectId": "obj_01",
         "event": "tip",
-        "timeSec": 2.1,
+        "timeSec": 2.36,
         "severity": "high",
         "evidence": "engine_observed"
       },
       {
         "objectId": "obj_01",
         "event": "path_obstructed",
-        "timeSec": 2.6,
+        "timeSec": 2.8,
         "severity": "high",
         "evidence": "engine_observed",
         "targetId": "door_01"

@@ -70,17 +70,15 @@ mapped to folders by [ADR-0001](../docs/adr/0001-stack-and-module-ownership.md).
 | `earthquake.analysis.json` | `safety-analysis` with `source: "demo"` |
 
 The demo story: the bookshelf `obj_01` stands against the right wall next to `door_01`.
-In the moderate shake it **tips** at 2.1 s, its top lands across the door approach, and
-the door is **path_obstructed** at 2.6 s. The TV `obj_03` falls from its stand and the
-dresser `obj_06` wobbles. With `anchor_assumed` on `obj_01` the exit stays clear.
+In the moderate shake the TV `obj_03` falls from its stand (2.03 s), the bookshelf
+**tips** (2.36 s), and its top lands across the door approach, so `door_01` is
+**path_obstructed** (2.80 s). The dresser `obj_06` wobbles (3.04 s). With `anchor_assumed`
+on `obj_01` the exit stays clear.
 
-The events were derived with the rule suggested in #17:
-- peak a = A·(2πf)² ≈ 2.22 m/s²
-- **tip** if a > g·depth/height
-- **wobble** if a > ½·g·depth/height
-- `fall` = tip of an object resting above the floor
-
-If the engine (#17, #18) gives different events, its PR proposes a fixture update here.
+`earthquake.run.json` and both runs in `earthquake.compare.json` equal the output of the
+`physics_shake` v0 engine (`simulation/`, PR #24) on `demo-room.json`; only `runId` and
+`source: "deterministic_demo"` are fixture values. If the engine changes, its PR updates
+these fixtures through a contract PR.
 
 ## Validating
 
