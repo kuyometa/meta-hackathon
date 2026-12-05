@@ -5,8 +5,10 @@ Pure Python, no HTTP layer, no keys. The backend imports the public interface be
 
 from safetwin_sim.api import (
     InvalidRunRequestError,
+    PhysicsMujocoInputError,
     UnknownModuleError,
     UnsupportedEngineError,
+    get_poses,
     list_module_ids,
     load_module,
     run_module,
@@ -26,8 +28,10 @@ __version__ = "0.1.0"
 __all__ = [
     "PHYSICS_SHAKE_VERSION",
     "InvalidRunRequestError",
+    "PhysicsMujocoInputError",
     "UnknownModuleError",
     "UnsupportedEngineError",
+    "get_poses",
     "list_module_ids",
     "load_module",
     "run_module",

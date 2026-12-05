@@ -135,7 +135,8 @@ def verify(
     Args:
         objects: twin objects (``contracts/schemas/object.schema.json``). Uses
             ``id``, ``dimensionsM``, ``transform.position[1]`` (base height),
-            ``transform.rotation[1]`` (yaw) and ``physics.anchored``.
+            ``transform.rotation[1]`` (yaw), ``physics.anchored`` and
+            ``physics.comHeightM`` (COM height; default: half the height).
         motion: the floor acceleration the engine used.
         engine_outcomes: ``{objectId: "tip" | "no_tip" | bool}`` from the engine run.
             Only objects listed here are checked.
@@ -201,7 +202,10 @@ def analytic_outcome(
     """Rocking-block result for one object: the worse of its depth and width axes."""
     dims = obj["dimensionsM"]
     height = float(dims["height"])
-    com = height / 2
+    # physics.comHeightM (contract v1.2) when it lies inside the object, else the
+    # uniform-block centre.
+    com_given = _number((obj.get("physics") or {}).get("comHeightM"))
+    com = com_given if com_given is not None and 0 < com_given < height else height / 2
     yaw = _transform(obj)[1][1]
     # Local +z (depth, front) and +x (width) in room (x, z): rotation about +y by yaw.
     depth_axis = (math.sin(yaw), math.cos(yaw))

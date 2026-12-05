@@ -61,13 +61,14 @@ def prepare_object(
     """Scale the mesh to ``dimensionsM``, decompose it and compute mass properties.
 
     ``mesh_source`` is the object's normalized GLB (bytes or path); ``None`` (or an
-    object with ``asset.kind == "primitive_fallback"``) uses the box fallback.
+    object with ``asset.kind == "primitive"``) uses the box fallback.
     """
     oid = str(obj["id"])
     dims = obj["dimensionsM"]
     warnings: List[str] = []
     mesh = scale = digest = None
-    primitive = (obj.get("asset") or {}).get("kind") == "primitive_fallback"
+    # Contract v1.2 calls it "primitive"; "primitive_fallback" is the older spelling.
+    primitive = (obj.get("asset") or {}).get("kind") in ("primitive", "primitive_fallback")
     if mesh_source is not None and not primitive:
         try:
             raw = load_mesh(mesh_source)

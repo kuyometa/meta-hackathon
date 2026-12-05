@@ -315,3 +315,37 @@ simulation/
     perception/            # fal SAM 3 / SAM 3D -> twin, GLB tools
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```
+
+### physics_mujoco earthquake run (#55)
+
+`run_module("earthquake", twin, request, engine="physics_mujoco", meshes=None, cache_dir=None)`
+→ `ModuleRunResult` with `verification[]` and `playback.format = "poses.v2"`;
+`get_poses(runId)` returns the 60 fps poses (`runs/{runId}.poses.json` is the
+`keyframesUrl` the backend serves). Without `mujoco`/`coacd`/`trimesh` it raises
+`UnsupportedEngineError`, and the backend falls back to `physics_shake`. The module default
+is still `physics_shake`.
+
+- **Drive:** `scenario.motion` (`synthetic_floor`: peak g, Hz, azimuth, seed), with
+  amplitude = peak / (2πf)² and the same 60% ramp and seeded phase as `physics_shake`.
+  Presets without `motion` take `api.MOTION_PRESETS` (Light/Moderate/Strong 0.2/0.5/0.8 g,
+  0.75 Hz, 40°, seed 42, from the contract and the leader's request fixture).
+- **Run:** physics prep (#54) → 0.3 s settle with a still floor → shake at a 1 ms step.
+  Events are checked every 4 ms. The thresholds are reporting choices, listed in
+  `room_run.py`:
+  - tip (COM past the base edge, or ends leaning over) / fall (base starts raised);
+  - slide ≥ 5 cm;
+  - wobble > 0.5° or > 1 cm;
+  - collide / on_bed (new contact; on_bed when a tipped object lands on a bed);
+  - path_obstructed (ends in a door's 1 m approach zone).
+- **Interventions:**
+  - `anchor_assumed`: welded to the floor/wall body;
+  - `move_object`;
+  - `lower_heavy_items`: an assumption, COM at 40% of the height. It is stated in the
+    limitations.
+  - Wall-mounted items (`attributes.mount: wall`) are welded too.
+- **Verifier:** rocking block (#53), now using `physics.comHeightM`, plus ±20% mass re-runs.
+- **Cache:** an in-process cache of the last 32 runs, keyed by `runId`. The `runId` hashes
+  the twin, mesh bytes, scenario, seed and interventions.
+- **Runtime:** demo room (boxes) ≈ 1 s for all 3 runs. Real scan with 9 SAM 3D meshes:
+  24.8 s cold (CoACD), 0.7 s with the hull cache.
+

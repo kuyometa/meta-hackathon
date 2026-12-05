@@ -124,7 +124,7 @@ def test_time_budget_and_missing_mesh_fall_back_to_a_box():
 
 
 def test_primitive_fallback_asset_uses_a_box_without_running_coacd():
-    obj = {**sofa_object(), "asset": {"kind": "primitive_fallback"}}
+    obj = {**sofa_object(), "asset": {"kind": "primitive"}}  # contract v1.2 value
     prepared = prepare_object(obj, sofa_glb())
     assert prepared.collision.method == "box" and prepared.metric_scale is None
 
@@ -220,6 +220,8 @@ def test_door_leaves_a_gap_in_the_wall():
 
 def test_same_twin_gives_the_same_mjcf_and_does_not_mutate_it(tmp_path):
     room = demo_room()
+    sofa_obj = next(o for o in room["objects"] if o["id"] == "obj_04")
+    sofa_obj["asset"] = {**(sofa_obj.get("asset") or {}), "kind": "sam3d"}  # has a mesh now
     before = copy.deepcopy(room)
     meshes = {"obj_04": sofa_glb()}
     first = prepare_room(room, meshes, cache_dir=tmp_path)
