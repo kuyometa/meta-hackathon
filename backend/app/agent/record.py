@@ -62,26 +62,45 @@ def record_analysis(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def record_attributes(args: argparse.Namespace, settings: Settings) -> int:
+    """Record attribute estimates in batches; every good batch is saved at once.
+
+    At ~3.7 tok/s one call for a whole room does not fit in a Glimmer window, so objects
+    are sent ``--batch-size`` at a time. Results are merged into ``attributes.json`` by
+    object id after each batch, and objects already recorded are skipped on the next run,
+    so a window that closes mid-way loses at most the batch in flight.
+    """
     objects = _load(args.objects, "room-analysis.demo")["objects"]
     client = _client(settings, args.max_tokens)
     model = GlimmerAttributeModel(client)
-    started = time.perf_counter()
-    result = estimate(objects, model=model, timeout_s=args.timeout)
-    run = result.model_run
-    if run["status"] != "ok":
-        print(f"FAILED: glimmer-attributes status {run['status']}: {result.warnings}")
-        return 1
     out = settings.recordings_dir / "attributes.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    record = {
-        "latencyMs": round((time.perf_counter() - started) * 1000),
-        "model": client.model,
-        "modelRun": {**run, "status": "cached"},
-        "objects": result.objects,
-    }
-    out.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"OK attributes objects={len(result.objects)} -> {out}")
-    return 0
+    record = json.loads(out.read_text("utf-8")) if out.is_file() else {"objects": []}
+    done = {o["id"] for o in record["objects"]}
+    todo = [o for o in objects if o["id"] not in done]
+    size = max(1, args.batch_size)
+    failed = 0
+    for i in range(0, len(todo), size):
+        batch = todo[i : i + size]
+        started = time.perf_counter()
+        result = estimate(batch, model=model, timeout_s=args.timeout)
+        latency = round((time.perf_counter() - started) * 1000)
+        ids = ", ".join(o["id"] for o in batch)
+        if result.model_run["status"] != "ok":
+            failed += len(batch)
+            print(f"FAILED batch [{ids}] after {latency / 1000:.0f}s: {result.warnings}")
+            continue
+        record["objects"] = record["objects"] + result.objects  # todo excludes done ids
+        done.update(o["id"] for o in batch)
+        record["model"] = client.model
+        record["modelRun"] = {**result.model_run, "status": "cached"}
+        record.setdefault("batches", []).append(
+            {"ids": [o["id"] for o in batch], "latencyMs": latency}
+        )
+        out.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"OK batch [{ids}] in {latency / 1000:.0f}s -> {out}")
+    missing = [o["id"] for o in objects if o["id"] not in done]
+    print(f"recorded {len(objects) - len(missing)}/{len(objects)}; missing: {missing or 'none'}")
+    return 0 if not missing else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -94,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.choices["analysis"].add_argument("--twin")
     sub.choices["analysis"].add_argument("--run")
     sub.choices["attributes"].add_argument("--objects")
+    sub.choices["attributes"].add_argument(
+        "--batch-size", type=int, default=3, help="objects per Glimmer call (default 3)"
+    )
     args = parser.parse_args(argv)
     settings = get_settings()
     args.timeout = args.timeout or settings.glimmer_record_timeout_s

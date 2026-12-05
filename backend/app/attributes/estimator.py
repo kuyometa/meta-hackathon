@@ -124,7 +124,7 @@ def _ask_model(
         try:
             raw = model.complete(ask, image=image, timeout_s=remaining)
         except Exception as exc:  # noqa: BLE001 - any adapter failure means fallback
-            return found, f"model call failed ({type(exc).__name__})"
+            return found, f"model call failed ({_reason(exc)})"
         try:
             items = parse_output(raw)
         except ValueError as exc:
@@ -149,6 +149,19 @@ def _ask_model(
             return found, None
         problem = "; ".join(errors)
     return found, problem
+
+
+def _reason(exc: Exception) -> str:
+    """The exception type, plus its message when it is one of ours (safe to log).
+
+    Adapter errors (e.g. ``GlimmerError``) are written to carry no user data, and their
+    message says why ("cut off at max_tokens", "timed out"); third-party messages may
+    carry URLs or payloads, so only their type is kept.
+    """
+    name = type(exc).__name__
+    if type(exc).__module__.startswith("app.") and str(exc):
+        return f"{name}: {str(exc)[:120]}"
+    return name
 
 
 def _replaceable(section: dict[str, Any] | None, key: str, *, origin: str) -> bool:
