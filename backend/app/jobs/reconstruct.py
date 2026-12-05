@@ -180,13 +180,11 @@ class Reconstructor:
 
         found_all: list[tuple[dict[str, Any], str]] = []
         for i, prompt in enumerate(prompts):
-            response = fal.detect(image_uri, prompt)
+            response = by_position(fal.detect(image_uri, prompt))
             found = perception.detections_from_fal(response, prompt, min_score=MIN_SCORE)
             fal_masks = response.get("masks") or []
-            for pos, det in enumerate(found):
+            for det in found:
                 url = mask_url(fal_masks, det["maskIndex"])
-                if not url and len(found) == len(fal_masks):
-                    url = mask_url(fal_masks, pos)  # index outside the list: pair by order
                 if url:
                     found_all.append((det, url))
             self._jobs.update(
@@ -402,6 +400,17 @@ class Reconstructor:
 
 
 OPENING_LABELS = frozenset({"door", "window"})
+
+
+def by_position(response: dict[str, Any]) -> dict[str, Any]:
+    """``masks[k]``, ``scores[k]`` and ``boxes[k]`` describe one instance, and so does
+    ``metadata[k]``, but its ``index`` is not ``k`` (SAM 3.1 multi-mask answers number
+    them in reverse; the old single-mask answers said ``index: 1`` for the only mask).
+    Pair by position: renumber ``index`` to the list position (#106)."""
+    metadata = response.get("metadata")
+    if not isinstance(metadata, list):
+        return response
+    return {**response, "metadata": [{**m, "index": k} for k, m in enumerate(metadata)]}
 
 
 def _iou(a: dict[str, float] | None, b: dict[str, float] | None) -> float:

@@ -166,9 +166,11 @@ def main() -> int:
         sam_detector="sam31",
         fal_timeout_s=1200.0,
     )
+    # Every view is rebuilt (free: the per-call cache answers), so each view's report
+    # sidecar is the one its own job just wrote.
+    for twin in (run_dir / "cache").glob("*.json"):  # twins and reports, not fal/
+        twin.unlink()
     if args.replay:
-        for twin in (run_dir / "cache").glob("*.json"):  # twins and reports, not fal/
-            twin.unlink()
         version = FalClient("unused", detector="sam31").detect_version
         counter = Counting(CacheOnly(version))
     elif args.dry_run:

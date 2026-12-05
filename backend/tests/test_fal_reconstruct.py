@@ -481,3 +481,28 @@ def test_a_specific_label_replaces_the_generic_one_it_overlaps() -> None:
     kept = dedupe(found)
     assert [(d["label"], url) for d, url in kept] == [("office chair", "m1"), ("armchair", "m4")]
     assert found[0][0]["label"] == "chair"  # the input is not changed
+
+
+def test_masks_pair_with_their_box_by_position_not_by_index() -> None:
+    from app.jobs.reconstruct import by_position
+
+    # Shape of the live SAM 3.1 answer for "chair" in demo view B (#106): metadata[k]
+    # matches boxes[k]/masks[k], but its index runs backwards.
+    response = {
+        "metadata": [
+            {"index": 2, "score": 0.965, "box": [0.45, 0.72, 0.35, 0.48]},  # office chair
+            {"index": 1, "score": 0.953, "box": [0.18, 0.60, 0.20, 0.26]},
+            {"index": 0, "score": 0.785, "box": [0.06, 0.59, 0.11, 0.31]},  # armchair
+        ],
+        "boxes": [[0.45, 0.72, 0.35, 0.48], [0.18, 0.60, 0.20, 0.26], [0.06, 0.59, 0.11, 0.31]],
+        "masks": [
+            {"url": "https://m/office.png"},
+            {"url": "https://m/wood.png"},
+            {"url": "https://m/arm.png"},
+        ],
+    }
+    perception, _ = simulation.perception()
+    found = perception.detections_from_fal(by_position(response), "chair", min_score=0.5)
+    left_to_right = sorted(found, key=lambda d: d["bbox2d"]["x"])
+    urls = [response["masks"][d["maskIndex"]]["url"] for d in left_to_right]
+    assert urls == ["https://m/arm.png", "https://m/wood.png", "https://m/office.png"]
