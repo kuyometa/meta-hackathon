@@ -333,6 +333,8 @@ def with_door(fal: FakeFal) -> FakeFal:
     curtain = copy.deepcopy(fal._by_prompt["curtain"])
     door = {**curtain, "prompt": "door", "glbUrl": "https://v3.fal.media/files/door.glb"}
     door["sam3"]["masks"] = [{**door["sam3"]["masks"][0], "url": "https://v3.fal.media/door.png"}]
+    for item in door["sam3"].get("metadata") or []:  # its own place in the photo
+        item["box"] = [0.95, 0.5, 0.08, 0.9]
     fal._by_prompt["door"] = door
     RECORDED_WITH_DOOR = [*RECORDED["objects"], door]
     fal.reconstruct = lambda image_uri, mask_urls: _reconstruct(fal, mask_urls, RECORDED_WITH_DOOR)
@@ -411,3 +413,57 @@ def test_a_single_mask_uses_the_combined_model(settings: Settings) -> None:
     job = run_job(settings, fal, [*PROMPTS, "door"])
     assert [o["kind"] for o in job["result"]["openings"]] == ["door"]
     assert not any("meshes were made" in w for w in job["warnings"])
+
+
+# --- #106: every instance, de-dup across labels, SAM 3.1 label ----------------------------------
+
+
+def _det(label: str, score: float, box: tuple[float, float, float, float]) -> dict:
+    x, y, w, h = box
+    return {
+        "label": label,
+        "confidence": score,
+        "bbox2d": {"x": x, "y": y, "width": w, "height": h},
+    }
+
+
+def test_dedupe_keeps_one_per_instance_and_the_order() -> None:
+    from app.jobs.reconstruct import dedupe
+
+    found = [
+        (_det("chair", 0.95, (0.40, 0.46, 0.12, 0.28)), "m1"),  # = the armchair below
+        (_det("chair", 0.80, (0.10, 0.50, 0.10, 0.25)), "m2"),  # a second, separate chair
+        (_det("armchair", 0.71, (0.40, 0.46, 0.12, 0.28)), "m3"),
+        (_det("desk", 0.90, (0.60, 0.60, 0.30, 0.20)), "m4"),
+    ]
+    assert [url for _, url in dedupe(found)] == ["m1", "m2", "m4"]
+
+
+def test_every_instance_of_a_prompt_becomes_an_object(settings: Settings) -> None:
+    fal = FakeFal()
+    sofa = fal._by_prompt["sofa"]
+    second = copy.deepcopy(sofa)
+    second["glbUrl"] = "https://v3.fal.media/files/sofa2.glb"
+    second["sam3"]["masks"][0]["url"] = "https://v3.fal.media/sofa2.png"
+    second["sam3"]["metadata"][0]["box"] = [0.15, 0.7, 0.2, 0.2]
+    both = {
+        "metadata": [sofa["sam3"]["metadata"][0], {**second["sam3"]["metadata"][0], "index": 1}],
+        "masks": [sofa["sam3"]["masks"][0], second["sam3"]["masks"][0]],
+    }
+    objects = [*RECORDED["objects"], second]
+    fal.detect = lambda image_uri, prompt: (
+        both if prompt == "sofa" else FakeFal().detect(image_uri, prompt)
+    )
+    fal.reconstruct = lambda image_uri, mask_urls: _reconstruct(fal, mask_urls, objects)
+    fal.download = lambda url: _download(fal, url, objects)
+    job = run_job(settings, fal, PROMPTS)
+    labels = [o["label"] for o in job["result"]["objects"]]
+    assert labels.count("sofa") == 2
+
+
+def test_objects_are_labelled_with_the_detector(settings: Settings) -> None:
+    fal = FakeFal()
+    fal.detector = "sam31"
+    job = run_job(settings, fal, PROMPTS)
+    assert {o["source"] for o in job["result"]["objects"]} == {"sam31"}
+    assert_valid(job["result"], "room-session")

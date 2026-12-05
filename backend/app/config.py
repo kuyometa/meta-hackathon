@@ -89,6 +89,8 @@ class Settings(BaseSettings):
     # The 20:00 fallback rule (ADR-0004): physics_mujoco | physics_shake. Unset -> the
     # module's own engine. An unavailable engine falls back to physics_shake, labelled.
     safetwin_engine: Literal["physics_mujoco", "physics_shake"] | None = None
+    # Detection model (ADR-0006, #106): SAM 3.1 by default, SAM 3 as the fallback.
+    sam_detector: Literal["sam31", "sam3"] = "sam31"
 
     cors_origins: list[str] = DEFAULT_CORS_ORIGINS
     cors_origin_regex: str | None = DEFAULT_CORS_ORIGIN_REGEX

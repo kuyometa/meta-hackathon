@@ -40,7 +40,8 @@ from app.store import SessionStore
 logger = logging.getLogger("safetwin.reconstruct")
 
 MIN_SCORE = 0.5
-MAX_OBJECTS = 20
+MAX_OBJECTS = 30  # every instance of 17 prompts (#106)
+DUPLICATE_IOU = 0.7
 
 FalFactory = Callable[[], FalClient | None]
 
@@ -176,20 +177,24 @@ class Reconstructor:
         perception, layout = pipeline
         image_uri = photo.data_uri()
 
-        detections: list[dict[str, Any]] = []
-        masks: list[str] = []
+        found_all: list[tuple[dict[str, Any], str]] = []
         for i, prompt in enumerate(prompts):
             response = fal.detect(image_uri, prompt)
             found = perception.detections_from_fal(response, prompt, min_score=MIN_SCORE)
-            for det in found:
-                url = mask_url(response.get("masks") or [], det["maskIndex"])
-                if url and len(masks) < MAX_OBJECTS:
-                    detections.append(det)
-                    masks.append(url)
+            fal_masks = response.get("masks") or []
+            for pos, det in enumerate(found):
+                url = mask_url(fal_masks, det["maskIndex"])
+                if not url and len(found) == len(fal_masks):
+                    url = mask_url(fal_masks, pos)  # index outside the list: pair by order
+                if url:
+                    found_all.append((det, url))
             self._jobs.update(
                 job_id, progress=round(0.05 + 0.35 * (i + 1) / len(prompts), 3),
-                objectsTotal=len(masks),
+                objectsTotal=len(found_all),
             )  # fmt: skip
+        kept = dedupe(found_all)[:MAX_OBJECTS]
+        detections = [det for det, _ in kept]
+        masks = [url for _, url in kept]
         if not masks:
             raise NothingFound("No furniture was detected in the photo.")
 
@@ -232,6 +237,9 @@ class Reconstructor:
             )
 
         placed = perception.build_twin_objects(entries, detections=matched)
+        source = "sam31" if getattr(fal, "detector", None) == "sam31" else "sam3"
+        for obj in placed["objects"]:
+            obj["source"] = source
         glb_by_id = {o["id"]: glb_bytes[k] for k, o in enumerate(placed["objects"])}
         self.last_raw = [
             {"id": o["id"], "label": e["label"], "translation": e["translation"]}
@@ -393,6 +401,30 @@ class Reconstructor:
 
 
 OPENING_LABELS = frozenset({"door", "window"})
+
+
+def _iou(a: dict[str, float] | None, b: dict[str, float] | None) -> float:
+    if not a or not b:
+        return 0.0
+    x0, y0 = max(a["x"], b["x"]), max(a["y"], b["y"])
+    x1 = min(a["x"] + a["width"], b["x"] + b["width"])
+    y1 = min(a["y"] + a["height"], b["y"] + b["height"])
+    inter = max(0.0, x1 - x0) * max(0.0, y1 - y0)
+    union = a["width"] * a["height"] + b["width"] * b["height"] - inter
+    return inter / union if union > 0 else 0.0
+
+
+def dedupe(found: list[tuple[dict[str, Any], str]]) -> list[tuple[dict[str, Any], str]]:
+    """One detection per instance (#106): boxes overlapping by IoU > 0.7, across labels,
+    are the same object seen under two prompts (e.g. ``chair`` / ``armchair``). The
+    higher score wins; the order of the survivors is kept, so object ids stay stable."""
+    ranked = sorted(range(len(found)), key=lambda i: -(found[i][0].get("confidence") or 0.0))
+    keep: list[int] = []
+    for i in ranked:
+        box = found[i][0].get("bbox2d")
+        if all(_iou(box, found[j][0].get("bbox2d")) <= DUPLICATE_IOU for j in keep):
+            keep.append(i)
+    return [found[i] for i in sorted(keep)]
 
 
 def _is_opening(label: str) -> bool:
