@@ -1,0 +1,115 @@
+{
+  "apiVersion": "v1",
+  "moduleId": "earthquake",
+  "scenario": {
+    "id": "shake_training_medium_v1",
+    "seed": 42
+  },
+  "baseline": {
+    "runId": "run_earthquake_74675c97c12c",
+    "moduleId": "earthquake",
+    "engine": "physics_shake",
+    "source": "cached_run",
+    "scenario": {
+      "id": "shake_training_medium_v1",
+      "seed": 42
+    },
+    "interventions": [],
+    "events": [
+      {
+        "objectId": "obj_01",
+        "event": "tip",
+        "timeSec": 2.71,
+        "severity": "high",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "path_obstructed",
+        "timeSec": 3.11,
+        "severity": "high",
+        "evidence": "engine_observed",
+        "targetId": "door_01"
+      }
+    ],
+    "findings": [],
+    "playback": {
+      "keyframesUrl": null
+    },
+    "summary": {
+      "eventCount": 2,
+      "findingCount": 0,
+      "blockedRoutes": [
+        "door_01"
+      ],
+      "limitations": [
+        "Simplified model for prevention awareness.",
+        "Synthetic training shake; does not represent a real earthquake magnitude.",
+        "Mass, friction and anchoring are assumptions where not confirmed.",
+        "Objects are treated as rigid uniform blocks checked in their least stable direction."
+      ]
+    }
+  },
+  "withInterventions": {
+    "runId": "run_earthquake_b03be9d73ec1",
+    "moduleId": "earthquake",
+    "engine": "physics_shake",
+    "source": "cached_run",
+    "scenario": {
+      "id": "shake_training_medium_v1",
+      "seed": 42
+    },
+    "interventions": [
+      {
+        "type": "anchor_assumed",
+        "objectId": "obj_01"
+      }
+    ],
+    "events": [],
+    "findings": [],
+    "playback": {
+      "keyframesUrl": null
+    },
+    "summary": {
+      "eventCount": 0,
+      "findingCount": 0,
+      "blockedRoutes": [],
+      "limitations": [
+        "Simplified model for prevention awareness.",
+        "Synthetic training shake; does not represent a real earthquake magnitude.",
+        "Mass, friction and anchoring are assumptions where not confirmed.",
+        "Objects are treated as rigid uniform blocks checked in their least stable direction."
+      ]
+    }
+  },
+  "diff": {
+    "removedEvents": [
+      {
+        "objectId": "obj_01",
+        "event": "tip",
+        "timeSec": 2.71,
+        "severity": "high",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "path_obstructed",
+        "timeSec": 3.11,
+        "severity": "high",
+        "evidence": "engine_observed",
+        "targetId": "door_01"
+      }
+    ],
+    "addedEvents": [],
+    "removedFindings": [],
+    "addedFindings": [],
+    "blockedRoutesBefore": [
+      "door_01"
+    ],
+    "blockedRoutesAfter": []
+  },
+  "assumptions": [
+    "Bookshelf anchoring is assumed (anchor_assumed); this does not confirm a real fix was installed.",
+    "Same module, scenario, seed, engine, profile and room scale; only interventions differ."
+  ]
+}
