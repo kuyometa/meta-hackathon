@@ -28,7 +28,7 @@ from safetwin_sim.physics_prep import (
 )
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
-# Masses as in contract v1.2 (#64) demo-room.json; main's fixture still has null masses.
+# Masses as in contract v1.2 (#64) demo-room.json; only used where a fixture has null.
 MASSES = {
     "obj_01": 45,
     "obj_02": 25,
@@ -185,8 +185,11 @@ def test_demo_room_mjcf_compiles_and_objects_rest_in_place():
         assert data.xpos[body.id] == pytest.approx(obj["transform"]["position"], abs=2e-3), obj[
             "id"
         ]
-    # Body frame = Object.transform: the bookshelf's COM is the raised inertial offset.
-    assert model.body("obj_01").ipos[1] == pytest.approx(0.95)
+    # Body frame = Object.transform: the COM is the inertial offset, raised to
+    # physics.comHeightM where the twin sets it (bookshelf 1.05 m in contract v1.2).
+    shelf = next(o for o in room["objects"] if o["id"] == "obj_01")
+    expected = shelf["physics"].get("comHeightM") or shelf["dimensionsM"]["height"] / 2
+    assert model.body("obj_01").ipos[1] == pytest.approx(expected)
 
 
 def test_anchored_objects_are_welded_to_the_floor_body():
