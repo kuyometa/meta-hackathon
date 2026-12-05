@@ -26,6 +26,7 @@
     },
     "source": {
       "enum": [
+        "sam3",
         "sam31",
         "user",
         "demo"

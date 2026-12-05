@@ -1,6 +1,6 @@
 # ADR-0004: Spec v3, MuJoCo physics, independent verifier and WebView 3D viewer
 
-- **Status:** Proposed (final once a human approves and this PR is merged)
+- **Status:** Accepted (#47, human approval on #46)
 - **Date:** 2026-12-05
 - **Deciders:** human (Ufuk, Computer 2) on behalf of the team, who wrote spec v3; to be reviewed by the leader
 - **Amends:** [ADR-0001](0001-stack-and-module-ownership.md) §1 (3D view row), §2 and §3 (engine and role mapping); replaces spec v2.0 with spec v3.0
