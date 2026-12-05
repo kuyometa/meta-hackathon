@@ -236,7 +236,8 @@
           "enum": [
             "ok",
             "degraded",
-            "mock"
+            "mock",
+            "cached"
           ]
         },
         "latencyMs": {

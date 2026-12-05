@@ -46,7 +46,10 @@ mapped to folders by [ADR-0001](../docs/adr/0001-stack-and-module-ownership.md).
   - model-derived data uses `source` = `live | cached | demo | fallback`
   - engine runs use `engine | deterministic_demo`
   - agent output uses `muse_glimmer | rule_fallback | demo`
-  - `modelRun.status` = `ok | degraded | mock`
+  - `modelRun.status` = `ok | degraded | mock | cached`. `cached` means real model output
+    recorded earlier and replayed (e.g. a Glimmer analysis or SAM 3 / SAM 3D result for the
+    demo room); the badge shows "cached". The `source` keeps the producing model
+    (e.g. `muse_glimmer`).
   The app shows a badge for each.
 - **Interventions** are counterfactual assumptions (`anchor_assumed`, …), not claims that
   a fix was installed. A recommendation's `actionType: "anchor"` maps to the intervention
