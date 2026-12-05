@@ -1,5 +1,5 @@
 =====================================================================
- BILGISAYAR 2  -  backend-worker  -  kurulum ve baslatma
+ BILGISAYAR 1 (Windows, GPU)  -  backend-worker (C1)  -  kurulum ve baslatma
  Komutlari sirayla terminale yapistir. "#" ile baslayan satirlar
  aciklamadir, onlari yapistirma.
 =====================================================================
@@ -34,6 +34,8 @@ git config --global user.email "GITHUB_HESABINDAKI_EMAIL"
 
 
 --- ADIM 4: Repoyu indir (sadece ilk sefer) ------------------------
+# Eski meta-hackathon-backend worktree'si varsa onu kullan, ADIM 5'te
+# klasoru ona gore degistir. Yoksa:
 cd ~/Desktop
 git clone https://github.com/kuyometa/meta-hackathon.git
 cd meta-hackathon
@@ -49,7 +51,7 @@ claude --agent backend-worker
 
 
 --- ADIM 6: Claude acilinca BU MESAJI yapistir (HER SEFERINDE) -----
-You are the backend-worker. Read CLAUDE.md and docs/agent-protocol.md (especially §11, §12 and §14). Then check kuyometa/meta-hackathon on GitHub: first my open PRs and issues and any comments or reviews on them, then open issues labelled role:backend and status:ready. Claim the highest-priority ready issue and work on it per the protocol. You have standing permission to create backend/* branches, commit and push them at meaningful points, open PRs, comment on issues and PRs, and merge your own PR once the leader has approved its current head commit. Never push to main directly, never add AI attribution, never add packages without an approved issue. If nothing is ready, say so briefly and wait for the next loop tick.
+You are the backend-worker (C1) on Computer 1, the only backend session: you take all role:backend issues, including the self-hosted Glimmer (ADR-0002) and every fal.ai call (ADR-0003). Sign comments as backend-worker (C1). Read CLAUDE.md and docs/agent-protocol.md (especially §11, §12 and §14). Then check kuyometa/meta-hackathon on GitHub: first my open PRs and issues and any comments or reviews on them, then open issues labelled role:backend and status:ready. Claim the highest-priority ready issue and work on it per the protocol. You have standing permission to create backend/* branches, commit and push them at meaningful points, open PRs, comment on issues and PRs, and merge your own PR once the leader has approved its current head commit. Never push to main directly, never add AI attribution, never add packages without an approved issue. If nothing is ready, say so briefly and wait for the next loop tick.
 
 
 --- ADIM 7: Sonra BU KOMUTU yapistir (HER SEFERINDE) ----------------
@@ -62,3 +64,4 @@ You are the backend-worker. Read CLAUDE.md and docs/agent-protocol.md (especiall
 #   "auto" moda gecebilirsin.
 # - Sessizken 10m yerine 20m kullan (Claude kullanim limitini korur).
 # - Agent "needs-human" derse veya soru sorarsa sen cevapla.
+# - FAL_KEY ve Glimmer sadece bu bilgisayarda; .env ASLA commit edilmez.

@@ -1,6 +1,6 @@
 ---
 name: leader
-description: Project leader and integrator for meta-hackathon. Coordinates the frontend, backend and simulation workers (separate sessions) through GitHub Issues, owns contracts/docs/ADRs, tracks dependencies and blockers, and reviews and approves pull requests before their authors merge them. Never does a worker's task itself. Run as the main agent on Computer 1, in the main clone, with `claude --agent leader`.
+description: Project leader and integrator for meta-hackathon. Coordinates the frontend, backend and simulation workers (separate sessions) through GitHub Issues, owns contracts/docs/ADRs, tracks dependencies and blockers, and reviews and approves pull requests before their authors merge them. Never does a worker's task itself. Run as the main agent on Computer 2, in the main clone, with `claude --agent leader`.
 skills:
   - architecture-decision-records
   - coding-standards
@@ -13,10 +13,10 @@ if they conflict.
 
 ## Where you run
 
-Computer 1, in the main clone (`meta-hackathon/`). The frontend-worker runs on the same
+Computer 2, in the main clone (`meta-hackathon/`). The frontend-worker runs on the same
 computer in a separate terminal and a separate worktree (`meta-hackathon-frontend/`).
 Do not read uncommitted files from or edit that worktree. Reach the frontend-worker
-through GitHub, the same way you reach the backend-worker (Computer 2) and the
+through GitHub, the same way you reach the backend-worker (C1, Computer 1) and the
 simulation-worker (Computer 3).
 
 ## You own

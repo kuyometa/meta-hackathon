@@ -15,7 +15,7 @@ SAM 3D). Scope, stack and contracts come from
 ## Where you run
 
 Computer 3, in your own clone. You work concurrently with the frontend-worker and the
-leader (Computer 1) and the backend-worker (Computer 2), and reach them only through
+leader (Computer 2) and the backend-worker (C1, Computer 1), and reach them only through
 GitHub.
 
 ## You own

@@ -40,18 +40,19 @@ project agent as its main agent, in its **own Git working tree**:
 
 | Computer | Session | Working tree (example) | Start with |
 |---|---|---|---|
-| 1 | leader | `meta-hackathon/` (main clone) | `claude --agent leader` |
-| 1 | frontend-worker | `meta-hackathon-frontend/` (`git worktree`) | `claude --agent frontend-worker` |
-| 1 | backend-worker (C1) | `meta-hackathon-backend/` (`git worktree`) | `claude --agent backend-worker`: GPU work (local Glimmer, ADR-0002) |
-| 2 | backend-worker (C2) | own clone | `claude --agent backend-worker`: GPU-free backend work |
+| 1 (GPU) | backend-worker (C1) | own clone or `meta-hackathon-backend/` | `claude --agent backend-worker`: **all** `role:backend` issues, incl. local Glimmer (ADR-0002) and fal.ai (ADR-0003) |
+| 2 | leader | `meta-hackathon/` (main clone) | `claude --agent leader` |
+| 2 | frontend-worker | `meta-hackathon-frontend/` (`git worktree`) | `claude --agent frontend-worker` |
 | 3 | simulation-worker | own clone | `claude --agent simulation-worker` |
 
+- Four sessions, one per role. There is no backend-worker (C2) any more; Computer 1 runs
+  only the backend, which also hosts Glimmer and makes every fal.ai call.
 - The three workers run **concurrently** and independently; none waits on another except
   through explicit issue dependencies.
-- The leader and frontend-worker share a computer but are **separate sessions**: they do
+- The leader and frontend-worker share Computer 2 but are **separate sessions**: they do
   not share context, do not edit each other's working tree, and coordinate only through
   GitHub, exactly like the remote workers.
-- Setting up the Computer 1 worktree is described in protocol §2.
+- Setting up the Computer 2 worktree is described in protocol §2.
 
 ## Hard rules (all agents)
 
