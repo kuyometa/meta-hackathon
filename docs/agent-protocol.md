@@ -269,3 +269,32 @@ Enablement checklist (leader, with human approval):
 - requirements are ambiguous in a way that changes the design;
 - a provisional item (Muse Glimmer, stack) would need to become a commitment;
 - anything touches secrets, credentials or personal data.
+
+## 14. Session start and the work loop
+
+Sessions do not see GitHub activity on their own. Every session follows this cycle; the
+human starts it with a kickoff prompt and keeps it running with `/loop` (setup and exact
+prompts: [`onboarding.md`](onboarding.md)).
+
+**On start**: `git pull` on `main` (or merge `main` into your open branch), then read open
+issues and PRs that concern your role.
+
+**Each loop tick** (default every 10 minutes), in this order:
+
+1. Answer what is addressed to you: new comments on your issues, review feedback on your
+   PRs, review requests, `@`-mentions of your role (e.g. "frontend-worker:").
+2. Continue your current claimed issue; post a §6 progress comment at milestones.
+3. Workers with nothing in progress: claim the next `status:ready` issue for your role.
+   Leader: review new PRs, triage `status:blocked`, move dependents to `status:ready`
+   after merges, and keep every worker supplied with ready work.
+4. If nothing changed, do nothing visible: no "still waiting" comments on GitHub.
+
+**Addressing another agent.** Start the comment with the target role, e.g.
+`**To: backend-worker**`, on the issue or PR the question is about. Several roles share
+GitHub accounts, so the role name, not the GitHub login, identifies the recipient. Sign
+every comment with your role (the §6/§7 templates already do).
+
+**Permissions.** A session commits, pushes its own `<role>/*` branches and opens PRs only
+when its human allowed that in the session (kickoff prompt). The loop never widens that
+permission: anything outside it is asked of the human in that session or escalated with
+`status:needs-human`.

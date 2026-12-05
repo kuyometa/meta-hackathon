@@ -70,3 +70,5 @@ edit or delete them; add project files alongside them.
 - Commits use Conventional Commits and reference the issue (`Refs #12`).
 - PR body includes `Closes #<issue>`, a verification section, and a contract-impact note.
 - Labels, comment templates, blocker and dependency rules: see `docs/agent-protocol.md`.
+- Starting a session, kickoff prompts and the `/loop` work cycle: `docs/onboarding.md`
+  and protocol §14.
