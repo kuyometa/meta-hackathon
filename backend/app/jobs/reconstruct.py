@@ -178,11 +178,17 @@ class Reconstructor:
         self._jobs.update(job_id, stage="reconstructing", progress=0.45)
         out = fal.reconstruct(image_uri, masks)
         glbs = out.get("individual_glbs") or []
-        meta = sorted(
-            enumerate(out.get("metadata") or []),
-            key=lambda im: int(im[1].get("object_index", im[0])),
-        )
-        count = min(len(glbs), len(meta), len(detections))
+        # metadata[k] describes individual_glbs[k]; object_index names the mask we sent
+        # (== detections index). Pair by index, never by sorted position.
+        pairs: list[tuple[int, Any, dict[str, Any]]] = []
+        seen: set[int] = set()
+        for pos, m in enumerate(out.get("metadata") or []):
+            obj_index = int(m.get("object_index", pos))
+            if pos < len(glbs) and 0 <= obj_index < len(detections) and obj_index not in seen:
+                seen.add(obj_index)
+                pairs.append((obj_index, glbs[pos], m))
+        pairs.sort(key=lambda p: p[0])
+        count = len(pairs)
         warnings: list[str] = []
         if count < len(detections):
             warnings.append(f"3D meshes were made for {count} of {len(detections)} objects.")
@@ -190,14 +196,14 @@ class Reconstructor:
             raise NothingFound("The 3D service returned no objects.")
 
         self._jobs.update(job_id, stage="placing", progress=0.7)
-        glb_bytes, entries = [], []
-        for i in range(count):
-            data = fal.download(glb_url(glbs[i]) or "")
-            m = meta[i][1]
+        glb_bytes, entries, matched = [], [], []
+        for i, (obj_index, glb, m) in enumerate(pairs):
+            data = fal.download(glb_url(glb) or "")
             glb_bytes.append(data)
+            matched.append(detections[obj_index])
             entries.append(
                 {
-                    "label": detections[i]["label"],
+                    "label": detections[obj_index]["label"],
                     "translation": m["translation"],
                     "scale": m["scale"],
                     "rotation": m.get("rotation", [0, 0, 0, 1]),
@@ -208,7 +214,7 @@ class Reconstructor:
                 job_id, objectsDone=i + 1, progress=round(0.7 + 0.25 * (i + 1) / count, 3)
             )
 
-        placed = perception.build_twin_objects(entries, detections=detections[:count])
+        placed = perception.build_twin_objects(entries, detections=matched)
         fixed = layout.fix_layout(placed["objects"], placed["room"]["dimensionsM"])
         warnings += placed["warnings"] + fixed["warnings"]
         objects = fixed["objects"]

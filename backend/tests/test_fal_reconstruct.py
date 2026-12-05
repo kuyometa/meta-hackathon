@@ -47,8 +47,9 @@ def glb_with_bounds(bounds: dict) -> bytes:
 class FakeFal:
     """Replays the recorded run; counts calls (the cost guard is checked on these)."""
 
-    def __init__(self, *, fail: str | None = None) -> None:
+    def __init__(self, *, fail: str | None = None, reverse_output: bool = False) -> None:
         self.fail = fail
+        self.reverse_output = reverse_output
         self.detect_calls: list[str] = []
         self.reconstruct_calls: list[list[str]] = []
         self.downloads: list[str] = []
@@ -65,9 +66,13 @@ class FakeFal:
     def reconstruct(self, image_uri: str, mask_urls: list[str]) -> dict:
         self.reconstruct_calls.append(mask_urls)
         objs = [o for o in RECORDED["objects"] if o["sam3"]["masks"][0]["url"] in mask_urls]
+        glbs = [{"url": o["glbUrl"]} for o in objs]
+        meta = [{"object_index": i, **o["sam3d"]} for i, o in enumerate(objs)]
+        if self.reverse_output:  # metadata[k] still describes individual_glbs[k]
+            glbs, meta = glbs[::-1], meta[::-1]
         return {
-            "individual_glbs": [{"url": o["glbUrl"]} for o in objs],
-            "metadata": [{"object_index": i, **o["sam3d"]} for i, o in enumerate(objs)],
+            "individual_glbs": glbs,
+            "metadata": meta,
             "model_glb": {"url": "https://never.use/combined.glb"},
         }
 
@@ -136,6 +141,23 @@ def test_live_reconstruction_builds_the_room_with_served_meshes(prompt_settings)
 
     # The photo is dropped when the job ends.
     assert client.app.state.store.get(session_id).photo is None
+
+
+def test_out_of_order_fal_output_pairs_meshes_by_object_index(settings, tmp_path) -> None:
+    def run(fal: FakeFal, data_dir: Path) -> dict:
+        s = settings.model_copy(update={"reconstruct_prompts": PROMPTS, "data_dir": data_dir})
+        client = make_client(s, fal)
+        response = reconstruct(client, scan(client))
+        return client.get(f"{API}/jobs/{response.json()['jobId']}").json()["result"]
+
+    def placed(twin: dict) -> list[tuple]:
+        return [
+            (o["id"], o["displayName"], o["transform"], o["asset"]["url"]) for o in twin["objects"]
+        ]
+
+    in_order = run(FakeFal(), tmp_path / "a")
+    reversed_ = run(FakeFal(reverse_output=True), tmp_path / "b")
+    assert placed(reversed_) == placed(in_order)
 
 
 def test_the_same_photo_never_calls_fal_twice(prompt_settings) -> None:
