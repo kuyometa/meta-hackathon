@@ -149,6 +149,22 @@ def main() -> int:
         "--size", action="append", default=[], metavar="VIEW:OBJ=AXIS:METRES",
         help="user correction: one size, e.g. view-b-desk:obj_01=depth:0.35",
     )  # fmt: skip
+    ap.add_argument(
+        "--scale", action="append", default=[], metavar="VIEW=FACTOR",
+        help="user correction: rescale one view's whole room, e.g. view-d-bed=0.85",
+    )  # fmt: skip
+    ap.add_argument(
+        "--move", action="append", default=[], metavar="VIEW:OBJ=X,Z",
+        help="user correction: put one object at x,z metres, e.g. view-d-bed:obj_05=-0.3,-1.0",
+    )  # fmt: skip
+    ap.add_argument(
+        "--label", action="append", default=[], metavar="VIEW:OBJ=LABEL",
+        help="user correction: relabel one object, e.g. view-d-bed:obj_06=office_chair",
+    )  # fmt: skip
+    ap.add_argument(
+        "--drop", action="append", default=[], metavar="VIEW:OBJ",
+        help="user correction: remove a wrong or duplicate object, e.g. view-d-bed:obj_08",
+    )  # fmt: skip
     ap.add_argument("--max-calls", type=int, help="refuse beyond this many fal model calls")
     args = ap.parse_args()
 
@@ -228,6 +244,25 @@ def main() -> int:
                 axis, metres = what.split(":", 1)
                 size.setdefault(obj_id, {})[axis] = float(metres)
         client.app.state.reconstructor.size_corrections = size
+        scale = dict(spec.split("=", 1) for spec in args.scale).get(view)
+        client.app.state.reconstructor.scale_correction = float(scale) if scale else 1.0
+        moves: dict[str, tuple[float, float]] = {}
+        for spec in args.move:
+            where, what = spec.split("=", 1)
+            mview, obj_id = where.split(":", 1)
+            if mview == view:
+                x, z = (float(v) for v in what.split(","))
+                moves[obj_id] = (x, z)
+        client.app.state.reconstructor.moves = moves
+        relabels = {}
+        for spec in args.label:
+            where, label = spec.split("=", 1)
+            lview, obj_id = where.split(":", 1)
+            if lview == view:
+                relabels[obj_id] = label
+        client.app.state.reconstructor.relabels = relabels
+        drops = frozenset(d.split(":", 1)[1] for d in args.drop if d.split(":", 1)[0] == view)
+        client.app.state.reconstructor.removals = drops
         mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         r = client.post(f"{API}/rooms/analyze", files={"image": (f"{view}.jpg", data, mime)})
         r.raise_for_status()
@@ -274,6 +309,20 @@ def main() -> int:
                 for o in twin["objects"]
             ]
             entry["manualCorrections"] = [
+                *(
+                    [{"scale": float(scale), "note": f"whole room rescaled ×{scale}"}]
+                    if scale
+                    else []
+                ),
+                *({"objectId": k, "removed": True, "note": f"{k} removed"} for k in sorted(drops)),
+                *(
+                    {"objectId": k, "label": v, "note": f"{k} relabelled {v}"}
+                    for k, v in relabels.items()
+                ),
+                *(
+                    {"objectId": k, "positionXZ": list(v), "note": f"{k} moved to {v}"}
+                    for k, v in moves.items()
+                ),
                 *(
                     {"objectId": k, "yawDeg": v, "note": f"{k} rotated {v:g}° (confirm screen)"}
                     for k, v in yaw.items()
