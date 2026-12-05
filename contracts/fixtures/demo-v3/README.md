@@ -58,8 +58,8 @@ happens.
 
 | stop | peak floor accel. (MMI, Wald et al. 1999) | files | baseline | anchor-bookshelf | fixed |
 |---|---|---|---|---|---|
+| Moderate | 0.06 g (V) | `*.mmi5.*` | one chair wobbles (1 low); door clear; verifier agrees | 1 low | 1 low |
 | Very strong | 0.25 g (VII) | `*.mmi7.*` | wobbles, the skateboard slides (3 low); door clear; verifier agrees | 1 low | 1 low |
-| Severe | 0.36 g (VIII) | `*.mmi8.*` | **the skateboard falls** onto the desk (medium); the bookshelf wobbles, doesn't tip (verifier *uncertain*); door clear | 2 low | 1 low |
 | Violent | 0.8 g (IX) | `*.strong.*` (below) | **the bookshelf tips** (verifier agrees), door blocked | door clear | door clear (the wooden chair tips) |
 
 The Violent stop is the Strong set: its scenario keeps the module preset's id and label

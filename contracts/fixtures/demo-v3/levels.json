@@ -3,6 +3,38 @@
   "levels": [
     {
       "stop": 1,
+      "words": "Moderate",
+      "mmi": "V",
+      "peakFloorAccelG": 0.06,
+      "scenarioId": "shake_training_mmi5_v1",
+      "scenarioLabel": "Moderate training shake",
+      "runs": {
+        "baseline": {
+          "request": "earthquake.run-request.mmi5.baseline.json",
+          "run": "earthquake.run.mmi5.baseline.json",
+          "runId": "run_earthquake_mj_05b25f1430a9",
+          "poses": "run_earthquake_mj_05b25f1430a9.poses.json"
+        },
+        "anchor-bookshelf": {
+          "request": "earthquake.run-request.mmi5.anchor-bookshelf.json",
+          "run": "earthquake.run.mmi5.anchor-bookshelf.json",
+          "runId": "run_earthquake_mj_d7175782c2da",
+          "poses": "run_earthquake_mj_d7175782c2da.poses.json"
+        },
+        "fixed": {
+          "request": "earthquake.run-request.mmi5.fixed.json",
+          "run": "earthquake.run.mmi5.fixed.json",
+          "runId": "run_earthquake_mj_ab7ff18f1f60",
+          "poses": "run_earthquake_mj_ab7ff18f1f60.poses.json"
+        }
+      },
+      "comparisons": {
+        "anchor-bookshelf": "earthquake.compare.mmi5.anchor-bookshelf.json",
+        "fixed": "earthquake.compare.mmi5.fixed.json"
+      }
+    },
+    {
+      "stop": 2,
       "words": "Very strong",
       "mmi": "VII",
       "peakFloorAccelG": 0.25,
@@ -31,38 +63,6 @@
       "comparisons": {
         "anchor-bookshelf": "earthquake.compare.mmi7.anchor-bookshelf.json",
         "fixed": "earthquake.compare.mmi7.fixed.json"
-      }
-    },
-    {
-      "stop": 2,
-      "words": "Severe",
-      "mmi": "VIII",
-      "peakFloorAccelG": 0.36,
-      "scenarioId": "shake_training_mmi8_v1",
-      "scenarioLabel": "Severe training shake",
-      "runs": {
-        "baseline": {
-          "request": "earthquake.run-request.mmi8.baseline.json",
-          "run": "earthquake.run.mmi8.baseline.json",
-          "runId": "run_earthquake_mj_851731b23ff4",
-          "poses": "run_earthquake_mj_851731b23ff4.poses.json"
-        },
-        "anchor-bookshelf": {
-          "request": "earthquake.run-request.mmi8.anchor-bookshelf.json",
-          "run": "earthquake.run.mmi8.anchor-bookshelf.json",
-          "runId": "run_earthquake_mj_50e630cc6a6e",
-          "poses": "run_earthquake_mj_50e630cc6a6e.poses.json"
-        },
-        "fixed": {
-          "request": "earthquake.run-request.mmi8.fixed.json",
-          "run": "earthquake.run.mmi8.fixed.json",
-          "runId": "run_earthquake_mj_64beb358fb2a",
-          "poses": "run_earthquake_mj_64beb358fb2a.poses.json"
-        }
-      },
-      "comparisons": {
-        "anchor-bookshelf": "earthquake.compare.mmi8.anchor-bookshelf.json",
-        "fixed": "earthquake.compare.mmi8.fixed.json"
       }
     },
     {

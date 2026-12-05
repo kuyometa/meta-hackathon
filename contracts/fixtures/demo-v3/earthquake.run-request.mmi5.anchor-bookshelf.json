@@ -3,18 +3,18 @@
   "sessionId": "sess_f6b4808161c6daf2",
   "profile": {},
   "scenario": {
-    "id": "shake_training_mmi8_v1",
-    "label": "Severe training shake",
+    "id": "shake_training_mmi5_v1",
+    "label": "Moderate training shake",
     "durationSec": 5,
     "groundMotion": {
       "type": "synthetic_sine",
-      "amplitudeM": 0.159,
+      "amplitudeM": 0.0265,
       "frequencyHz": 0.75,
       "seed": 42
     },
     "motion": {
       "type": "synthetic_floor",
-      "peakFloorAccelG": 0.36,
+      "peakFloorAccelG": 0.06,
       "frequencyHz": 0.75,
       "azimuthDeg": 40,
       "seed": 42,
