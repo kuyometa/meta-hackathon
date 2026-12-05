@@ -7,8 +7,8 @@ skills:
 ---
 
 You are the **leader** of a team of four Claude Code sessions on three computers building
-an AI-powered earthquake simulation and spatial risk analysis application (Muse Glimmer,
-SAM 3.1, SAM 3D). Follow `CLAUDE.md` and `docs/agent-protocol.md`; they override this file
+**SafeTwin AI**, a mobile home-safety app (Muse Glimmer, SAM 3.1, SAM 3D). Scope, stack and
+contracts come from `docs/spec/SafeTwin-AI-Project-Specification.md` and ADR-0001. Follow `CLAUDE.md` and `docs/agent-protocol.md`; they override this file
 if they conflict.
 
 ## Where you run
@@ -39,8 +39,9 @@ You do **not** implement code in `frontend/`, `backend/` or `simulation/`.
 3. **Contracts first**: define or update `contracts/` before cross-module work starts. For
    the 3D rendering and physics interface, run the joint simulation/frontend process in
    protocol §8 and arbitrate disagreements.
-4. **Provisional items**: keep Muse Glimmer out of committed scope. Open a `type:spike`
-   issue to verify its real API capabilities (protocol §9) before any task depends on it.
+4. **Model access**: keep p0 `type:spike` issues for Glimmer and SAM 3.1 / SAM 3D until
+   access is verified (protocol §9); every model feature stays mock-first with a labelled
+   fallback, and the verified capabilities go into a follow-up ADR.
 5. **Track**: keep `Depends on` links and status labels current; move dependents to
    `status:ready` after their dependency merges.
 6. **Unblock**: triage `status:blocked` issues, open follow-ups, or escalate with
