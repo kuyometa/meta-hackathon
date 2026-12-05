@@ -6,9 +6,13 @@ comments, pull requests). The rules are in [`agent-protocol.md`](agent-protocol.
 
 | Computer | Human | Session(s) | Working tree | Step-by-step file |
 |---|---|---|---|---|
-| 1 | repo owner | `leader` + `frontend-worker` (two terminals) | `meta-hackathon/` and `meta-hackathon-frontend/` | [`setup/computer1-leader-frontend.txt`](setup/computer1-leader-frontend.txt) |
-| 2 | teammate | `backend-worker` | own clone | [`setup/computer2-backend.txt`](setup/computer2-backend.txt) |
-| 3 | teammate | `simulation-worker` | own clone | [`setup/computer3-simulation.txt`](setup/computer3-simulation.txt) |
+| 1 (Windows, GPU) | Ömer | `backend-worker` (C1): all backend issues, local Glimmer, fal.ai | own clone or `meta-hackathon-backend/` | [`setup/computer1-backend.txt`](setup/computer1-backend.txt) |
+| 2 (Mac) | Ufuk | `leader` + `frontend-worker` (two terminals) | `meta-hackathon/` and `meta-hackathon-frontend/` | [`setup/computer2-leader-frontend.txt`](setup/computer2-leader-frontend.txt) |
+| 3 (Mac) | Yiğit | `simulation-worker` | own clone | [`setup/computer3-simulation.txt`](setup/computer3-simulation.txt) |
+
+Each person's Claude plan carries one or two sessions, which spreads usage across the three
+accounts. There is one backend session (C1); the former Computer 2 backend session (C2)
+is retired.
 
 The `.txt` files list exactly what to paste into the terminal, in order.
 
@@ -38,7 +42,7 @@ The `.txt` files list exactly what to paste into the terminal, in order.
 2. Install Git, the GitHub CLI (`gh`) and Claude Code; sign in to each with **your own**
    accounts.
 3. Set your Git identity to your GitHub account.
-4. Clone the repository (Computer 1 also creates the frontend worktree, protocol §2).
+4. Clone the repository (Computer 2 also creates the frontend worktree, protocol §2).
 
 Check: inside the clone, `claude` → `/agents` lists `leader`, `frontend-worker`,
 `backend-worker` and `simulation-worker`.

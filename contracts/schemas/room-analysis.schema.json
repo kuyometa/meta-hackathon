@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/room-analysis.schema.json",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "sessionId": {
+      "$ref": "common.schema.json#/$defs/sessionId"
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/pipelineSource"
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "$ref": "object.schema.json"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "modelRun": {
+      "$ref": "common.schema.json#/$defs/modelRun"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "sessionId",
+    "source",
+    "objects",
+    "warnings",
+    "modelRun"
+  ],
+  "title": "Image analysis response, POST /rooms/analyze (spec §7.4)"
+}

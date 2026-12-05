@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/safety-module.schema.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/moduleId"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "available",
+        "beta",
+        "coming_soon"
+      ]
+    },
+    "engine": {
+      "$ref": "common.schema.json#/$defs/engine"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What the module checks (hub card, spec §5.4)."
+    },
+    "doesNotCheck": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What it does not check."
+    },
+    "profileInputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/profileField"
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/scenario"
+      }
+    },
+    "interventions": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/interventionType"
+      }
+    },
+    "disclaimer": {
+      "type": "string"
+    },
+    "hazardRules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "description"
+        ]
+      }
+    },
+    "agent": {
+      "type": "object",
+      "properties": {
+        "promptId": {
+          "type": "string"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/agentToolName"
+          },
+          "uniqueItems": true
+        },
+        "outputSchema": {
+          "const": "SafetyAnalysis.v1"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "promptId",
+        "tools",
+        "outputSchema"
+      ]
+    },
+    "sourceRefs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^src_[a-z0-9_]+$"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "title",
+    "status",
+    "engine",
+    "checks",
+    "doesNotCheck",
+    "profileInputs",
+    "interventions",
+    "disclaimer",
+    "hazardRules",
+    "agent",
+    "sourceRefs"
+  ],
+  "title": "SafetyModule definition, simulation/modules/<id>/module.json (spec §6.1)",
+  "$defs": {
+    "profileField": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "number",
+            "integer",
+            "boolean",
+            "enum"
+          ]
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label",
+        "type"
+      ]
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/moduleId"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "available",
+            "beta",
+            "coming_soon"
+          ]
+        },
+        "engine": {
+          "$ref": "common.schema.json#/$defs/engine"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the module checks (hub card, spec §5.4)."
+        },
+        "doesNotCheck": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What it does not check."
+        },
+        "profileInputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/profileField"
+          }
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/scenario"
+          }
+        },
+        "interventions": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/interventionType"
+          }
+        },
+        "disclaimer": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "title",
+        "status",
+        "engine",
+        "checks",
+        "doesNotCheck",
+        "profileInputs",
+        "interventions",
+        "disclaimer"
+      ],
+      "title": "Module summary returned by GET /modules"
+    }
+  }
+}

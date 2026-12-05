@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/agent-answer.schema.json",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "source": {
+      "enum": [
+        "muse_glimmer",
+        "rule_fallback",
+        "demo"
+      ]
+    },
+    "answer": {
+      "type": "string"
+    },
+    "intent": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "moduleId": {
+              "$ref": "common.schema.json#/$defs/moduleId"
+            },
+            "scenarioId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "profile": {
+              "type": "object"
+            },
+            "interventions": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/intervention"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "moduleId",
+            "scenarioId",
+            "profile",
+            "interventions"
+          ],
+          "description": "Only allowed modules, scenarios and interventions (spec §5.7)."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "disclaimer": {
+      "type": "string"
+    },
+    "modelRun": {
+      "$ref": "common.schema.json#/$defs/modelRun"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "source",
+    "answer",
+    "intent",
+    "disclaimer",
+    "modelRun"
+  ],
+  "title": "POST /agent/ask response"
+}

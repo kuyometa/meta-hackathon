@@ -3,6 +3,14 @@
 Pure Python, no HTTP layer, no keys. The backend imports the public interface below.
 """
 
+from safetwin_sim.api import (
+    InvalidRunRequestError,
+    UnknownModuleError,
+    UnsupportedEngineError,
+    list_module_ids,
+    load_module,
+    run_module,
+)
 from safetwin_sim.engines.physics_shake import (
     ENGINE_VERSION as PHYSICS_SHAKE_VERSION,
 )
@@ -17,6 +25,12 @@ __version__ = "0.1.0"
 
 __all__ = [
     "PHYSICS_SHAKE_VERSION",
+    "InvalidRunRequestError",
+    "UnknownModuleError",
+    "UnsupportedEngineError",
+    "list_module_ids",
+    "load_module",
+    "run_module",
     "GroundMotion",
     "PhysicsShakeInputError",
     "ground_motion_from_scenario",

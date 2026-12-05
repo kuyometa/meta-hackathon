@@ -11,8 +11,11 @@ from collections.abc import Awaitable, Callable
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1 import router as v1_router
 from app.config import Settings, get_settings
+from app.contracts import DEMO_SESSION_ID, fixture
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
+from app.store import SessionStore
 
 API_VERSION = "v1"
 API_PREFIX = f"/api/{API_VERSION}"
@@ -55,6 +58,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     install_error_handlers(app)
     app.include_router(system_router, prefix=API_PREFIX)
+    app.include_router(v1_router, prefix=API_PREFIX)
+
+    # In-memory sessions, seeded with the demo room under its fixture id (sess_demo_01).
+    app.state.store = SessionStore()
+    app.state.store.put_twin(DEMO_SESSION_ID, fixture("demo-room"))
     return app
 
 

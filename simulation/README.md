@@ -7,8 +7,8 @@ The backend imports it.
 
 ## Setup
 
-Python ≥ 3.9. Runtime dependencies: **none** (stdlib only). Dev tools are pinned in
-`requirements-dev.lock`.
+Python ≥ 3.9. Runtime dependencies: **none** (stdlib only). Dev tools (pytest, ruff,
+jsonschema for contract validation in tests) are pinned in `requirements-dev.lock`.
 
 ```bash
 cd simulation
@@ -46,7 +46,130 @@ result = run_physics_shake(
   (`displacement(t)` in m, `acceleration(t)` in m/s²), so playback can shake the room
   in sync with the events.
 
-`run_module()` (the module-aware entry point) arrives with #18.
+### Safety Modules: `run_module()` (#18)
+
+This is the entry point for the backend's module loader. Modules are data in
+`simulation/modules/<id>/module.json` (validated against
+`contracts/schemas/safety-module.schema.json`). Each one is dispatched to its engine,
+and nothing is hard-coded per module.
+
+```python
+from safetwin_sim import run_module, load_module, list_module_ids
+
+list_module_ids()                     # ["earthquake"]
+load_module("earthquake")             # parsed module.json (fresh copy)
+result = run_module("earthquake", room_session, run_request)
+# room_session: contracts/schemas/room-session; run_request: module-run-request
+# -> ModuleRunResult (validates against module-run-result.schema.json), source "engine"
+```
+
+- **Scenario:** a preset `id` without `groundMotion` is completed from the module's
+  presets (Light / Moderate / Strong training shake). A scenario with its own
+  `groundMotion` is used as given and checked by the engine. A missing scenario, or an
+  unknown id without `groundMotion`, raises `InvalidRunRequestError`.
+- **Interventions** must be listed in the module's `interventions`, otherwise
+  `InvalidRunRequestError`. `lower_heavy_items` and `keep_exit_clear` are allowed but not
+  modelled by physics_shake v0. The result states this in `summary.limitations`
+  instead of ignoring them silently.
+- **Errors**, all `ValueError` subclasses:
+
+  | Error | Status |
+  |---|---|
+  | `UnknownModuleError` | 404 |
+  | `InvalidRunRequestError` | 422 |
+  | `UnsupportedEngineError` | 422 |
+  | `PhysicsShakeInputError` | 422 |
+
+- **Determinism:** the same inputs give an identical result, including `runId`. Inputs
+  are not modified.
+- The earthquake `hazardRules[].params` mirror the engine constants. A test keeps them
+  in sync.
+- `sourceRefs` uses `src_afad_home_preparedness`. `contracts/README.md` marks it as a
+  placeholder to verify before the demo.
+
+### Perception (fal SAM 3 / SAM 3D → twin, ADR-0003, #32)
+
+The backend makes the fal calls (`FAL_KEY` lives only on Computer 1) and passes JSON and
+GLB bytes in. These functions are pure: no network, no keys.
+
+```python
+from safetwin_sim.perception import (
+    detections_from_fal, build_twin_objects, local_bounds, normalize_glb, glb_stats)
+
+dets = detections_from_fal(fal_sam3_json, "sofa")   # [{label, maskIndex, confidence, bbox2d}]
+entries = [{"label": "sofa", "translation": [...], "scale": [...], "rotation": [...],
+            "boundsLocal": local_bounds(glb_bytes)}, ...]          # fal object_index order
+twin = build_twin_objects(entries, detections=dets_aligned_by_index)
+# -> {"room": {"dimensionsM"}, "objects": [Object...], "glbRoots": {objectId: TRS}, "warnings"}
+glb_out = normalize_glb(glb_bytes, **twin["glbRoots"]["obj_01"])   # object-frame GLB
+glb_stats(glb_out)   # {"triangles", "textures", "bytes", "warnings"} vs 20k / 1024² / 2 MB
+```
+
+**Convention (tested):**
+- **fal camera frame:** +x = photo-left, +y = up, +z = away from the camera, meters. A
+  GLB vertex `v` sits at `translation + scale ⊙ v`. fal's `rotation` is already baked
+  into the GLB and is **not applied again**.
+- **Room frame:** camera → room is a **180° rotation about y**, `(x, y, z) → (−x, y, −z)`.
+  Photo-left becomes room −x, the camera side is +z, and objects face +z. The farthest
+  object from the camera gets the lowest z.
+- **Translation:** y = 0 is the lowest bottom of the floor-standing objects. x = z = 0
+  is the centre of all objects' footprint.
+- **Wall-mounted labels** (default `television, tv, shelf, curtain, window, socket`)
+  don't define the floor and keep their height (`attributes.mount: "wall"`).
+- **Objects:** `rotation [0,0,0]`, `dimensionsM` = scaled GLB bounds (width x, height y,
+  depth z), `source: "model_estimate"`. `confidence` is `null` because SAM 3D gives no
+  metric-scale guarantee and the user confirms in the twin editor. Other fields:
+  `source: "sam3"`, `asset.kind: "sam3d"`, `anchored: "unknown"`.
+- **Room size:** the objects' extent + 0.3 m on each side (`model_estimate`).
+- **GLB normalization:** the scene is wrapped in one root node (TRS = 180° about y,
+  `scale`, translation to the base-footprint centre). Vertices and the BIN chunk are
+  untouched. The result is in the scene.v1 object frame: meters, base-footprint origin,
+  +z front.
+
+Snapping to the floor and separating overlaps is the layout fix (#33).
+
+### Layout fix (#33)
+
+```python
+from safetwin_sim.layout_fix import fix_layout
+
+out = fix_layout(objects, room["dimensionsM"])   # room dims optional (bounds clamp)
+# -> {"objects": corrected copy, "moves": [{objectId, axis, deltaM, reason}], "warnings": [...]}
+```
+
+This runs after the perception pipeline and before physics and rendering. It is pure
+and deterministic, and never modifies its input.
+1. **One floor:** floor-standing objects get base y = 0. Wall objects are left exactly
+   as they are: `attributes.mount == "wall"`, or a label in
+   `television, tv, shelf, curtain, window, socket` (configurable). `mount: "floor"`
+   overrides the label.
+2. **Overlaps (x/z):** footprints come from `dimensionsM` and the yaw. Of each
+   overlapping pair, the **smaller by volume** moves along the least-overlap axis, away
+   from the other, by the overlap + **3 cm**. The largest object stays. There are at
+   most 30 passes, and objects stay inside the room.
+   - If the room edge blocks that move, it tries the other axis, then the far side of
+     the larger object. This is an addition to the human's reference.
+   - Overlaps that are still left are reported in `warnings`.
+
+### Playback keyframes (`contracts/scene/`, scene.v1, #9)
+
+```python
+from safetwin_sim.playback import build_scene
+
+scene = build_scene(room_session, scenario, run_result)   # run_result from the same room/scenario
+# -> scene.v1 document for ModuleRunResult.playback.scene (keyframesUrl stays null)
+```
+
+- `groundShake` holds the engine's own signal (axis `[1, 0, 0]`, phase, ramp).
+- Each moving object gets a keyframe track (≤ 30 Hz, position + quaternion `[x,y,z,w]`).
+  The last keyframe is the final pose.
+- There is one marker per event: `timeSec` is the motion onset, and for
+  `path_obstructed` it is the landing.
+- tip/fall rotate about the front-bottom edge over `sqrt(2·h_cg/g)`.
+- The wobble (±0.05 rad, 2 cycles) and slide (0.1 m) curves are **visual
+  placeholders**, not computed.
+- On the demo room it reproduces `contracts/scene/fixtures/earthquake.playback.json`
+  exactly (tested).
 
 ## physics_shake v0: model and assumptions
 
@@ -83,7 +206,10 @@ rotation, local +z = front.
 ```
 simulation/
   pyproject.toml, requirements-dev.lock
+  modules/earthquake/module.json   # Safety Module definitions (data)
   safetwin_sim/            # the package (public names in __init__.py)
+    api.py                 # run_module(), load_module()
     engines/physics_shake.py
-  tests/                   # pytest; small JSON fixtures, no GPU, no downloads
+    perception/            # fal SAM 3 / SAM 3D -> twin, GLB tools
+  tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```

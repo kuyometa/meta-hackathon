@@ -7,12 +7,12 @@ in `/CLAUDE.md`; this document is the source of truth when they differ.
 
 | Agent | Computer | Definition | Responsibilities |
 |---|---|---|---|
-| leader | 1 | `.claude/agents/leader.md` | Breaks work into issues, assigns them, owns `contracts/`, `docs/`, ADRs and process files, reviews every PR, tracks dependencies and blockers, prepares merges for human approval. Coordinates the workers and never implements module code. |
-| frontend-worker | 1 | `.claude/agents/frontend-worker.md` | Owns `frontend/`. Expo / React Native app, on-device 3D, Figma-driven design work. |
-| backend-worker | 2 (C2); 1 (C1) for GPU work, ADR-0002 | `.claude/agents/backend-worker.md` | Owns `backend/`. API v1, model adapters, Glimmer agent runtime, module loader, session store. The two sessions take different issues and sign as C1/C2. |
+| leader | 2 | `.claude/agents/leader.md` | Breaks work into issues, assigns them, owns `contracts/`, `docs/`, ADRs and process files, reviews every PR, tracks dependencies and blockers, prepares merges for human approval. Coordinates the workers and never implements module code. |
+| frontend-worker | 2 | `.claude/agents/frontend-worker.md` | Owns `frontend/`. Expo / React Native app, on-device 3D, Figma-driven design work. |
+| backend-worker | 1 (C1) | `.claude/agents/backend-worker.md` | Owns `backend/`. API v1, model adapters, Glimmer agent runtime (self-hosted on Computer 1, ADR-0002), fal.ai calls (ADR-0003), module loader, session store. Signs as `backend-worker (C1)`. |
 | simulation-worker | 3 | `.claude/agents/simulation-worker.md` | Owns `simulation/`. Seeded engines, Safety Module definitions (earthquake first), SAM 3.1 / SAM 3D pipelines, playback keyframes. |
 
-Up to five sessions on three computers (ADR-0002 adds backend-worker C1). Every session is independent: no shared conversation, no
+Four sessions on three computers, one per role (the former backend-worker C2 on Computer 2 is retired). Every session is independent: no shared conversation, no
 shared memory, no shared working tree. Agents merge their own PRs after leader
 approval (§12). **Humans** own every new dependency or MCP server, ADR approval, and every
 decision the agents escalate.
@@ -21,7 +21,7 @@ decision the agents escalate.
 
 Each session works in its own Git working tree so that concurrent branches never collide.
 
-**Computer 1** (leader and frontend-worker, separate terminals). The human sets this up
+**Computer 2** (leader and frontend-worker, separate terminals). The human sets this up
 once; agents do not create or remove worktrees themselves:
 
 ```sh
@@ -30,23 +30,21 @@ cd meta-hackathon
 # frontend-worker: a separate worktree next to it
 git worktree add ../meta-hackathon-frontend -b frontend/setup origin/main
 cd ../meta-hackathon-frontend && claude --agent frontend-worker
-# backend-worker (C1): GPU work for the self-hosted Glimmer (ADR-0002)
-git worktree add ../meta-hackathon-backend -b backend/setup origin/main
-cd ../meta-hackathon-backend && claude --agent backend-worker
 ```
 
-Rules for Computer 1:
+Rules for Computer 2:
 
-- The leader works only in `meta-hackathon/`, the frontend-worker only in
-  `meta-hackathon-frontend/`, and the backend-worker (C1) only in
-  `meta-hackathon-backend/`. None of them reads uncommitted files from, or edits, another
+- The leader works only in `meta-hackathon/` and the frontend-worker only in
+  `meta-hackathon-frontend/`. Neither reads uncommitted files from, or edits, the other
   session's tree.
 - A branch can be checked out in only one worktree. The leader uses `main` (read-only,
   updated by `git pull`) or `leader/*` branches; the frontend-worker uses `frontend/*`.
 - Being on the same machine does not create a shared channel. The leader reaches the
   frontend-worker through GitHub, the same way it reaches the other workers.
 
-**Computers 2 and 3**: one ordinary clone each.
+**Computers 1 and 3**: one working tree each. Computer 1 runs only backend-worker (C1),
+in its existing `meta-hackathon-backend/` worktree or a plain clone; Computer 3 runs
+simulation-worker in a plain clone.
 
 ## 3. Communication channels
 
@@ -223,7 +221,7 @@ Planned usage once enabled:
 
 | Concern | Mapping |
 |---|---|
-| Agent identities | `leader`, `frontend-worker`, `backend-worker`, `simulation-worker` (one per session, also for the two sessions on Computer 1) |
+| Agent identities | `leader`, `frontend-worker`, `backend-worker`, `simulation-worker` (one per session, also for the two sessions on Computer 2) |
 | Thread id | GitHub issue number (`issue-<n>`), so mail and issues stay linked |
 | File reservations | Reserve only paths you own (see the ownership table in `CLAUDE.md`); release them when the PR opens |
 | Source of truth | GitHub Issues and PRs remain authoritative. Every decision made in mail is copied into the issue. |
