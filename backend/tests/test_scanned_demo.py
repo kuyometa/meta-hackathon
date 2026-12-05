@@ -1,10 +1,10 @@
-"""'Use the demo room' serves the scanned bedroom with its real meshes (#80, ADR-0005)."""
+"""'Use the demo room' serves the canonical demo room demo-v2 with its real meshes (#127)."""
 
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app import contracts, simulation
+from app import contracts
 from tests.schema_check import assert_valid
 
 API = "/api/v1"
@@ -20,13 +20,15 @@ def test_use_demo_gives_the_scanned_room(client: TestClient) -> None:
     analysis = use_demo(client)
     assert_valid(analysis, "room-analysis")
     assert analysis["source"] == "demo"
-    assert [o["label"] for o in analysis["objects"]][:3] == ["bookshelf", "bed", "desk"]
+    assert [o["label"] for o in analysis["objects"]][:3] == ["bookshelf", "desk", "wooden_chair"]
 
     twin = client.get(f"{API}/rooms/{analysis['sessionId']}").json()
     assert_valid(twin, "room-session")
     assert twin["provenance"]["pipelineSource"] == "demo"
     assert [o["id"] for o in twin["openings"]] == ["door_01"]
-    assert len(twin["objects"]) == 9
+    assert len(twin["objects"]) == 10
+    demo = contracts.fixture(contracts.SCANNED_ROOM)
+    assert [o["transform"] for o in twin["objects"]] == [o["transform"] for o in demo["objects"]]
 
 
 def test_the_scanned_meshes_are_served(client: TestClient) -> None:
@@ -48,19 +50,6 @@ def test_a_missing_mesh_becomes_a_box(client: TestClient, monkeypatch, settings)
     twin = fresh.get(f"{API}/rooms/{use_demo(fresh)['sessionId']}").json()
     assert_valid(twin, "room-session")
     assert {o["asset"]["kind"] for o in twin["objects"]} == {"primitive"}
-
-
-def test_the_demo_story_runs_on_the_scanned_room(client: TestClient) -> None:
-    if simulation._sim is None:  # pragma: no cover - the library is installed in CI
-        return
-    session_id = use_demo(client)["sessionId"]
-    body = contracts.fixture("earthquake.run-request")
-    body["sessionId"] = session_id
-    run = client.post(f"{API}/modules/earthquake/run", json=body).json()
-    assert_valid(run, "module-run-result")
-    events = {(e["objectId"], e["event"], e.get("targetId")) for e in run["events"]}
-    assert ("obj_01", "tip", None) in events
-    assert ("obj_01", "path_obstructed", "door_01") in events
 
 
 def test_a_photo_still_starts_from_the_boxes_room(client: TestClient) -> None:

@@ -17,8 +17,13 @@ from app.main import create_app
 from tests.schema_check import _registry, assert_valid
 
 API = "/api/v1"
-MJ_RUN = fixture("scanned-room/earthquake.run.mujoco")
-MJ_COMPARE = fixture("scanned-room/earthquake.compare.mujoco")
+DEMO = "demo-v2/earthquake.run{}.strong.{}"  # the canonical demo room's Strong runs (#127)
+
+
+def demo_request(session_id: str, name: str = "baseline") -> dict:
+    body = fixture(DEMO.format("-request", name))
+    body["sessionId"] = session_id
+    return body
 
 
 def assert_poses(payload: dict) -> None:
@@ -50,7 +55,7 @@ def request_for(session_id: str, **extra) -> dict:
 
 
 def test_fixture_poses_are_served_by_run_id(client: TestClient) -> None:
-    run_id = MJ_RUN["runId"]
+    run_id = fixture("scanned-room/earthquake.run.mujoco")["runId"]
     response = client.get(f"{API}/runs/{run_id}.poses.json")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/json")
@@ -69,43 +74,67 @@ def test_unknown_run_poses_are_a_404_envelope(client: TestClient, run_id: str) -
 # --- the scanned demo room's cached engine runs (#98) ------------------------------------------
 
 
-def test_scanned_room_serves_the_cached_mujoco_run_and_its_poses(settings: Settings) -> None:
+def test_the_demo_room_serves_its_strong_baseline_cached_with_poses(settings: Settings) -> None:
     client = app_with(settings, "physics_mujoco")
-    run = client.post(f"{API}/modules/earthquake/run", json=request_for(scanned_session(client)))
+    run = client.post(f"{API}/modules/earthquake/run", json=demo_request(scanned_session(client)))
     run = run.json()
     assert_valid(run, "module-run-result")
+    expected = fixture(DEMO.format("", "baseline"))
     assert (run["runId"], run["engine"], run["source"]) == (
-        MJ_RUN["runId"],
+        expected["runId"],
         "physics_mujoco",
         "cached_run",
     )
-    url = run["playback"]["keyframesUrl"]
-    poses = client.get(f"{API}/{url}").json()
-    assert poses["runId"] == run["runId"]
+    events = {(e["objectId"], e["event"], e.get("targetId")) for e in run["events"]}
+    assert ("obj_01", "tip", None) in events
+    assert ("obj_01", "path_obstructed", "door_01") in events
+    assert run["summary"]["blockedRoutes"] == ["door_01"]
+    poses = client.get(f"{API}/{run['playback']['keyframesUrl']}")
+    assert poses.status_code == 200
+    assert poses.json()["runId"] == run["runId"]
+    assert_poses(poses.json())
 
 
-def test_scanned_room_compare_is_cached_on_both_sides(settings: Settings) -> None:
+@pytest.mark.parametrize("name", ["anchor-bookshelf", "fixed"])
+def test_the_demo_room_compares_are_cached_on_both_sides(settings: Settings, name: str) -> None:
     client = app_with(settings, "physics_mujoco")
-    fix = [{"type": "anchor_assumed", "objectId": "obj_01"}]
-    body = request_for(scanned_session(client), interventions=fix)
+    body = demo_request(scanned_session(client), name)
     result = client.post(f"{API}/modules/earthquake/compare", json=body).json()
-    assert result["baseline"]["runId"] == MJ_COMPARE["baseline"]["runId"]
-    assert result["withInterventions"]["runId"] == MJ_COMPARE["withInterventions"]["runId"]
+    assert_valid(result, "comparison-result")
+    expected = fixture(f"demo-v2/earthquake.compare.strong.{name}")
     for side in ("baseline", "withInterventions"):
+        assert result[side]["runId"] == expected[side]["runId"]
+        assert result[side]["source"] == "cached_run"
         url = result[side]["playback"]["keyframesUrl"]
         assert client.get(f"{API}/{url}").status_code == 200
+    assert result["diff"]["blockedRoutesBefore"] == ["door_01"]
+    assert result["diff"]["blockedRoutesAfter"] == []
+    assert result["diff"] == expected["diff"]
 
 
-def test_the_default_engine_serves_the_cached_shake_run(settings: Settings) -> None:
+def test_another_engine_setting_never_gets_the_mujoco_demo_runs(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict = {}
+    monkeypatch.setattr(simulation, "_sim", fake_mujoco_library(seen))
     client = app_with(settings, None)
-    run = client.post(f"{API}/modules/earthquake/run", json=request_for(scanned_session(client)))
-    run = run.json()
-    shake = fixture("scanned-room/earthquake.compare.shake")["baseline"]
-    assert (run["engine"], run["source"], run["runId"]) == (
-        "physics_shake",
-        "cached_run",
-        shake["runId"],
-    )
+    run = client.post(f"{API}/modules/earthquake/run", json=demo_request(scanned_session(client)))
+    assert run.json()["source"] != "cached_run"
+    assert "meshes" in seen  # the library ran: no cached MuJoCo result for this setting
+
+
+def test_another_fix_on_the_demo_room_runs_the_engine(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict = {}
+    monkeypatch.setattr(simulation, "_sim", fake_mujoco_library(seen))
+    client = app_with(settings, "physics_mujoco")
+    body = demo_request(scanned_session(client))
+    body["interventions"] = [{"type": "anchor_assumed", "objectId": "obj_05"}]
+    run = client.post(f"{API}/modules/earthquake/run", json=body).json()
+    assert run["source"] != "cached_run"
+    assert seen["engine"] == "physics_mujoco"
+    assert len(seen["meshes"]) == 10  # demo-v2's meshes
 
 
 # --- live MuJoCo runs: meshes, hull cache, kept poses (fake library) -----------------------------

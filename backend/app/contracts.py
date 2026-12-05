@@ -20,9 +20,16 @@ FIXTURES_DIR = CONTRACTS_DIR / "fixtures"
 SCHEMAS_DIR = CONTRACTS_DIR / "schemas"
 
 DEMO_SESSION_ID = "sess_demo_01"
-# "Use the demo room" (#80): the scanned bedroom, metric (ADR-0005), with real SAM 3D meshes.
-SCANNED_ROOM = "scanned-room/room"
-SCANNED_GLB_DIR = FIXTURES_DIR / "demo35" / "glb"
+# "Use the demo room" (#127): the canonical demo room demo-v2 (#80, #121), served straight
+# from its folder: the metric twin, its SAM 3D meshes and its Strong runs with their poses.
+DEMO_ROOM_DIR = FIXTURES_DIR / "demo-v2"
+SCANNED_ROOM = "demo-v2/room-session"
+SCANNED_GLB_DIR = DEMO_ROOM_DIR / "glb"
+# The pre-computed physics_mujoco runs: (request, result) fixture names, Strong shake.
+DEMO_RUNS = tuple(
+    (f"demo-v2/earthquake.run-request.strong.{name}", f"demo-v2/earthquake.run.strong.{name}")
+    for name in ("baseline", "anchor-bookshelf", "fixed")
+)
 
 
 @lru_cache
