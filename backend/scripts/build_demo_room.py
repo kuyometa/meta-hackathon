@@ -137,6 +137,10 @@ def main() -> int:
         "--extra", action="append", default=[], metavar="VIEW=p1,p2",
         help="more prompts for one view (e.g. view-c-corner=closet,sliding wardrobe)",
     )  # fmt: skip
+    ap.add_argument(
+        "--rotate", action="append", default=[], metavar="VIEW:OBJ=DEG",
+        help="user correction: turn one object, e.g. view-b-desk:obj_02=90",
+    )  # fmt: skip
     ap.add_argument("--max-calls", type=int, help="refuse beyond this many fal model calls")
     args = ap.parse_args()
 
@@ -193,6 +197,13 @@ def main() -> int:
         prompts = [*PROMPTS[:-2], *extra.get(view, []), *PROMPTS[-2:]]  # openings last
         view_settings = settings.model_copy(update={"reconstruct_prompts": prompts})
         client = TestClient(create_app(view_settings, fal_factory=lambda: counter))
+        yaw = {}
+        for spec in args.rotate:
+            where, deg = spec.split("=", 1)
+            rview, obj_id = where.split(":", 1)
+            if rview == view:
+                yaw[obj_id] = float(deg)
+        client.app.state.reconstructor.yaw_corrections = yaw
         mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         r = client.post(f"{API}/rooms/analyze", files={"image": (f"{view}.jpg", data, mime)})
         r.raise_for_status()
@@ -237,6 +248,14 @@ def main() -> int:
                     "mount": (o.get("attributes") or {}).get("mount"),
                 }
                 for o in twin["objects"]
+            ]
+            entry["manualCorrections"] = [
+                {
+                    "objectId": k,
+                    "yawDeg": v,
+                    "note": f"{k} rotated {v:g}° (as on the confirm screen)",
+                }
+                for k, v in yaw.items()
             ]
             entry["openings"] = twin.get("openings")
             entry["room"] = twin["room"]["dimensionsM"]

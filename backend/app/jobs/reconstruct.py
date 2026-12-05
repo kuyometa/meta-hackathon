@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import time
 from collections.abc import Callable
 from concurrent.futures import Executor
@@ -61,6 +62,10 @@ def _unbatch(value: Any) -> Any:
 class Reconstructor:
     last_report: dict[str, Any] | None = None  # #78 scale report of the last live run
     last_raw: list[dict[str, Any]] | None = None  # camera-frame translations, last live run
+    # User yaw corrections {objectId: degrees} (ADR-0005 §7, the confirm screen's "Rotate
+    # 90°", #114), applied before the layout fix so overlaps are resolved with them. Only
+    # the offline demo build sets this; the twin cache does not key on it.
+    yaw_corrections: dict[str, float] = {}  # noqa: RUF012
 
     def __init__(
         self,
@@ -281,10 +286,14 @@ class Reconstructor:
             fixed = layout.fix_layout(twin["objects"], room)
             self.last_report = None
             return {**twin, "objects": fixed["objects"]}, fixed["warnings"]
+        corrected = apply_yaw_corrections(twin, self.yaw_corrections)
         out = perception.make_metric_twin(twin, size_priors())
         report = out["report"]
         self.last_report = report
         session = out["roomSession"]
+        for obj in session["objects"]:
+            if obj["id"] in corrected:
+                obj["dimensionsM"]["source"] = "user_confirmed"
         lines = list(report.get("warnings") or [])
         if report.get("scale") is not None:
             lines.insert(
@@ -400,6 +409,18 @@ class Reconstructor:
 
 
 OPENING_LABELS = frozenset({"door", "window"})
+
+
+def apply_yaw_corrections(twin: dict[str, Any], yaw_deg: dict[str, float]) -> set[str]:
+    """Turn the listed objects about the vertical axis (in place). ``dimensionsM`` are in
+    the object's own frame, so the turn alone moves the long side. Returns the ids."""
+    done = set()
+    for obj in twin["objects"]:
+        if obj["id"] in yaw_deg:
+            rotation = obj["transform"]["rotation"]
+            rotation[1] = round(rotation[1] + math.radians(yaw_deg[obj["id"]]), 6)
+            done.add(obj["id"])
+    return done
 
 
 def by_position(response: dict[str, Any]) -> dict[str, Any]:

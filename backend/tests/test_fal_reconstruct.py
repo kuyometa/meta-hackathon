@@ -506,3 +506,17 @@ def test_masks_pair_with_their_box_by_position_not_by_index() -> None:
     left_to_right = sorted(found, key=lambda d: d["bbox2d"]["x"])
     urls = [response["masks"][d["maskIndex"]]["url"] for d in left_to_right]
     assert urls == ["https://m/arm.png", "https://m/wood.png", "https://m/office.png"]
+
+
+def test_a_user_yaw_correction_is_applied_before_the_layout(settings: Settings) -> None:
+    import math
+
+    client = make_client(settings.model_copy(update={"reconstruct_prompts": PROMPTS}), FakeFal())
+    client.app.state.reconstructor.yaw_corrections = {"obj_02": 90.0}
+    job = client.get(f"{API}/jobs/{reconstruct(client, scan(client)).json()['jobId']}").json()
+    assert job["status"] == "done", job.get("error")
+    obj = next(o for o in job["result"]["objects"] if o["id"] == "obj_02")
+    assert math.isclose(abs(math.sin(obj["transform"]["rotation"][1])), 1.0, abs_tol=1e-3)
+    assert obj["dimensionsM"]["source"] == "user_confirmed"
+    others = [o for o in job["result"]["objects"] if o["id"] != "obj_02"]
+    assert all(o["dimensionsM"]["source"] != "user_confirmed" for o in others)
