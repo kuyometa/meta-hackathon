@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -563,3 +564,30 @@ def test_placements_put_the_ac_above_the_shelf_and_the_board_on_top() -> None:
     assert board["attributes"]["mount"] != "wall"  # a free body
     assert {o["dimensionsM"]["source"] for o in (ac, board)} == {"user_confirmed"}
     assert len(notes) == 2
+
+
+def test_a_size_correction_keeps_the_back_face_against_the_wall() -> None:
+    from app.jobs.reconstruct import apply_size_corrections
+
+    shelf = {
+        "id": "obj_01",
+        "dimensionsM": {"width": 0.8, "height": 1.7, "depth": 0.5, "source": "glimmer_estimate"},
+        "transform": {"position": [0.5, 0.0, -1.75], "rotation": [0.0, 0.0, 0.0]},
+    }
+    twin = {"objects": [shelf]}
+    assert apply_size_corrections(twin, {"obj_01": {"depth": 0.3}}) == {"obj_01"}
+    assert shelf["dimensionsM"]["depth"] == 0.3
+    assert shelf["dimensionsM"]["source"] == "user_confirmed"
+    # back face was at z = -1.75 - 0.25 = -2.0 and stays there
+    assert math.isclose(shelf["transform"]["position"][2] - 0.15, -2.0, abs_tol=1e-6)
+    assert shelf["transform"]["position"][0] == 0.5
+    # a unit on the +x wall (yaw -90°) moves along x instead
+    side = {
+        "id": "obj_02",
+        "dimensionsM": {"width": 1.0, "height": 1.0, "depth": 0.6},
+        "transform": {"position": [1.7, 0.0, 0.0], "rotation": [0.0, -math.pi / 2, 0.0]},
+    }
+    apply_size_corrections({"objects": [side]}, {"obj_02": {"depth": 0.4}})
+    assert math.isclose(side["transform"]["position"][0], 1.8, abs_tol=1e-6)
+    with pytest.raises(ValueError, match="unknown axis"):
+        apply_size_corrections({"objects": [side]}, {"obj_02": {"length": 1.0}})
