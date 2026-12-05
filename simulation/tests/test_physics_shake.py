@@ -31,7 +31,7 @@ def moderate(seed: int = 42) -> dict:
 
 @pytest.fixture
 def room() -> dict:
-    return json.loads((FIXTURES / "demo_room.json").read_text())
+    return json.loads((FIXTURES / "demo_room.json").read_text(encoding="utf-8"))
 
 
 def events_of(result: dict, object_id: str) -> list:

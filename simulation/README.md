@@ -7,12 +7,20 @@ The backend imports it.
 
 ## Setup
 
-Python ≥ 3.9. Runtime dependencies (ADR-0004, #52): `mujoco==3.3.7` (Apache-2.0),
+Python ≥ 3.9. Runtime dependencies (ADR-0004, #52, #70): `mujoco` (Apache-2.0),
 `coacd==1.0.14` (MIT) and `trimesh==4.12.2` (MIT), used only by `physics_mujoco` and
-physics prep; `physics_shake`, perception and the module API stay stdlib-only. Dev tools
-(pytest, ruff, jsonschema for contract validation in tests) and all transitive packages
-are pinned in `requirements-dev.lock`. mujoco 3.3.7 is the newest release with wheels
-for Python 3.9 (this Mac); it also has wheels for 3.10–3.13 on macOS arm64 and Windows x64.
+physics prep; `physics_shake`, perception, the verifier and the module API stay stdlib-only.
+
+`mujoco` is pinned per Python version with environment markers:
+
+| Python | mujoco | Where |
+|---|---|---|
+| ≥ 3.10 | **3.8.0** (binary wheels cp310–cp314, macOS arm64 and Windows x64) | Computer 1 (Windows, 3.14): **the demo backend; demo and cached runs come from here** |
+| < 3.10 | 3.3.7 (the last release with cp39 wheels) | Computer 3 (macOS, 3.9.6): development and tests |
+
+`requirements-dev.lock` is the exact environment of Computer 3. On Python ≥ 3.10 install
+from the pyproject instead: `pip install "./simulation[dev]"`. All file reads use
+`encoding="utf-8"` (Windows defaults to cp1252).
 
 ```bash
 cd simulation

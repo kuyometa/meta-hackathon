@@ -7,9 +7,17 @@ name = "safetwin-sim"
 version = "0.1.0"
 description = "SafeTwin AI simulation library: seeded engines, Safety Modules, SAM pipelines (no HTTP)."
 requires-python = ">=3.9"
-# ADR-0004 / issue #52: physics_mujoco (mujoco), physics prep (coacd, trimesh).
+# ADR-0004 / issues #52, #70: physics_mujoco (mujoco), physics prep (coacd, trimesh).
 # physics_shake and the rest of safetwin_sim stay stdlib-only.
-dependencies = ["mujoco==3.3.7", "coacd==1.0.14", "trimesh==4.12.2"]
+# mujoco 3.8.0 has binary wheels for CPython 3.10-3.14 (incl. Windows x64 / 3.14 on
+# Computer 1, where the demo runs) but none for 3.9; 3.3.7 is the last with cp39 wheels
+# (macOS arm64 / 3.9 on Computer 3). Demo runs and cached runs come from 3.8.0.
+dependencies = [
+    "mujoco==3.8.0; python_version >= '3.10'",
+    "mujoco==3.3.7; python_version < '3.10'",
+    "coacd==1.0.14",
+    "trimesh==4.12.2",
+]
 
 [project.optional-dependencies]
 # Approved: numpy, pytest, ruff (#17; numpy unused so far), jsonschema + referencing (#18, tests only).

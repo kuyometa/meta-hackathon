@@ -21,7 +21,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "sam3d-test-room.json"
 
 @pytest.fixture
 def entries() -> list:
-    return json.loads(FIXTURE.read_text())
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))
 
 
 @pytest.fixture
