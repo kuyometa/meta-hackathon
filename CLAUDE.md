@@ -23,6 +23,8 @@ the full collaboration rules live in [`docs/agent-protocol.md`](docs/agent-proto
   `simulation/`; JSON Schema + OpenAPI + fixtures in `contracts/`.
 - **Muse Glimmer is self-hosted on Computer 1** (ADR-0002); the backend and the Glimmer
   server run there for the demo, and the phone connects over Wi-Fi or a hotspot.
+- **Whole-room 3D via fal.ai** (ADR-0003): SAM 3 + SAM 3D calls only from Computer 1
+  (`FAL_KEY`), the demo room generated once and cached, tests use fixtures.
 - **Models are behind adapters with labelled fallbacks.** Muse Glimmer, SAM 3.1 and SAM 3D
   access is unverified until the spikes report. The P0 flow must work with every model
   unreachable (`source: live | cached | demo | fallback`). See protocol §9.
