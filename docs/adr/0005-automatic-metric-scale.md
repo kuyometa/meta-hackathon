@@ -35,5 +35,5 @@ Asking users to measure their room was rejected by the human: the app must work 
 
 ## Consequences
 
-- Simulation extends the perception pipeline and the layout fix; the backend passes the category priors and the new prompts and re-runs #35 on the cached photo; the leader builds the canonical demo room from that output (issues linked from this ADR's PR).
+- Simulation extends the perception pipeline and the layout fix (#78); the backend passes the category priors and the new prompts and re-runs #35 on the cached photo (#79); the leader builds the canonical demo room from that output (#80).
 - The limit in spec §10 becomes: "sizes are estimated from typical object sizes and may be off by ~10–25%; the user can adjust them". The verifier's ±20% mass sensitivity already covers part of this, and a size sensitivity is a possible P1.
