@@ -26,7 +26,8 @@ awareness, not a structural or seismic assessment:
 * An object whose base is above the floor (``transform.position[1] > 0``, e.g. a TV
   on a stand) that tips reports ``fall``.
 * Anchored objects (``physics.anchored == "yes"`` or an ``anchor_assumed``
-  intervention) do not wobble, slide, tip or fall. ``"unknown"`` counts as
+  intervention) and wall-mounted ones (``attributes.mount == "wall"``, #78) do not
+  wobble, slide, tip or fall. ``"unknown"`` counts as
   free-standing, which is the conservative reading.
 * A tipped or fallen object lands in front of itself. Its floor footprint spans the
   object's width and runs from its front face out to ``height + base height``. If
@@ -253,7 +254,10 @@ def _block_from_object(
     transform = obj.get("transform") or {}
     position = _vec3(transform.get("position", (0.0, 0.0, 0.0)), f"{object_id}.transform.position")
     rotation = _vec3(transform.get("rotation", (0.0, 0.0, 0.0)), f"{object_id}.transform.rotation")
-    anchored = (obj.get("physics") or {}).get("anchored") == "yes"
+    # Wall-mounted items (#78) are fixed like anchored ones.
+    anchored = (obj.get("physics") or {}).get("anchored") == "yes" or (
+        (obj.get("attributes") or {}).get("mount") == "wall"
+    )
 
     for item in interventions:
         if item.get("objectId") != object_id:

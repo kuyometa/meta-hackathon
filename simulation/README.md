@@ -132,6 +132,43 @@ glb_stats(glb_out)   # {"triangles", "textures", "bytes", "warnings"} vs 20k / 1
 
 Snapping to the floor and separating overlaps is the layout fix (#33).
 
+### Automatic metric scale, wall items, openings (#78, ADR-0005)
+
+`make_metric_twin(room_session, priors)` → `{"roomSession", "report"}` runs the three
+steps below on the perception output; each is also public. `priors` = `{label: (w, h, d)}`
+from the backend's category table (#56); simulation has no size table.
+
+1. `apply_metric_scale(objects, room, priors)`: for each anchor (bed, desk, chair,
+   office_chair, armchair, sofa, bookshelf, wardrobe, door, air_conditioner) the sorted
+   SAM 3D axes are divided into the sorted prior axes; `s` = median of all ratios (< 2
+   anchors → no scale + warning). Positions, sizes and room × `s`.
+   - **Clamp:** the viewer fits each mesh to `dimensionsM`, so only standard-size
+     categories are clamped (the anchors plus table, dresser, tv_stand). An axis outside
+     `[prior / 1.5, prior × 1.5]` (bed height 0.3–1.3 m for headboards) is set to the
+     prior and flagged.
+   - Decor and soft items keep their scanned shape, except physically impossible values
+     (rug height, curtain depth).
+   - The priors stay the backend's #56 table. **Room:** footprint + 0.3 m, ≥ 2.5 × 2.5 m,
+   re-centred; ceiling 2.6 m (prior). `confidence` 0.7 (anchor IQR ≤ 10% of `s`) … 0.3
+   (≥ 50%), halved when clamped (a UI label, not a probability).
+2. `openings_from_detections(objects, room)`: `door` / `window` entries → `openings[]`
+   on the nearest wall (width = larger horizontal extent, y = 0 for doors, sill for
+   windows), removed from the objects; no door → a warning (tap to mark it).
+3. `fix_layout(..., mount_walls=True)`: wall-mounted labels (air_conditioner,
+   picture_frame, curtain, mirror, tv_wall, wall_shelf; the label beats a stale
+   `mount: floor`) keep their height, move onto the nearest wall with their back to it
+   (yaw faces the room), stay below the ceiling, and become `mobility: static`,
+   `mount: wall`. Both engines treat `mount: wall` like anchored. Rugs take no part in
+   the overlap pass.
+
+`yaw_from_rotation(q)` / `snap_yaw_to_wall(yaw, position, room)` (20°) convert SAM 3D's
+camera-frame quaternion to a room yaw.
+
+On the real scan (`contracts/fixtures/demo35`, #77): `s` = 1.508, bed 2.00 m long,
+office chair 0.98 m, desk 0.44 → 0.75 m (clamped), bed 1.04 m and picture frame
+0.35 m as scanned, ceiling 2.6 m, AC and picture frame
+on their walls and static, no bookshelf/AC overlap.
+
 ### Layout fix (#33)
 
 ```python

@@ -9,7 +9,9 @@ Rules (room frame from contracts/README.md: y up, ``position`` = base-footprint 
 1. **One floor.** Every floor-standing object is snapped so its base sits on y = 0.
    An object is *wall-mounted*, and left exactly as is, if
    ``attributes.mount == "wall"`` or its ``label`` is in ``wall_labels``
-   (default ``WALL_LABELS``). ``attributes.mount == "floor"`` overrides the label set.
+   (default ``WALL_LABELS``). ``attributes.mount == "floor"`` overrides the label set,
+   except for ``WALL_MOUNTED_LABELS`` (air conditioner, picture frame, …), which are
+   always wall-mounted (#78).
 2. **Push apart overlaps in x/z.** Footprints are axis-aligned boxes from
    ``dimensionsM`` (width along local x, depth along local z) turned by the yaw
    (``rotation[1]``). For each overlapping pair of floor objects, the **smaller** one
@@ -20,7 +22,16 @@ Rules (room frame from contracts/README.md: y up, ``position`` = base-footprint 
    clamped so its footprint stays inside the room. If that clamp leaves the pair
    overlapping, the move tries the other axis, then the far side of the larger object.
    This is an addition to the reference, needed when the room edge is close. Any
-   overlap still left is reported in ``warnings``.
+   overlap still left is reported in ``warnings``. Floor coverings
+   (``FLOOR_COVERING_LABELS``: rug, carpet, mat) are skipped: furniture stands on them.
+3. **Wall-mounted items onto their wall** (#78, ADR-0005; only with room dimensions and
+   ``mount_walls=True``, the default). Each wall item keeps its height (y > 0) and is
+   moved onto the nearest wall with its back against it: the yaw turns its front (local
+   +z) into the room, and its centre sits ``depth / 2`` in front of the wall plane. It
+   is clamped inside the wall span and below ``ceiling_m`` (default: the room height).
+   It is marked ``physics.mobility = "static"`` and ``attributes.mount = "wall"``, so
+   the engines treat it as fixed, and it never takes part in the floor snap or the
+   overlap pass (that is what removes the bookshelf / air-conditioner overlap of #35).
 
 The function is pure: same input, same output. Units: meters.
 """
@@ -31,7 +42,23 @@ import copy
 import math
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-WALL_LABELS = frozenset({"television", "tv", "shelf", "curtain", "window", "socket"})
+WALL_MOUNTED_LABELS = frozenset(
+    {"air_conditioner", "picture_frame", "curtain", "mirror", "tv_wall", "wall_shelf"}
+)
+"""Labels that are wall-mounted by definition (issue #78, ADR-0005)."""
+
+WALL_LABELS = (
+    frozenset({"television", "tv", "shelf", "curtain", "window", "socket"}) | WALL_MOUNTED_LABELS
+)
+"""Default labels kept off the floor (#33 set plus the #78 wall-mounted labels)."""
+
+FLOOR_COVERING_LABELS = frozenset({"rug", "carpet", "mat"})
+"""Flat floor coverings: snapped to the floor, but furniture may stand on them, so they
+take no part in the overlap pass (#78: the demo bedroom's rug lies under the bed)."""
+
+FACING_YAW = {"+x": -math.pi / 2, "-x": math.pi / 2, "+z": math.pi, "-z": 0.0}
+"""Yaw that turns an object's front (local +z) away from the given wall into the room
+(contracts/README.md: ``rotation [0, -π/2, 0]`` faces −x)."""
 GAP_M = 0.03
 MAX_PASSES = 30
 EPS = 1e-9
@@ -44,11 +71,13 @@ def fix_layout(
     wall_labels: Iterable[str] = WALL_LABELS,
     gap_m: float = GAP_M,
     max_passes: int = MAX_PASSES,
+    mount_walls: bool = True,
+    ceiling_m: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Return ``{"objects": corrected copy, "moves": [...], "warnings": [...]}``.
 
     Each move is ``{"objectId", "axis": "x" | "y" | "z", "deltaM", "reason"}`` with
-    ``reason`` ``floor_snap`` or ``overlap``. The input is not modified.
+    ``reason`` ``floor_snap``, ``overlap`` or ``wall_mount``. The input is not modified.
     """
     walls = set(wall_labels)
     fixed = [copy.deepcopy(dict(o)) for o in objects]
@@ -56,6 +85,12 @@ def fix_layout(
     warnings: List[str] = []
 
     floor = [o for o in fixed if not _is_wall(o, walls)]
+    solid = [o for o in floor if str(o.get("label", "")) not in FLOOR_COVERING_LABELS]
+    if mount_walls and _room_half_extents(room_dimensions) is not None:
+        ceiling = ceiling_m if ceiling_m is not None else (room_dimensions or {}).get("height")
+        for obj in fixed:
+            if _is_wall(obj, walls):
+                moves.extend(_mount_on_wall(obj, room_dimensions, ceiling))
 
     # 1. One floor.
     for obj in floor:
@@ -70,9 +105,9 @@ def fix_layout(
     order = {id(o): i for i, o in enumerate(fixed)}
     for _ in range(max_passes):
         moved = False
-        for i in range(len(floor)):
-            for j in range(i + 1, len(floor)):
-                a, b = floor[i], floor[j]
+        for i in range(len(solid)):
+            for j in range(i + 1, len(solid)):
+                a, b = solid[i], solid[j]
                 overlap = _overlap(a, b)
                 if overlap is None:
                     continue
@@ -85,10 +120,10 @@ def fix_layout(
             break
 
     remaining = [
-        (floor[i]["id"], floor[j]["id"])
-        for i in range(len(floor))
-        for j in range(i + 1, len(floor))
-        if _overlap(floor[i], floor[j]) is not None
+        (solid[i]["id"], solid[j]["id"])
+        for i in range(len(solid))
+        for j in range(i + 1, len(solid))
+        if _overlap(solid[i], solid[j]) is not None
     ]
     if remaining:
         pairs = ", ".join(f"{a}/{b}" for a, b in remaining)
@@ -96,7 +131,57 @@ def fix_layout(
     return {"objects": fixed, "moves": moves, "warnings": warnings}
 
 
+def nearest_wall(x: float, z: float, width: float, length: float) -> str:
+    """``+x``, ``-x``, ``+z`` or ``-z``: the wall plane closest to (x, z)."""
+    distances = {
+        "+x": abs(width / 2 - x),
+        "-x": abs(width / 2 + x),
+        "+z": abs(length / 2 - z),
+        "-z": abs(length / 2 + z),
+    }
+    return min(distances, key=lambda k: (distances[k], k))
+
+
+def _mount_on_wall(obj: Dict[str, Any], room: Mapping[str, Any], ceiling) -> List[Dict[str, Any]]:
+    width, length = float(room["width"]), float(room["length"])
+    position = _position(obj)
+    dims = obj["dimensionsM"]
+    w, h, d = float(dims["width"]), float(dims["height"]), float(dims["depth"])
+    wall = nearest_wall(position[0], position[2], width, length)
+    rotation = [float(v) for v in obj["transform"].get("rotation", (0.0, 0.0, 0.0))]
+    rotation[1] = FACING_YAW[wall]
+    obj["transform"]["rotation"] = rotation
+
+    target = list(position)
+    sign = 1.0 if wall[0] == "+" else -1.0
+    if wall[1] == "x":
+        target[0] = sign * (width / 2 - d / 2)
+        limit = max(length / 2 - w / 2, 0.0)
+        target[2] = min(max(target[2], -limit), limit)
+    else:
+        target[2] = sign * (length / 2 - d / 2)
+        limit = max(width / 2 - w / 2, 0.0)
+        target[0] = min(max(target[0], -limit), limit)
+    if ceiling is not None:
+        target[1] = min(target[1], max(float(ceiling) - h, 0.0))
+    target[1] = max(target[1], 0.0)
+
+    moves = [
+        _move(obj["id"], axis, target[i] - position[i], "wall_mount")
+        for i, axis in enumerate("xyz")
+        if abs(target[i] - position[i]) > EPS
+    ]
+    obj["transform"]["position"] = [round(v, 6) + 0.0 for v in target]
+    obj.setdefault("physics", {})["mobility"] = "static"
+    attributes = obj.setdefault("attributes", {})
+    attributes["mount"] = "wall"
+    attributes["heightFromFloorM"] = round(target[1], 4)
+    return moves
+
+
 def _is_wall(obj: Mapping[str, Any], walls: set) -> bool:
+    if str(obj.get("label", "")) in WALL_MOUNTED_LABELS:
+        return True  # wall-mounted by definition (#78), even if an earlier step said floor
     mount = (obj.get("attributes") or {}).get("mount")
     if mount in ("wall", "floor"):
         return mount == "wall"
