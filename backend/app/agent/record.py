@@ -23,8 +23,9 @@ from pathlib import Path
 from typing import Any
 
 from app.adapters.glimmer import GlimmerAttributeModel, GlimmerClient
+from app.agent.output import output_schema
 from app.agent.recordings import RecordingStore, run_key
-from app.agent.runtime import AgentUnavailable, glimmer_payload
+from app.agent.runtime import SYSTEM, AgentUnavailable, build_prompt, glimmer_payload
 from app.attributes import estimate
 from app.config import Settings, get_settings
 from app.contracts import fixture
@@ -47,6 +48,8 @@ def _client(settings: Settings, max_tokens: int) -> GlimmerClient:
 def record_analysis(args: argparse.Namespace, settings: Settings) -> int:
     twin = _load(args.twin, "demo-room")
     run = _load(args.run, "earthquake.run")
+    if args.dry_run:
+        return _dry_run(twin, run, args.max_tokens)
     client = _client(settings, args.max_tokens)
     try:
         payload, latency = glimmer_payload(
@@ -58,6 +61,19 @@ def record_analysis(args: argparse.Namespace, settings: Settings) -> int:
     meta = {"latencyMs": latency, "model": client.model, "runId": run["runId"]}
     path = RecordingStore(settings.recordings_dir).save(run, payload, meta)
     print(f"OK analysis runKey={run_key(run)[:12]} latency={latency / 1000:.1f}s -> {path}")
+    return 0
+
+
+def _dry_run(twin: dict[str, Any], run: dict[str, Any], max_tokens: int) -> int:
+    """Size of the exact analysis request, without calling Glimmer (plan a window on it)."""
+    prompt = build_prompt(twin, run)
+    schema = json.dumps(output_schema(), separators=(",", ":"))
+    chars = len(SYSTEM) + len(prompt)
+    print(
+        f"runKey={run_key(run)[:12]} prompt chars={chars} (~{chars // 4} tokens), "
+        f"schema chars={len(schema)}, max_tokens={max_tokens} "
+        f"(~{max_tokens / 3.7 / 60:.1f} min at 3.7 tok/s worst case)"
+    )
     return 0
 
 
@@ -109,9 +125,12 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("analysis", "attributes"):
         p = sub.add_parser(name)
         p.add_argument("--timeout", type=float, default=None, help="seconds (default 600)")
-        p.add_argument("--max-tokens", type=int, default=3000)
+        p.add_argument("--max-tokens", type=int, default=2000)
     sub.choices["analysis"].add_argument("--twin")
     sub.choices["analysis"].add_argument("--run")
+    sub.choices["analysis"].add_argument(
+        "--dry-run", action="store_true", help="print the request size; no model call"
+    )
     sub.choices["attributes"].add_argument("--objects")
     sub.choices["attributes"].add_argument(
         "--batch-size", type=int, default=3, help="objects per Glimmer call (default 3)"
