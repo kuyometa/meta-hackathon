@@ -90,7 +90,7 @@
               "type": "number"
             },
             "minItems": 6,
-            "description": "Object base-footprint centre per frame, relative to the moving floor, metres, rounded to 1 mm."
+            "description": "Base-footprint centre carried by the body (not the body frame or COM) per frame, relative to the moving floor, metres, rounded to 1 mm. A tipping object's position therefore moves with the pivot."
           },
           "quaternions": {
             "type": "array",
@@ -128,16 +128,20 @@
           "targetId": {
             "type": "string",
             "description": "Opening or object id (path_obstructed, collide, on_bed)."
+          },
+          "severity": {
+            "$ref": "../schemas/common.schema.json#/$defs/severity"
           }
         },
         "additionalProperties": false,
         "required": [
           "timeSec",
           "objectId",
-          "event"
+          "event",
+          "severity"
         ]
       },
-      "description": "Same events as the run; path_obstructed uses the landing time, as in scene.v1."
+      "description": "Same events as the run, with the run's severity, so the viewer needs no join. (objectId, event) is not unique: path_obstructed fires per blocked opening and collide per partner, with targetId. path_obstructed uses the landing time, as in scene.v1."
     }
   },
   "additionalProperties": false,

@@ -112,6 +112,9 @@ Rules:
 1. **Frame:** the same as `scene.v1` (metres, y up, floor-centre origin). Quaternions are
    `[x, y, z, w]` (three.js order). An object position is its base-footprint centre, the
    same point as `Object.transform.position`, so the viewer sets the GLB root pose directly.
+   It is the base-footprint centre **carried by the body**, not the engine's body frame or
+   COM, so a tipping object's position moves with its pivot edge (#55 exports
+   `xpos + R·(0, −comHeight, 0)` minus the floor offset).
 2. **Floor-relative:** `floor.positions` is the floor offset per frame. The viewer moves one
    room group (room + all objects) by it, and each tracked object inside the group by its
    track. Objects that never move relative to the floor (< 1 mm and < 0.5°) get **no
@@ -119,10 +122,13 @@ Rules:
 3. **Flat arrays:** `positions.length = 3·frameCount`, `quaternions.length = 4·frameCount`.
    Frame `i` is at `t = i / fps`; `durationSec = (frameCount − 1) / fps`. Positions are
    rounded to 1 mm and quaternions to 1e-4. Producer and consumer tests check the lengths.
-4. **Markers:** `timeSec`, `objectId`, `event` (the run's event enum, #50), and optional
-   `targetId`. `path_obstructed` uses the landing time.
+4. **Markers:** `timeSec`, `objectId`, `event` (the run's event enum, #50), `severity` (from
+   the run, so the viewer needs no join), and optional `targetId`. (`objectId`, `event`) is
+   not unique: `path_obstructed` fires per blocked opening and `collide` per partner.
+   `path_obstructed` uses the landing time.
 5. **Budget:** ≤ 2 MB per document (10 s, 15 tracks at 60 fps ≈ 0.6 MB). Above that, the
    exporter halves `fps`. The viewer always reads `fps` and interpolates (lerp / slerp).
+   Before `t = 0` it shows frame 0; after `durationSec` it holds the last frame.
 
 ## Validating
 
