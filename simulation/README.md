@@ -281,6 +281,25 @@ disagreements are the dresser near its overturning boundary at 1 Hz, where an
 exceeds the quasi-static rule (2.22 > 1.55 m/s²) and the engine tips it, but the
 dynamic model only rocks it. The verifier reports `uncertain` there.
 
+## Physics prep (#54, spec §10)
+
+`safetwin_sim.physics_prep.prepare_room(room_session, meshes, *, anchored_ids, cache_dir)`
+→ `{"mjcf": str, "objects": [PreparedObject], "warnings": [...]}`. `meshes` maps
+`objectId` → normalized GLB (bytes or path, object frame from perception #32); objects
+without a mesh, or with `asset.kind == "primitive_fallback"`, become boxes.
+
+| Step | What | Assumption / source |
+|---|---|---|
+| Metric scale | per-axis factor so the mesh bbox = confirmed `dimensionsM`; re-centred (x/z centred, bottom at y = 0) | SAM 3D has no metric guarantee (ADR-0003) |
+| Collision | CoACD hulls, ≤ 8 per object, 20 s budget in a child process, cached as JSON by mesh SHA-256 + params; box fallback on failure/timeout | `preprocess_mode="off"`, threshold 0.1: on an L-shaped sofa (0.970 m³) the hulls are 0.970 m³ (3 hulls, ~0.13 s); the voxel pre-pass inflated or shrank them by 11–36 % |
+| Mass | `physics.massKg`; missing → `PhysicsPrepError` (no guessing) | backend estimator (#61) fills it |
+| Inertia | watertight mesh → uniform density `m/V` (trimesh); else solid box `m(h²+d²)/12 …` | uniform density |
+| COM | centroid; `physics.comHeightM` raises it (top-heavy contents), inertia kept about the new COM | contents' distribution unknown |
+| Friction | `physics.friction`, else 0.4 | Engineering ToolBox wood–wood 0.25–0.5, as `physics_shake` |
+| Room MJCF | floor body on slide joints `floor_x`/`floor_z` (driven by the engine), floor plate + 4 walls 0.1 m thick on it, door gap with lintel, windows solid; object body frame = `Object.transform` (base-footprint centre), COM as `<inertial pos>`; anchored objects welded to the floor body | contact `solref` 0.002 and 1e6 kg floor from #52 |
+
+The same twin, meshes and parameters give the same MJCF text.
+
 ## Layout
 
 ```
@@ -292,6 +311,7 @@ simulation/
     engines/physics_shake.py
     engines/physics_mujoco/  # MuJoCo shake table (#52)
     verifier/              # Housner rocking block + mass sensitivity (#53)
+    physics_prep/          # metric scale, CoACD hulls, inertia, room MJCF (#54)
     perception/            # fal SAM 3 / SAM 3D -> twin, GLB tools
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```
