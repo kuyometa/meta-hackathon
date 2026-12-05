@@ -187,3 +187,90 @@ def test_rule_fallback_without_verification_is_unchanged() -> None:
     analysis = rules.analyze(fixture("demo-room"), fixture("earthquake.run"))
     assert all("verification" not in o for o in analysis["observations"])
     assert {o["confidence"] for o in analysis["observations"]} == {"medium"}
+
+
+# --- run cache and compare ----------------------------------------------------------------
+
+ANCHOR = [{"type": "anchor_assumed", "objectId": "obj_01"}]
+
+
+def run_body(**extra) -> dict:
+    body = fixture("earthquake.run-request")
+    body["sessionId"] = DEMO_SESSION_ID
+    body.update(extra)
+    return body
+
+
+def test_compare_anchor_on_the_demo_room_matches_the_fixture(client: TestClient) -> None:
+    response = client.post(f"{API}/modules/earthquake/compare", json=run_body(interventions=ANCHOR))
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert_valid(result, "comparison-result")
+    expected = fixture("earthquake.compare")
+    assert result["diff"]["blockedRoutesBefore"] == ["door_01"]
+    assert result["diff"]["blockedRoutesAfter"] == []
+    assert [(e["objectId"], e["event"]) for e in result["diff"]["removedEvents"]] == [
+        (e["objectId"], e["event"]) for e in expected["diff"]["removedEvents"]
+    ]
+    assert result["assumptions"] == expected["assumptions"]
+    assert (
+        result["baseline"]["interventions"] == []
+        and result["withInterventions"]["interventions"] == ANCHOR
+    )
+    assert result["baseline"]["scenario"] == result["withInterventions"]["scenario"]
+
+    # Both runs are stored, so the agent can analyse the "after" run.
+    for run in (result["baseline"], result["withInterventions"]):
+        assert client.app.state.store.run(DEMO_SESSION_ID, run["runId"]) is not None
+
+
+def test_compare_reuses_a_cached_baseline(client: TestClient) -> None:
+    client.post(f"{API}/modules/earthquake/run", json=run_body())
+    result = client.post(
+        f"{API}/modules/earthquake/compare", json=run_body(interventions=ANCHOR)
+    ).json()
+    assert result["baseline"]["source"] == "cached_run"
+    assert result["withInterventions"]["source"] == "engine"
+
+
+def test_compare_needs_an_intervention(client: TestClient) -> None:
+    response = client.post(f"{API}/modules/earthquake/compare", json=run_body())
+    assert response.status_code == 422
+    assert_valid(response.json(), "error")
+
+
+def test_compare_unknown_session_is_404(client: TestClient) -> None:
+    body = run_body(interventions=ANCHOR)
+    body["sessionId"] = "sess_nope"
+    assert client.post(f"{API}/modules/earthquake/compare", json=body).status_code == 404
+
+
+def test_compare_without_simulation_serves_the_demo_comparison(client: TestClient, monkeypatch):
+    from app import simulation
+
+    monkeypatch.setattr(simulation, "_sim", None)
+    response = client.post(f"{API}/modules/earthquake/compare", json=run_body(interventions=ANCHOR))
+    assert response.status_code == 200
+    assert response.json() == fixture("earthquake.compare")
+
+
+def test_cache_key_ignores_session_but_not_the_room() -> None:
+    from app.runs import RunCache
+
+    twin, request = fixture("demo-room"), run_body()
+    other = {**request, "sessionId": "sess_other"}
+    assert RunCache.key("earthquake", twin, request) == RunCache.key("earthquake", twin, other)
+    moved = copy.deepcopy(twin)
+    moved["objects"][0]["transform"]["position"][0] += 0.1
+    assert RunCache.key("earthquake", twin, request) != RunCache.key("earthquake", moved, request)
+
+
+def test_diff_lists_verification_changes_on_mujoco_runs() -> None:
+    from app.runs import diff
+
+    compare = fixture("earthquake.compare.mujoco")
+    result = diff(compare["baseline"], compare["withInterventions"])
+    assert result["verificationChanges"] == compare["diff"]["verificationChanges"]
+    assert {(e["objectId"], e["event"]) for e in result["removedEvents"]} == {
+        (e["objectId"], e["event"]) for e in compare["diff"]["removedEvents"]
+    }

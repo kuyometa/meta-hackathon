@@ -21,6 +21,7 @@ from app.contracts import DEMO_SESSION_ID, fixture
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
 from app.jobs import JobStore, default_executor
 from app.jobs.reconstruct import FalFactory, Reconstructor
+from app.runs import RunCache
 from app.store import SessionStore
 
 API_VERSION = "v1"
@@ -78,6 +79,8 @@ def create_app(
     # In-memory sessions, seeded with the demo room under its fixture id (sess_demo_01).
     app.state.store = SessionStore()
     app.state.store.put_twin(DEMO_SESSION_ID, fixture("demo-room"))
+    # Same twin + request -> same result (seeded engines): served as source cached_run.
+    app.state.run_cache = RunCache()
 
     # Whole-room 3D (ADR-0003): jobs, the local GLB store and the fal adapter.
     app.state.jobs = JobStore()
