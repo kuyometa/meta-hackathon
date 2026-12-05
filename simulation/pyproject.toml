@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "safetwin-sim"
+version = "0.1.0"
+description = "SafeTwin AI simulation library: seeded engines, Safety Modules, SAM pipelines (no HTTP)."
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+# Approved for #17: numpy, pytest, ruff. numpy is not needed yet (stdlib math is enough).
+dev = ["pytest==8.4.2", "ruff==0.17.6"]
+
+[tool.setuptools.packages.find]
+include = ["safetwin_sim*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["UP006", "UP007", "UP035", "UP045"]  # keep typing.Optional/Dict for Python 3.9

@@ -1,0 +1,44 @@
+{
+  "apiVersion": "v1",
+  "sessionId": "sess_sim_test",
+  "room": {
+    "name": "Simulation test room",
+    "dimensionsM": { "width": 4.0, "length": 5.0, "height": 2.7, "source": "demo" }
+  },
+  "objects": [
+    {
+      "id": "obj_01", "label": "bookshelf",
+      "transform": { "position": [1.85, 0.0, 1.9], "rotation": [0, -1.5708, 0], "scale": [1, 1, 1] },
+      "dimensionsM": { "width": 0.8, "height": 1.9, "depth": 0.3 },
+      "physics": { "massKg": null, "anchored": "unknown", "mobility": "static" }
+    },
+    {
+      "id": "obj_02", "label": "tv_stand",
+      "transform": { "position": [0.0, 0.0, -2.3], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+      "dimensionsM": { "width": 1.4, "height": 0.5, "depth": 0.4 },
+      "physics": { "massKg": null, "anchored": "unknown", "mobility": "static" }
+    },
+    {
+      "id": "obj_03", "label": "tv",
+      "transform": { "position": [0.0, 0.5, -2.32], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+      "dimensionsM": { "width": 1.0, "height": 0.6, "depth": 0.08 },
+      "physics": { "massKg": null, "anchored": "unknown", "mobility": "static" }
+    },
+    {
+      "id": "obj_06", "label": "dresser",
+      "transform": { "position": [-1.75, 0.0, -1.2], "rotation": [0, 1.5708, 0], "scale": [1, 1, 1] },
+      "dimensionsM": { "width": 1.0, "height": 1.2, "depth": 0.5 },
+      "physics": { "massKg": null, "anchored": "unknown", "mobility": "static" }
+    },
+    {
+      "id": "obj_07", "label": "socket",
+      "transform": { "position": [1.2, 0.3, -2.49], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+      "dimensionsM": { "width": 0.08, "height": 0.08, "depth": 0.02 },
+      "physics": { "massKg": null, "anchored": "yes", "mobility": "static" }
+    }
+  ],
+  "openings": [
+    { "id": "door_01", "kind": "door", "position": [0.0, 0.0, 2.5], "widthM": 0.9, "heightM": 2.0 },
+    { "id": "window_01", "kind": "window", "position": [-2.0, 0.9, 1.0], "widthM": 1.2, "heightM": 1.2 }
+  ]
+}
