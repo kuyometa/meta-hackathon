@@ -13,8 +13,8 @@ import { useTheme } from '../theme/useTheme';
 // Both 3D stacks load on first use, so they stay out of app start-up (and tests).
 // ADR-0004: the WebView viewer (#58, #36) is the primary path; the R3F spike (#38) stays
 // a labelled fallback behind the debug toggle until #36 passes on the device.
-const ViewerSpike = lazy(() =>
-  import('../viewer/ViewerSpike').then((m) => ({ default: m.ViewerSpike })),
+const RoomPlayback = lazy(() =>
+  import('../viewer/RoomPlayback').then((m) => ({ default: m.RoomPlayback })),
 );
 const RoomScene = lazy(() =>
   import('../scene/RoomScene').then((m) => ({ default: m.RoomScene })),
@@ -59,7 +59,7 @@ function Debug3D() {
           </View>
         }
       >
-        {renderer === 'webview' ? <ViewerSpike /> : <RoomScene />}
+        {renderer === 'webview' ? <RoomPlayback /> : <RoomScene />}
       </Suspense>
     </View>
   );

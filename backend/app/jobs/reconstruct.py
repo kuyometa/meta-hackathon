@@ -27,8 +27,10 @@ from pathlib import Path
 from typing import Any
 
 from app import simulation
+from app.adapters.fal_cache import CachingFal
 from app.adapters.fal_sam import FalClient, FalError, glb_url, mask_url
 from app.assets import AssetStore, asset_url
+from app.attributes.categories import size_priors
 from app.contracts import fixture
 from app.errors import ApiError
 from app.jobs import MAX_ACTIVE_JOBS, JobStore, new_job
@@ -55,6 +57,9 @@ def _unbatch(value: Any) -> Any:
 
 
 class Reconstructor:
+    last_report: dict[str, Any] | None = None  # #78 scale report of the last live run
+    last_raw: list[dict[str, Any]] | None = None  # camera-frame translations, last live run
+
     def __init__(
         self,
         *,
@@ -124,12 +129,14 @@ class Reconstructor:
             if fal is None or pipeline is None:
                 self._finish_demo(job_id, session_id)
                 return
+            fal = CachingFal(fal, self._cache_dir / "fal")  # per-call cost guard (#79)
             try:
                 twin, warnings = self._live(job_id, session_id, photo, prompts, fal, pipeline)
             except (FalError, NothingFound) as exc:
                 self._finish_fallback(job_id, session_id, str(exc), started)
                 return
             self._store_cache(key, twin)
+            self._store_report(key)
             self._finish(
                 job_id,
                 session_id,
@@ -187,23 +194,22 @@ class Reconstructor:
             raise NothingFound("No furniture was detected in the photo.")
 
         self._jobs.update(job_id, stage="reconstructing", progress=0.45)
-        out = fal.reconstruct(image_uri, masks)
-        glbs = out.get("individual_glbs") or []
-        # metadata[k] describes individual_glbs[k]; object_index names the mask we sent
-        # (== detections index). Pair by index, never by sorted position.
+        # Furniture and openings go to SAM 3D in separate calls, so adding door/window
+        # prompts never invalidates (and re-bills) the cached furniture call (#79).
+        groups = [
+            [i for i, d in enumerate(detections) if not _is_opening(d["label"])],
+            [i for i, d in enumerate(detections) if _is_opening(d["label"])],
+        ]
         pairs: list[tuple[int, Any, dict[str, Any]]] = []
-        seen: set[int] = set()
-        for pos, m in enumerate(out.get("metadata") or []):
-            obj_index = int(m.get("object_index", pos))
-            if pos < len(glbs) and 0 <= obj_index < len(detections) and obj_index not in seen:
-                seen.add(obj_index)
-                pairs.append((obj_index, glbs[pos], m))
-        pairs.sort(key=lambda p: p[0])
+        for group in (g for g in groups if g):
+            out = fal.reconstruct(image_uri, [masks[i] for i in group])
+            pairs += _pair(out, group)
+        pairs.sort(key=lambda p: (_is_opening(detections[p[0]]["label"]), p[0]))
         count = len(pairs)
         warnings: list[str] = []
         if count < len(detections):
             warnings.append(f"3D meshes were made for {count} of {len(detections)} objects.")
-        if count == 0:
+        if not any(not _is_opening(detections[p[0]]["label"]) for p in pairs):
             raise NothingFound("The 3D service returned no objects.")
 
         self._jobs.update(job_id, stage="placing", progress=0.7)
@@ -226,16 +232,12 @@ class Reconstructor:
             )
 
         placed = perception.build_twin_objects(entries, detections=matched)
-        fixed = layout.fix_layout(placed["objects"], placed["room"]["dimensionsM"])
-        warnings += placed["warnings"] + fixed["warnings"]
-        objects = fixed["objects"]
-        for index, obj in enumerate(objects):
-            root = placed["glbRoots"][obj["id"]]
-            normalized = perception.normalize_glb(glb_bytes[index], **root)
-            stats = perception.glb_stats(normalized)
-            warnings += [f"{obj['displayName']}: {w}" for w in stats.get("warnings", [])]
-            obj["asset"] = {"kind": "sam3d", "url": asset_url(self._assets.put(normalized))}
-
+        glb_by_id = {o["id"]: glb_bytes[k] for k, o in enumerate(placed["objects"])}
+        self.last_raw = [
+            {"id": o["id"], "label": e["label"], "translation": e["translation"]}
+            for o, e in zip(placed["objects"], entries, strict=True)
+        ]
+        warnings += placed["warnings"]
         twin = {
             "apiVersion": "v1",
             "sessionId": session_id,
@@ -245,11 +247,50 @@ class Reconstructor:
                 "imageRef": None,
                 "privacy": {"persistImage": False},
             },
-            "objects": objects,
+            "objects": placed["objects"],
             "openings": [],
             "provenance": {"pipelineSource": "live", "createdAt": _now()},
         }
+        twin, metric_warnings = self._metric(twin, perception, layout)
+        warnings += metric_warnings
+        for obj in twin["objects"]:
+            root = placed["glbRoots"][obj["id"]]
+            normalized = perception.normalize_glb(glb_by_id[obj["id"]], **root)
+            stats = perception.glb_stats(normalized)
+            warnings += [f"{obj['displayName']}: {w}" for w in stats.get("warnings", [])]
+            obj["asset"] = {"kind": "sam3d", "url": asset_url(self._assets.put(normalized))}
         return twin, warnings
+
+    def _metric(
+        self, twin: dict[str, Any], perception: Any, layout: Any
+    ) -> tuple[dict[str, Any], list[str]]:
+        """ADR-0005: metric scale, openings and wall mounting (simulation #78).
+
+        An older simulation library without ``make_metric_twin`` gets the plain layout fix
+        and the sizes stay in SAM 3D units (as before #79).
+        """
+        if not hasattr(perception, "make_metric_twin"):
+            room = twin["room"]["dimensionsM"]
+            fixed = layout.fix_layout(twin["objects"], room)
+            self.last_report = None
+            return {**twin, "objects": fixed["objects"]}, fixed["warnings"]
+        out = perception.make_metric_twin(twin, size_priors())
+        report = out["report"]
+        self.last_report = report
+        session = out["roomSession"]
+        lines = list(report.get("warnings") or [])
+        if report.get("scale") is not None:
+            lines.insert(
+                0,
+                f"Sizes were set to metres from {len(report.get('anchors') or {})} known "
+                f"objects (scale {report['scale']:.2f}). Please check them.",
+            )
+        for c in report.get("clamped") or []:
+            lines.append(
+                f"{c['objectId']} {c['axis']} set to a typical {c['toM']:.2f} m "
+                f"(scan gave {c['fromM']:.2f} m)."
+            )
+        return session, lines
 
     # --- endings ------------------------------------------------------------------------
 
@@ -340,9 +381,43 @@ class Reconstructor:
                 return None  # a GLB is missing: treat as a miss
         return twin
 
+    def _store_report(self, key: str) -> None:
+        """The scale report and raw camera-frame poses next to the twin (hand-off, #79)."""
+        side = {"metricReport": self.last_report, "cameraFrame": self.last_raw}
+        path = self._cache_dir / f"{key}.report.json"
+        path.write_text(json.dumps(side, indent=1), encoding="utf-8")
+
     def _store_cache(self, key: str, twin: dict[str, Any]) -> None:
         self._cache_dir.mkdir(parents=True, exist_ok=True)
         self._cache_file(key).write_text(json.dumps(twin), encoding="utf-8")
+
+
+OPENING_LABELS = frozenset({"door", "window"})
+
+
+def _is_opening(label: str) -> bool:
+    return label.strip().lower() in OPENING_LABELS
+
+
+def _pair(out: dict[str, Any], group: list[int]) -> list[tuple[int, Any, dict[str, Any]]]:
+    """SAM 3D output -> ``(detection index, glb, metadata)``.
+
+    ``metadata[k]`` describes ``individual_glbs[k]``; ``object_index`` names the mask in
+    the list we sent (``group``). Pair by index, never by sorted position.
+    """
+    glbs = out.get("individual_glbs") or []
+    metadata = out.get("metadata") or []
+    if not glbs and len(metadata) == 1 and out.get("model_glb"):
+        # One mask in, one object out: fal returns only the combined model (#79, live).
+        glbs = [out["model_glb"]]
+    pairs: list[tuple[int, Any, dict[str, Any]]] = []
+    seen: set[int] = set()
+    for pos, m in enumerate(metadata):
+        local = int(m.get("object_index", pos))
+        if pos < len(glbs) and 0 <= local < len(group) and local not in seen:
+            seen.add(local)
+            pairs.append((group[local], glbs[pos], m))
+    return pairs
 
 
 class NothingFound(Exception):

@@ -1,0 +1,45 @@
+{
+  "runId": "run_earthquake_3069771b3b6d",
+  "moduleId": "earthquake",
+  "engine": "physics_shake",
+  "source": "engine",
+  "scenario": {
+    "id": "shake_training_medium_v1",
+    "seed": 42
+  },
+  "interventions": [],
+  "events": [
+    {
+      "objectId": "obj_01",
+      "event": "tip",
+      "timeSec": 2.71,
+      "severity": "high",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_01",
+      "event": "path_obstructed",
+      "timeSec": 3.11,
+      "severity": "high",
+      "evidence": "engine_observed",
+      "targetId": "door_01"
+    }
+  ],
+  "findings": [],
+  "playback": {
+    "keyframesUrl": null
+  },
+  "summary": {
+    "eventCount": 2,
+    "findingCount": 0,
+    "blockedRoutes": [
+      "door_01"
+    ],
+    "limitations": [
+      "Simplified model for prevention awareness.",
+      "Synthetic training shake; does not represent a real earthquake magnitude.",
+      "Mass, friction and anchoring are assumptions where not confirmed.",
+      "Objects are treated as rigid uniform blocks checked in their least stable direction."
+    ]
+  }
+}

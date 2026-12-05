@@ -4,6 +4,7 @@
 
 import { ApiError } from './errors';
 import { fixtures as defaultFixtures, type Fixtures } from './fixtures';
+import { roomAssetsFromSession } from './roomAssets';
 import type { AnalyzeRoomInput, ReconstructInput, SafeTwinApi } from './SafeTwinApi';
 import type {
   AgentAnalyzeRequest,
@@ -14,6 +15,7 @@ import type {
   ModuleId,
   ModuleRunRequest,
   ModuleRunResult,
+  PosesDocument,
   RoomAnalysis,
   RoomAssets,
   RoomSession,
@@ -26,6 +28,11 @@ export interface MockOptions {
   /** Simulated latency per call, so loading states can be seen. Default 0. */
   latencyMs?: number;
   fixtures?: Fixtures;
+  /**
+   * Bundled meshes the viewer can load offline, keyed by contract `asset.url`
+   * (e.g. data: URIs of the demo-room GLBs). Unlisted relative URLs have no mesh.
+   */
+  meshUris?: Record<string, string>;
 }
 
 /** Deep copy, so callers can never mutate the bundled fixtures. */
@@ -57,10 +64,12 @@ export class MockSafeTwinApi implements SafeTwinApi {
   private readonly latencyMs: number;
   private readonly fx: Fixtures;
   private readonly twins = new Map<SessionId, RoomSession>();
+  private readonly meshUris: Record<string, string>;
 
   constructor(options: MockOptions = {}) {
     this.latencyMs = options.latencyMs ?? 0;
     this.fx = options.fixtures ?? defaultFixtures;
+    this.meshUris = options.meshUris ?? {};
   }
 
   private async respond<T>(value: T): Promise<T> {
@@ -89,12 +98,21 @@ export class MockSafeTwinApi implements SafeTwinApi {
     return this.respond(twin);
   }
 
-  /** The last twin saved in this mock, or the demo room. */
-  getSavedTwin(sessionId: SessionId): RoomSession {
-    return clone(this.twins.get(sessionId) ?? this.fx.demoRoom);
+  /** The scanned demo room (#80) has its own runs, compare and poses. */
+  private isScanned(sessionId: SessionId): boolean {
+    return sessionId === this.fx.scannedRoom.sessionId;
   }
 
-  async getRoomAssets(_sessionId: SessionId): Promise<RoomAssets> {
+  /** The last twin saved in this mock, or that session's demo room. */
+  getSavedTwin(sessionId: SessionId): RoomSession {
+    const fallback = this.isScanned(sessionId) ? this.fx.scannedRoom : this.fx.demoRoom;
+    return clone(this.twins.get(sessionId) ?? fallback);
+  }
+
+  async getRoomAssets(sessionId: SessionId): Promise<RoomAssets> {
+    if (this.isScanned(sessionId)) {
+      return this.respond(roomAssetsFromSession(this.getSavedTwin(sessionId)));
+    }
     return this.respond(this.fx.roomAssets);
   }
 
@@ -108,7 +126,11 @@ export class MockSafeTwinApi implements SafeTwinApi {
    */
   private runSet(input: ModuleRunRequest) {
     const shake = input.scenario !== undefined && input.scenario.motion === undefined;
-    const set = shake
+    const set = this.isScanned(input.sessionId)
+      ? shake
+        ? { run: this.fx.scannedRunShake, compare: this.fx.scannedCompareShake }
+        : { run: this.fx.scannedRunMujoco, compare: this.fx.scannedCompareMujoco }
+      : shake
       ? { run: this.fx.run, compare: this.fx.compare }
       : { run: this.fx.runMujoco, compare: this.fx.compareMujoco };
     // Only the recorded scenario has a run; never relabel it as another level.
@@ -159,8 +181,41 @@ export class MockSafeTwinApi implements SafeTwinApi {
     return this.respond(compare);
   }
 
+  async getPoses(keyframesUrl: string): Promise<PosesDocument> {
+    // The scanned room's runs have their own engine poses (#98).
+    const scanned = this.fx.scannedCompareMujoco;
+    if (keyframesUrl === scanned.baseline.playback.keyframesUrl) {
+      return this.respond(this.fx.scannedPoses);
+    }
+    if (keyframesUrl === scanned.withInterventions.playback.keyframesUrl) {
+      return this.respond(this.fx.scannedPosesAnchored);
+    }
+    const known = [this.fx.runMujoco, this.fx.compareMujoco.baseline, this.fx.compareMujoco.withInterventions]
+      .map((r) => r.playback.keyframesUrl)
+      .filter((u): u is string => typeof u === 'string');
+    if (!known.includes(keyframesUrl)) {
+      throw mockError('not_found', `No demo poses for ${keyframesUrl}`, 404);
+    }
+    // The demo has one synthetic poses.v2 fixture; every demo MuJoCo run plays it.
+    return this.respond(this.fx.poses);
+  }
+
+  assetUri(url: string): string | null {
+    if (this.meshUris[url]) return this.meshUris[url];
+    return /^(https?:|data:)/i.test(url) ? url : null;
+  }
+
   async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {
     this.checkModule(input.moduleId);
+    // The bundled analysis describes the synthetic demo room (TV, dresser); never pair it
+    // with the scanned room. Its analysis comes from Glimmer window 4 / the backend (#80).
+    if (this.isScanned(input.sessionId)) {
+      throw mockError(
+        'analysis_unavailable',
+        'No recorded agent analysis for the scanned room in offline demo mode yet.',
+        503,
+      );
+    }
     return this.respond(this.fx.analysis);
   }
 

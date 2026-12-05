@@ -1,11 +1,9 @@
-// Pure playback maths for the WebView viewer (#58). No three.js imports, so Jest can
-// test it directly. Frame and units: contracts/scene (y up, metres, seconds, radians).
+// Pure playback maths for the WebView viewer (#58, #36). No three.js imports, so Jest
+// can test it directly. Frame and units: contracts/scene (y up, metres, seconds, radians).
 //
-// A pose track is a flat number array, 7 numbers per frame:
-//   [px, py, pz, qx, qy, qz, qw]  (base-footprint centre in the room frame, quaternion)
-// sampled at `fps` from t = 0.
-
-export const POSE_STRIDE = 7;
+// Pose tracks follow poses.v2 (#66): per object a flat `positions` array (3 per frame)
+// and a flat `quaternions` array (4 per frame, [x, y, z, w]); frame i is at t = i / fps.
+// Before t = 0 frame 0 shows; after the last frame it holds (poses.v2 rule 5).
 
 /**
  * Room displacement (scene.v1, same as src/scene/motion.ts):
@@ -19,27 +17,34 @@ export function groundDisplacement(shake, t) {
   return [shake.axis[0] * s, shake.axis[1] * s, shake.axis[2] * s];
 }
 
-/** Number of frames in a flat pose array. */
-export function frameCount(poses) {
-  return Math.floor(poses.length / POSE_STRIDE);
+/** Fractional frame index for time t, clamped to [0, frames − 1]. */
+function frameAt(frames, fps, t) {
+  return Math.max(0, Math.min(frames - 1, t * fps));
 }
 
-/**
- * Pose at time t: linear position, slerp rotation between the two nearest frames.
- * Clamps to the first/last frame outside the track. Writes into `out` (length 7).
- */
-export function samplePose(poses, fps, t, out) {
-  const n = frameCount(poses);
+/** Linear interpolation of a flat [x, y, z, …] track at time t. Writes into out[0..2]. */
+export function sampleVec3(values, fps, t, out) {
+  const n = Math.floor(values.length / 3);
   if (n === 0) return null;
-  const f = Math.max(0, Math.min(n - 1, t * fps));
+  const f = frameAt(n, fps, t);
   const i0 = Math.floor(f);
   const i1 = Math.min(n - 1, i0 + 1);
   const u = f - i0;
-  const a = i0 * POSE_STRIDE;
-  const b = i1 * POSE_STRIDE;
-  for (let k = 0; k < 3; k++) out[k] = poses[a + k] + (poses[b + k] - poses[a + k]) * u;
-  slerpInto(poses, a + 3, poses, b + 3, u, out, 3);
+  for (let k = 0; k < 3; k++) {
+    const v0 = values[i0 * 3 + k];
+    out[k] = v0 + (values[i1 * 3 + k] - v0) * u;
+  }
   return out;
+}
+
+/** Shortest-path slerp of a flat [x, y, z, w, …] track at time t. Writes into out[o..o+3]. */
+export function sampleQuat(values, fps, t, out, o = 0) {
+  const n = Math.floor(values.length / 4);
+  if (n === 0) return null;
+  const f = frameAt(n, fps, t);
+  const i0 = Math.floor(f);
+  const i1 = Math.min(n - 1, i0 + 1);
+  return slerpInto(values, i0 * 4, values, i1 * 4, f - i0, out, o);
 }
 
 /** Shortest-path slerp of two [x, y, z, w] quaternions stored in arrays at offsets. */

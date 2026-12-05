@@ -1,7 +1,16 @@
 // Bundled copies of contracts/fixtures (scripts/sync-fixtures.mjs). Typed once here so
 // the rest of the app sees contract types, never raw JSON.
 
+import demo35RunJson from '../../assets/demo/demo35/earthquake.run.json';
+import demo35RoomJson from '../../assets/demo/demo35/room-session.json';
 import demoRoomJson from '../../assets/demo/demo-room.json';
+import scannedRoomJson from '../../assets/demo/scanned-room/room.json';
+import scannedRunShakeJson from '../../assets/demo/scanned-room/earthquake.run.shake.json';
+import scannedRunMujocoJson from '../../assets/demo/scanned-room/earthquake.run.mujoco.json';
+import scannedCompareShakeJson from '../../assets/demo/scanned-room/earthquake.compare.shake.json';
+import scannedCompareMujocoJson from '../../assets/demo/scanned-room/earthquake.compare.mujoco.json';
+import scannedPosesJson from '../../assets/demo/scene/scanned-room/earthquake.poses.json';
+import scannedPosesAnchoredJson from '../../assets/demo/scene/scanned-room/earthquake.anchored.poses.json';
 import analysisJson from '../../assets/demo/earthquake.analysis.json';
 import compareJson from '../../assets/demo/earthquake.compare.json';
 import compareMujocoJson from '../../assets/demo/earthquake.compare.mujoco.json';
@@ -48,6 +57,17 @@ export const fixtures = {
   analysis: analysisJson as unknown as SafetyAnalysis,
   scenePlayback: scenePlaybackJson as unknown as ScenePlayback,
   poses: posesJson as unknown as PosesDocument,
+  /** The real demo room from the one fal run (#35, #77): 9 SAM 3D objects. */
+  demo35Room: demo35RoomJson as unknown as RoomSession,
+  demo35Run: demo35RunJson as unknown as ModuleRunResult,
+  /** The scanned demo room (#80, #97): metric twin, door, wall items; same 9 meshes. */
+  scannedRoom: scannedRoomJson as unknown as RoomSession,
+  scannedRunShake: scannedRunShakeJson as unknown as ModuleRunResult,
+  scannedRunMujoco: scannedRunMujocoJson as unknown as ModuleRunResult,
+  scannedCompareShake: scannedCompareShakeJson as unknown as ComparisonResult,
+  scannedCompareMujoco: scannedCompareMujocoJson as unknown as ComparisonResult,
+  scannedPoses: scannedPosesJson as unknown as PosesDocument,
+  scannedPosesAnchored: scannedPosesAnchoredJson as unknown as PosesDocument,
 } as const;
 
 export type Fixtures = typeof fixtures;

@@ -11,6 +11,7 @@ import type {
   ModuleId,
   ModuleRunRequest,
   ModuleRunResult,
+  PosesDocument,
   ReconstructionJob,
   RoomAnalysis,
   RoomAssets,
@@ -49,6 +50,13 @@ export interface SafeTwinApi {
   listModules(): Promise<SafetyModuleSummary[]>;
   runModule(moduleId: ModuleId, input: ModuleRunRequest): Promise<ModuleRunResult>;
   compare(moduleId: ModuleId, input: ModuleRunRequest): Promise<ComparisonResult>;
+  /** The poses.v2 document behind a run's `playback.keyframesUrl`. */
+  getPoses(keyframesUrl: string): Promise<PosesDocument>;
+  /**
+   * A URL the 3D viewer page can load for a contract asset URL (`asset.url`), or null
+   * when no mesh is reachable, in which case the viewer draws the labelled box.
+   */
+  assetUri(url: string): string | null;
   getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis>;
   askAgent(input: AgentAskRequest): Promise<AgentAnswer>;
 }

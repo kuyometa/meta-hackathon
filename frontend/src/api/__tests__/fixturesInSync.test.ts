@@ -13,6 +13,13 @@ import contractRun from '../../../../contracts/fixtures/earthquake.run.json';
 import contractRunMujoco from '../../../../contracts/fixtures/earthquake.run.mujoco.json';
 import contractRunRequest from '../../../../contracts/fixtures/earthquake.run-request.json';
 import contractRunRequestMujoco from '../../../../contracts/fixtures/earthquake.run-request.mujoco.json';
+import contractScannedRoom from '../../../../contracts/fixtures/scanned-room/room.json';
+import contractScannedRunShake from '../../../../contracts/fixtures/scanned-room/earthquake.run.shake.json';
+import contractScannedRunMujoco from '../../../../contracts/fixtures/scanned-room/earthquake.run.mujoco.json';
+import contractScannedCompareShake from '../../../../contracts/fixtures/scanned-room/earthquake.compare.shake.json';
+import contractScannedCompareMujoco from '../../../../contracts/fixtures/scanned-room/earthquake.compare.mujoco.json';
+import contractScannedPoses from '../../../../contracts/scene/fixtures/scanned-room/earthquake.poses.json';
+import contractScannedPosesAnchored from '../../../../contracts/scene/fixtures/scanned-room/earthquake.anchored.poses.json';
 import contractPlayback from '../../../../contracts/scene/fixtures/earthquake.playback.json';
 import contractPoses from '../../../../contracts/scene/fixtures/earthquake.poses.json';
 import { fixtures } from '../fixtures';
@@ -33,6 +40,13 @@ const pairs: [string, unknown, unknown][] = [
   ['earthquake.analysis', fixtures.analysis, contractAnalysis],
   ['scene/earthquake.playback', fixtures.scenePlayback, contractPlayback],
   ['scene/earthquake.poses', fixtures.poses, contractPoses],
+  ['scanned-room/room', fixtures.scannedRoom, contractScannedRoom],
+  ['scanned-room/earthquake.run.shake', fixtures.scannedRunShake, contractScannedRunShake],
+  ['scanned-room/earthquake.run.mujoco', fixtures.scannedRunMujoco, contractScannedRunMujoco],
+  ['scanned-room/earthquake.compare.shake', fixtures.scannedCompareShake, contractScannedCompareShake],
+  ['scanned-room/earthquake.compare.mujoco', fixtures.scannedCompareMujoco, contractScannedCompareMujoco],
+  ['scene/scanned-room/earthquake.poses', fixtures.scannedPoses, contractScannedPoses],
+  ['scene/scanned-room/earthquake.anchored.poses', fixtures.scannedPosesAnchored, contractScannedPosesAnchored],
 ];
 
 describe('bundled fixtures match contracts/', () => {
