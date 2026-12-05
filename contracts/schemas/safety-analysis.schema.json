@@ -56,6 +56,10 @@
           },
           "confidence": {
             "$ref": "common.schema.json#/$defs/level"
+          },
+          "verification": {
+            "$ref": "common.schema.json#/$defs/verificationStatus",
+            "description": "Copied from the run's verification[] for this object; the agent must not upgrade it."
           }
         },
         "additionalProperties": false,

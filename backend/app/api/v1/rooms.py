@@ -1,54 +1,60 @@
-"""Rooms: photo analysis (demo fixture for now) and the user-confirmed twin."""
+"""Rooms: photo analysis (demo fixture + attribute estimates), the confirmed twin, assets."""
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Request
+from fastapi.concurrency import run_in_threadpool
 
+from app import attributes
 from app.api.v1.deps import get_store, require_session
 from app.contracts import fixture
 from app.errors import ApiError
 from app.models import SESSION_ID, RoomSession
+from app.photos import read_analyze_form
 from app.store import SessionStore, new_session_id
 
 router = APIRouter(tags=["rooms"])
 
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 SessionIdPath = Annotated[str, Path(alias="sessionId", pattern=SESSION_ID)]
 Store = Annotated[SessionStore, Depends(get_store)]
 
 
-async def _drain_upload(request: Request) -> None:
-    """Enforce the upload limit and discard the bytes (photos are never stored, spec §11).
-
-    Fixture mode does not look at the photo. Parsing the multipart fields (image,
-    sessionId, useDemo) arrives with the live SAM adapter (#34).
-    """
-    content_type = request.headers.get("content-type", "")
-    if not content_type.startswith("multipart/form-data"):
-        raise ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "Send the photo as multipart/form-data.")
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_UPLOAD_BYTES:
-        raise ApiError(413, "PAYLOAD_TOO_LARGE", "The photo is too large (max 10 MB).")
-    received = 0
-    async for chunk in request.stream():
-        received += len(chunk)
-        if received > MAX_UPLOAD_BYTES:
-            raise ApiError(413, "PAYLOAD_TOO_LARGE", "The photo is too large (max 10 MB).")
-
-
 @router.post("/rooms/analyze", operation_id="analyzeRoom")
 async def analyze_room(request: Request, store: Store) -> dict[str, Any]:
-    await _drain_upload(request)
-    session_id = new_session_id()
-    twin = fixture("demo-room")
-    twin["sessionId"] = session_id
-    store.put_twin(session_id, twin)
+    """Returns the demo room analysis (SAM 3 detection runs in ``/reconstruct``).
+
+    A photo, if sent, is held in memory for this session's reconstruction only.
+    """
+    form = await read_analyze_form(request)
+    session_id = form.session_id
+    if not (session_id and re.match(SESSION_ID, session_id) and store.get(session_id)):
+        session_id = new_session_id()
+    if store.twin(session_id) is None:
+        twin = fixture("demo-room")
+        twin["sessionId"] = session_id
+        store.put_twin(session_id, twin)
+    store.set_photo(session_id, form.photo)
 
     analysis = fixture("room-analysis.demo")
     analysis["sessionId"] = session_id
-    analysis["modelRun"] = {"provider": "fixture", "status": "mock", "latencyMs": None}
+    detection = {"provider": "fixture", "status": "mock", "latencyMs": None}
+    analysis["modelRun"] = detection
+
+    # Glimmer attribute estimates (#56) for the confirm-objects screen. Demo and
+    # user-confirmed values are kept; the photo goes to the model only, never stored.
+    image = form.photo.data_uri() if form.photo else None
+    estimate = await run_in_threadpool(
+        attributes.estimate,
+        analysis["objects"],
+        image,
+        model=request.app.state.attribute_model,
+    )
+    analysis["objects"] = estimate.objects
+    analysis["modelRuns"] = [detection, estimate.model_run]
+    analysis["warnings"] = [*analysis.get("warnings", []), *estimate.warnings]
     return analysis
 
 
@@ -70,3 +76,33 @@ async def get_twin(session_id: SessionIdPath, store: Store) -> dict[str, Any]:
     if session.twin is None:
         raise ApiError(404, "NOT_FOUND", "This session has no saved room yet.")
     return store.twin(session_id) or {}
+
+
+@router.get("/rooms/{sessionId}/assets", operation_id="getRoomAssets")
+async def get_room_assets(session_id: SessionIdPath, store: Store) -> dict[str, Any]:
+    """Room box, openings and per-object pose, size and mesh for the 3D view (spec §7.3).
+
+    Mesh URLs are the ``/api/v1/assets/{id}`` URLs stored on the twin (#45); an object
+    without a mesh gets ``asset.kind: primitive`` and the app draws the labelled box.
+    """
+    session = require_session(store, session_id)
+    twin = store.twin(session_id) if session.twin is not None else None
+    if twin is None:
+        raise ApiError(404, "NOT_FOUND", "This session has no saved room yet.")
+    return {
+        "apiVersion": "v1",
+        "sessionId": session_id,
+        "source": twin.get("provenance", {}).get("pipelineSource", "demo"),
+        "dimensionsM": {k: twin["room"]["dimensionsM"][k] for k in ("width", "length", "height")},
+        "openings": twin.get("openings", []),
+        "objects": [
+            {
+                "objectId": o["id"],
+                "displayName": o.get("displayName") or o.get("label") or o["id"],
+                "transform": o["transform"],
+                "dimensionsM": o["dimensionsM"],
+                "asset": o.get("asset") or {"kind": "primitive", "url": None},
+            }
+            for o in twin["objects"]
+        ],
+    }

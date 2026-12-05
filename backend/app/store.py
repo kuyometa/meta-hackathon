@@ -1,8 +1,9 @@
 """In-memory session store (MVP: no database, no auth).
 
 A session holds the confirmed twin and the module runs made on it. Nothing is written to
-disk and photos are never stored here. The store is bounded: when it is full, the least
-recently used session is dropped.
+disk. A session may hold its room photo in memory until its reconstruction job ends (then
+it is dropped). The store is bounded: when it is full, the least recently used session
+is dropped, photo included.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any
+
+from app.photos import Photo
 
 MAX_SESSIONS = 200
 MAX_RUNS_PER_SESSION = 50
@@ -27,6 +30,9 @@ class Session:
     session_id: str
     twin: dict[str, Any] | None = None
     runs: OrderedDict[str, dict[str, Any]] = field(default_factory=OrderedDict)
+    # The room photo, in memory only, for this session's reconstruction (contract v1.1).
+    photo: Photo | None = None
+    job_id: str | None = None
 
 
 class SessionStore:
@@ -66,6 +72,21 @@ class SessionStore:
             session.runs.move_to_end(run["runId"])
             while len(session.runs) > MAX_RUNS_PER_SESSION:
                 session.runs.popitem(last=False)
+
+    def set_photo(self, session_id: str, photo: Photo | None) -> None:
+        """Hold a new photo (or drop it with ``None``); a new photo starts a fresh job."""
+        with self._lock:
+            session = self._sessions.get(session_id)
+            if session is not None:
+                session.photo = photo
+                if photo is not None:
+                    session.job_id = None
+
+    def set_job(self, session_id: str, job_id: str) -> None:
+        with self._lock:
+            session = self._sessions.get(session_id)
+            if session is not None:
+                session.job_id = job_id
 
     def run(self, session_id: str, run_id: str) -> dict[str, Any] | None:
         session = self.get(session_id)

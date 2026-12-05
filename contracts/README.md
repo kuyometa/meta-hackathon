@@ -87,6 +87,64 @@ on `obj_01` the exit stays clear.
 `source: "deterministic_demo"` are fixture values. If the engine changes, its PR updates
 these fixtures through a contract PR.
 
+## Spec v3 twin (v1.2, #49, ADR-0004)
+
+All additions are optional; v1 / v1.1 objects stay valid.
+
+- **`Object`:** `mask` (`url` or `rle`, `score`, `source`; never the photo), `collision`
+  (`method: coacd | box`, `hulls`, `url`) and, on `asset` (the spec's `mesh`), `metricScale`
+  and `triangles`. `asset.kind: primitive` is the spec's `primitive_fallback`.
+- **`physics`:** `massSource` (`glimmer_estimate | user_confirmed | demo`), `massUncertainty`
+  (relative), `comHeightM` (null = box centre), `contents` (≤ 80 characters, displayed
+  escaped), `inertiaFrom`, `friction`. `dimensionsM.source` adds `glimmer_estimate`.
+  `attributes` stays open; the backend writes `material` and `estimateSource`
+  (`glimmer | fallback`) there.
+- **Never overwrite `user_confirmed`** values with estimates (spec §8).
+- **Mesh scale (viewer):** the viewer fits each GLB's bounding box to the object's current
+  `dimensionsM` (the GLB is in the object frame: metres, base-footprint origin, +z front),
+  so a size the user edits shows without re-serving the mesh. `metricScale` is
+  informational for the viewer; physics prep uses it.
+- **URLs:** `asset.url`, `keyframesUrl` and `meshesUrl` may be relative. Resolve them
+  against the API base URL.
+- **Room analysis:** optional `modelRuns[]` (e.g. `sam3-adapter`, `glimmer-attributes`);
+  `modelRun` stays the detection run.
+- **`GET /rooms/{sessionId}/assets`** returns `room-assets` (`fixtures/room-assets.demo.json`);
+  `PUT /rooms/{sessionId}` documents confirmation and physics prep.
+- `demo-room.json` now carries demo masses, contents and friction (`massSource: demo`).
+  `physics_shake` reads only `anchored`, so the run fixtures are unchanged.
+
+## Spec v3 run (v1.3, #50, ADR-0004)
+
+All additions are optional, so the `physics_shake` fixtures above stay valid.
+
+| Fixture | Schema |
+|---|---|
+| `earthquake.run-request.mujoco.json` | `module-run-request` with `scenario.motion` (0.5 g, 0.75 Hz, 40°, seed 42) next to `groundMotion` |
+| `earthquake.run.mujoco.json` | `module-run-result` shaped like a `physics_mujoco` run: `collide`, `verification[]`, `poses.v2` playback |
+| `earthquake.compare.mujoco.json` | `comparison-result`: the same run vs. `anchor_assumed` on the bookshelf |
+
+- **Engine:** `physics_mujoco` is the v3 engine; `physics_shake` stays as the labelled
+  fallback. The app shows which engine ran.
+- **Scenario motion:** `scenario.motion` drives `physics_mujoco` (`synthetic_floor` with
+  `peakFloorAccelG`: Light 0.2 g, Moderate 0.5 g, Strong 0.8 g; `recorded_ground` with an
+  AFAD TADAS `record`, P1). `groundMotion` keeps driving `physics_shake`. A request can carry
+  both, so the fallback engine runs the same scenario.
+- **Events:** `collide` (`targetId` = the other object) and `on_bed` (`targetId` = the bed
+  object) join `wobble / slide / tip / fall / path_obstructed`.
+- **`verification[]`:** one entry per object the independent verifier checked (spec §10):
+  engine vs. analytic `tip` / `no_tip`, `massSensitivity` (`stable`, `flips_at_-20%`,
+  `flips_at_+20%`, `flips_both`, `not_run`) and `status` (`agree`, `uncertain`,
+  `not_checked`). The status can only lower confidence. `note` is short user-facing text.
+  Agent observations copy the status into `verification` and must not upgrade it. The
+  comparison lists status changes in `diff.verificationChanges`.
+- **Playback:** `format` is `scene.v1` (parametric tracks) or `poses.v2` (60 fps poses,
+  scene contract v2, #51). `meshesUrl` points to `rooms/{sessionId}/assets` (#49), relative
+  to the API base.
+- **Run source:** `cached_run` marks a run served from the cache (the demo room).
+
+The numbers in the MuJoCo fixtures are **illustrative**. The verifier statuses are not
+engine output, so #55 replaces them with real `physics_mujoco` output through a contract PR.
+
 ## Validating
 
 Fixtures must validate against their schema (mapping above). Any draft 2020-12 validator

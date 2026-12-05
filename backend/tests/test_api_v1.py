@@ -128,7 +128,9 @@ def test_run_earthquake_on_demo_room_matches_the_fixture_events(client: TestClie
 def test_run_is_deterministic(client: TestClient) -> None:
     first = client.post(f"{API}/modules/earthquake/run", json=run_request()).json()
     second = client.post(f"{API}/modules/earthquake/run", json=run_request()).json()
-    assert first == second
+    # The repeat is served from the run cache and labelled as such (#57).
+    assert first["source"] == "engine" and second["source"] == "cached_run"
+    assert {**first, "source": None} == {**second, "source": None}
 
 
 def test_run_with_anchor_clears_the_exit(client: TestClient) -> None:

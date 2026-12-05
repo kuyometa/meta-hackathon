@@ -8,6 +8,7 @@ are not printed in reprs or logs.
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +24,31 @@ DEFAULT_CORS_ORIGIN_REGEX = (
     r"|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$"
 )
 
+# One SAM 3 call per prompt (the label is the prompt). Same phrases as the #16 test run,
+# plus common furniture for the earthquake module.
+DEFAULT_RECONSTRUCT_PROMPTS = [
+    "sofa",
+    "coffee table",
+    "television",
+    "tv cabinet",
+    "shelf",
+    "bookshelf",
+    "dresser",
+    "wardrobe",
+    "chair",
+    "potted plant",
+    "curtain",
+    # Bedroom demo room (#35).
+    "bed",
+    "desk",
+    "office chair",
+    "armchair",
+    "rug",
+    "air conditioner",
+    "picture frame",
+]
+DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / ".data"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -32,11 +58,28 @@ class Settings(BaseSettings):
     # Muse Glimmer, self-hosted on Computer 1 (ADR-0002). Unset -> rule-based fallback.
     glimmer_base_url: str | None = None
     glimmer_model: str | None = None
+    # Live calls are off by default: at ~3.7 tok/s (#13) a full analysis takes minutes.
+    # Recorded analyses (GLIMMER_RECORDINGS_DIR, default DATA_DIR/glimmer) are served as
+    # cached; everything else gets the rule fallback.
+    glimmer_live: bool = False
+    glimmer_timeout_s: float = 20.0
+    glimmer_record_timeout_s: float = 600.0
+    glimmer_max_tokens: int = 1500
+    glimmer_recordings_dir: Path | None = None
     # Meta Model API key (SAM 3.1, #16). Unset -> demo fixture.
     model_api_key: SecretStr | None = None
     # SAM 3D key. Unset -> cached / demo assets.
     sam3d_api_key: SecretStr | None = None
     model_provider: str | None = None
+
+    # fal.ai (SAM 3 + SAM 3D, ADR-0003). Live 3D runs only when LIVE_3D=true AND FAL_KEY
+    # is set (Computer 1). Otherwise reconstruction uses the cache or the demo room.
+    fal_key: SecretStr | None = None
+    live_3d: bool = False
+    fal_timeout_s: float = 300.0
+    reconstruct_prompts: list[str] = DEFAULT_RECONSTRUCT_PROMPTS
+    # Local GLB store and the reconstruction cache (never committed).
+    data_dir: Path = DEFAULT_DATA_DIR
 
     cors_origins: list[str] = DEFAULT_CORS_ORIGINS
     cors_origin_regex: str | None = DEFAULT_CORS_ORIGIN_REGEX
@@ -46,12 +89,20 @@ class Settings(BaseSettings):
         return bool(self.glimmer_base_url and self.glimmer_model)
 
     @property
+    def recordings_dir(self) -> Path:
+        return self.glimmer_recordings_dir or self.data_dir / "glimmer"
+
+    @property
     def sam_enabled(self) -> bool:
         return _has_secret(self.model_api_key)
 
     @property
     def sam3d_enabled(self) -> bool:
         return _has_secret(self.sam3d_api_key)
+
+    @property
+    def fal_enabled(self) -> bool:
+        return self.live_3d and _has_secret(self.fal_key)
 
 
 def _has_secret(value: SecretStr | None) -> bool:

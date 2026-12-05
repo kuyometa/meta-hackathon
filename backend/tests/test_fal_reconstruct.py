@@ -1,0 +1,300 @@
+"""Whole-room reconstruction endpoints (#34) with a recorded fal fixture. No network."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from app import simulation
+from app.adapters.fal_sam import FalError
+from app.config import Settings
+from app.contracts import fixture
+from app.main import create_app
+from tests.conftest import HeldExecutor, InlineExecutor
+from tests.schema_check import assert_valid
+
+API = "/api/v1"
+RECORDED = json.loads((Path(__file__).parent / "fixtures" / "fal_room.json").read_text("utf-8"))
+PROMPTS = [o["prompt"] for o in RECORDED["objects"]]
+PNG = b"\x89PNG\r\n\x1a\n" + b"room photo bytes"
+
+
+def glb_with_bounds(bounds: dict) -> bytes:
+    perception, _ = simulation.perception()
+    gltf = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        "accessors": [
+            {
+                "componentType": 5126,
+                "count": 8,
+                "type": "VEC3",
+                "min": bounds["min"],
+                "max": bounds["max"],
+            },
+        ],  # fmt: skip
+    }
+    return perception.write_glb(gltf)
+
+
+class FakeFal:
+    """Replays the recorded run; counts calls (the cost guard is checked on these)."""
+
+    def __init__(self, *, fail: str | None = None, reverse_output: bool = False) -> None:
+        self.fail = fail
+        self.reverse_output = reverse_output
+        self.detect_calls: list[str] = []
+        self.reconstruct_calls: list[list[str]] = []
+        self.downloads: list[str] = []
+        self._by_prompt = {o["prompt"]: o for o in RECORDED["objects"]}
+
+    def detect(self, image_uri: str, prompt: str) -> dict:
+        assert image_uri.startswith("data:image/png;base64,")
+        if self.fail == "detect":
+            raise FalError("MODEL_TIMEOUT", "The 3D service took too long.")
+        self.detect_calls.append(prompt)
+        obj = self._by_prompt.get(prompt)
+        return obj["sam3"] if obj else {"metadata": [], "masks": []}
+
+    def reconstruct(self, image_uri: str, mask_urls: list[str]) -> dict:
+        self.reconstruct_calls.append(mask_urls)
+        objs = [o for o in RECORDED["objects"] if o["sam3"]["masks"][0]["url"] in mask_urls]
+        glbs = [{"url": o["glbUrl"]} for o in objs]
+        meta = [{"object_index": i, **o["sam3d"]} for i, o in enumerate(objs)]
+        if self.reverse_output:  # metadata[k] still describes individual_glbs[k]
+            glbs, meta = glbs[::-1], meta[::-1]
+        return {
+            "individual_glbs": glbs,
+            "metadata": meta,
+            "model_glb": {"url": "https://never.use/combined.glb"},
+        }
+
+    def download(self, url: str) -> bytes:
+        assert "combined" not in url
+        self.downloads.append(url)
+        obj = next(o for o in RECORDED["objects"] if o["glbUrl"] == url)
+        return glb_with_bounds(obj["boundsLocal"])
+
+
+def make_client(settings: Settings, fal: FakeFal | None, executor=None) -> TestClient:
+    return TestClient(
+        create_app(settings, fal_factory=lambda: fal, executor=executor or InlineExecutor())
+    )
+
+
+def scan(client: TestClient, photo: bytes = PNG) -> str:
+    response = client.post(
+        f"{API}/rooms/analyze", files={"image": ("room.png", photo, "image/png")}
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["sessionId"]
+
+
+def reconstruct(client: TestClient, session_id: str, **body):
+    return client.post(f"{API}/rooms/{session_id}/reconstruct", json={"apiVersion": "v1", **body})
+
+
+@pytest.fixture
+def prompt_settings(settings: Settings) -> Settings:
+    return settings.model_copy(update={"reconstruct_prompts": [*PROMPTS, "wardrobe"]})
+
+
+# --- live ---------------------------------------------------------------------------------
+
+
+def test_live_reconstruction_builds_the_room_with_served_meshes(prompt_settings) -> None:
+    fal = FakeFal()
+    client = make_client(prompt_settings, fal)
+    session_id = scan(client)
+
+    response = reconstruct(client, session_id)
+    assert response.status_code == 202, response.text
+    job = client.get(f"{API}/jobs/{response.json()['jobId']}").json()
+    assert_valid(job, "reconstruction-job")
+    assert job["status"] == "done" and job["source"] == "live"
+    assert job["modelRun"]["status"] == "ok"
+    assert job["objectsTotal"] == job["objectsDone"] == 7
+
+    # One SAM 3 call per prompt, one SAM 3D call with one mask per object.
+    assert fal.detect_calls == [*PROMPTS, "wardrobe"]
+    assert len(fal.reconstruct_calls) == 1 and len(fal.reconstruct_calls[0]) == 7
+
+    twin = job["result"]
+    assert_valid(twin, "room-session")
+    assert {o["source"] for o in twin["objects"]} == {"sam3"}
+    assert twin["provenance"]["pipelineSource"] == "live"
+    assert client.get(f"{API}/rooms/{session_id}").json() == twin
+
+    for obj in twin["objects"]:
+        assert obj["asset"]["kind"] == "sam3d"
+        glb = client.get(obj["asset"]["url"])
+        assert glb.status_code == 200
+        assert glb.headers["content-type"] == "model/gltf-binary"
+        assert b"safetwin_object_frame" in glb.content  # normalized into the object frame
+
+    # The photo is dropped when the job ends.
+    assert client.app.state.store.get(session_id).photo is None
+
+
+def test_out_of_order_fal_output_pairs_meshes_by_object_index(settings, tmp_path) -> None:
+    def run(fal: FakeFal, data_dir: Path) -> dict:
+        s = settings.model_copy(update={"reconstruct_prompts": PROMPTS, "data_dir": data_dir})
+        client = make_client(s, fal)
+        response = reconstruct(client, scan(client))
+        return client.get(f"{API}/jobs/{response.json()['jobId']}").json()["result"]
+
+    def placed(twin: dict) -> list[tuple]:
+        return [
+            (o["id"], o["displayName"], o["transform"], o["asset"]["url"]) for o in twin["objects"]
+        ]
+
+    in_order = run(FakeFal(), tmp_path / "a")
+    reversed_ = run(FakeFal(reverse_output=True), tmp_path / "b")
+    assert placed(reversed_) == placed(in_order)
+
+
+def test_the_same_photo_never_calls_fal_twice(prompt_settings) -> None:
+    fal = FakeFal()
+    client = make_client(prompt_settings, fal)
+    reconstruct(client, scan(client))
+    calls = len(fal.detect_calls)
+
+    second = scan(client)
+    job = reconstruct(client, second).json()
+    assert_valid(job, "reconstruction-job")
+    assert job["source"] == "cached"
+    assert job["modelRun"]["status"] == "cached"
+    assert job["result"]["sessionId"] == second
+    assert len(fal.detect_calls) == calls and len(fal.reconstruct_calls) == 1
+
+
+def test_cache_survives_a_restart(prompt_settings) -> None:
+    reconstruct(client := make_client(prompt_settings, FakeFal()), scan(client))
+    fal = FakeFal()
+    restarted = make_client(prompt_settings, fal)
+    job = reconstruct(restarted, scan(restarted)).json()
+    assert job["source"] == "cached" and fal.detect_calls == []
+
+
+# --- labelled fallbacks ---------------------------------------------------------------
+
+
+def test_live_3d_off_returns_the_demo_room(settings) -> None:
+    client = make_client(settings, None)
+    job = reconstruct(client, session_id := scan(client)).json()
+    assert_valid(job, "reconstruction-job")
+    assert job["source"] == "demo" and job["modelRun"]["status"] == "mock"
+    expected = fixture("reconstruction-job.done")["result"]
+    assert job["result"]["objects"] == expected["objects"]
+    assert job["result"]["sessionId"] == session_id
+
+
+def test_fal_failure_keeps_the_boxes(prompt_settings) -> None:
+    client = make_client(prompt_settings, FakeFal(fail="detect"))
+    session_id = scan(client)
+    boxes = client.get(f"{API}/rooms/{session_id}").json()
+    job = reconstruct(client, session_id).json()
+    assert_valid(job, "reconstruction-job")
+    assert job["status"] == "done" and job["source"] == "fallback"
+    assert job["modelRun"]["status"] == "degraded"
+    assert job["result"] == boxes
+    assert client.app.state.store.get(session_id).photo is None
+
+
+def test_nothing_detected_falls_back(settings) -> None:
+    client = make_client(settings.model_copy(update={"reconstruct_prompts": ["piano"]}), FakeFal())
+    job = reconstruct(client, scan(client)).json()
+    assert job["source"] == "fallback"
+    assert "No furniture" in job["warnings"][0]
+
+
+# --- job states and errors ------------------------------------------------------------
+
+
+def test_running_job_shape_and_idempotent_start(prompt_settings) -> None:
+    held = HeldExecutor()
+    client = make_client(prompt_settings, FakeFal(), executor=held)
+    session_id = scan(client)
+    first = reconstruct(client, session_id)
+    assert first.status_code == 202
+    assert_valid(first.json(), "reconstruction-job")
+    assert first.json()["status"] == "queued" and first.json()["result"] is None
+
+    again = reconstruct(client, session_id)
+    assert again.json()["jobId"] == first.json()["jobId"]
+    assert len(held.submitted) == 1
+
+
+def test_too_many_active_jobs_is_429(prompt_settings) -> None:
+    client = make_client(prompt_settings, FakeFal(), executor=HeldExecutor())
+    for _ in range(2):
+        assert reconstruct(client, scan(client)).status_code == 202
+    response = reconstruct(client, scan(client))
+    assert response.status_code == 429
+    assert_valid(response.json(), "error")
+
+
+def test_no_photo_in_memory_is_422(client: TestClient) -> None:
+    response = reconstruct(client, "sess_demo_01")
+    assert response.status_code == 422
+    assert_valid(response.json(), "error")
+    assert response.json()["error"]["fallbackAvailable"] is True
+
+
+def test_unknown_session_job_and_asset_are_404(client: TestClient) -> None:
+    for path in ("/rooms/sess_nope/reconstruct",):
+        assert client.post(f"{API}{path}", json={"apiVersion": "v1"}).status_code == 404
+    assert client.get(f"{API}/jobs/job_nope").status_code == 404
+    assert client.get(f"{API}/assets/ast_{'0' * 24}").status_code == 404
+    assert client.get(f"{API}/assets/ast_..%2F..%2Fsecret").status_code in (400, 404)
+
+
+def test_invalid_reconstruct_body_is_400(client: TestClient) -> None:
+    response = client.post(
+        f"{API}/rooms/sess_demo_01/reconstruct",
+        json={"apiVersion": "v1", "prompts": ["x"] * 21},
+    )
+    assert response.status_code == 400
+    assert_valid(response.json(), "error")
+
+
+# --- photo intake -----------------------------------------------------------------------
+
+
+def test_analyze_rejects_non_image_uploads(client: TestClient) -> None:
+    response = client.post(
+        f"{API}/rooms/analyze", files={"image": ("x.png", b"not an image", "image/png")}
+    )
+    assert response.status_code == 422
+    assert_valid(response.json(), "error")
+
+
+def test_analyze_needs_a_photo_or_use_demo(client: TestClient) -> None:
+    response = client.post(f"{API}/rooms/analyze", data={"sessionId": "sess_x"}, files={})
+    assert response.status_code in (400, 415)
+
+
+def test_analyze_reuses_a_known_session(client: TestClient) -> None:
+    first = scan(client)
+    response = client.post(
+        f"{API}/rooms/analyze",
+        files={"image": ("room.png", PNG, "image/png")},
+        data={"sessionId": first},
+    )
+    assert response.json()["sessionId"] == first
+
+
+def test_key_never_appears_in_responses(prompt_settings) -> None:
+    settings = prompt_settings.model_copy(
+        update={"fal_key": SecretStr("fal-secret-xyz"), "live_3d": True}
+    )
+    client = make_client(settings, FakeFal())
+    job = reconstruct(client, scan(client))
+    assert "fal-secret-xyz" not in job.text

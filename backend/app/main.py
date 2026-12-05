@@ -7,14 +7,23 @@ Run locally (reachable by a phone on the same Wi-Fi):
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from concurrent.futures import Executor
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.adapters.fal_sam import FalClient
+from app.adapters.glimmer import GlimmerAttributeModel, GlimmerClient
+from app.agent.recordings import RecordingStore
 from app.api.v1 import router as v1_router
+from app.assets import AssetStore
+from app.attributes import AttributeModel
 from app.config import Settings, get_settings
 from app.contracts import DEMO_SESSION_ID, fixture
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
+from app.jobs import JobStore, default_executor
+from app.jobs.reconstruct import FalFactory, Reconstructor
+from app.runs import RunCache
 from app.store import SessionStore
 
 API_VERSION = "v1"
@@ -28,7 +37,14 @@ async def health() -> dict[str, str]:
     return {"status": "ok", "apiVersion": API_VERSION}
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    fal_factory: FalFactory | None = None,
+    executor: Executor | None = None,
+    glimmer: GlimmerClient | None = None,
+    attribute_model: AttributeModel | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(
         title="SafeTwin AI API",
@@ -38,6 +54,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = settings
+    # Muse Glimmer (#28): recordings are always served; live calls only with GLIMMER_LIVE.
+    app.state.recordings = RecordingStore(settings.recordings_dir)
+    app.state.glimmer = (
+        glimmer
+        if glimmer is not None
+        else GlimmerClient(
+            settings.glimmer_base_url or "",
+            settings.glimmer_model or "",
+            max_tokens=settings.glimmer_max_tokens,
+        )
+        if settings.glimmer_enabled
+        else None
+    )
+    # Glimmer attribute estimates (#56): live only with GLIMMER_LIVE (minutes per call at
+    # #13's speed); otherwise every estimate comes from the labelled category fallback.
+    if attribute_model is None and app.state.glimmer is not None and settings.glimmer_live:
+        attribute_model = GlimmerAttributeModel(app.state.glimmer)
+    app.state.attribute_model = attribute_model
 
     @app.middleware("http")
     async def add_request_id(
@@ -63,7 +97,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # In-memory sessions, seeded with the demo room under its fixture id (sess_demo_01).
     app.state.store = SessionStore()
     app.state.store.put_twin(DEMO_SESSION_ID, fixture("demo-room"))
+    # Same twin + request -> same result (seeded engines): served as source cached_run.
+    app.state.run_cache = RunCache()
+
+    # Whole-room 3D (ADR-0003): jobs, the local GLB store and the fal adapter.
+    app.state.jobs = JobStore()
+    app.state.assets = AssetStore(settings.data_dir / "assets")
+    app.state.reconstructor = Reconstructor(
+        sessions=app.state.store,
+        jobs=app.state.jobs,
+        assets=app.state.assets,
+        cache_dir=settings.data_dir / "cache",
+        fal_factory=fal_factory or _fal_factory(settings),
+        executor=executor or default_executor(),
+        default_prompts=settings.reconstruct_prompts,
+    )
     return app
+
+
+def _fal_factory(settings: Settings) -> FalFactory:
+    def factory() -> FalClient | None:
+        if not settings.fal_enabled or settings.fal_key is None:
+            return None
+        return FalClient(settings.fal_key.get_secret_value(), timeout_s=settings.fal_timeout_s)
+
+    return factory
 
 
 app = create_app()
