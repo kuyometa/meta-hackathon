@@ -60,7 +60,7 @@ export function Recommendations({
   const [attempt, setAttempt] = useState(0);
   const [busyRec, setBusyRec] = useState<string | null>(null);
   const [recError, setRecError] = useState<{ id: string; text: string } | null>(null);
-  const { recordRun, recordAnalysis, recordCompare } = useSession();
+  const { recordRun, recordAnalysis, recordCompare, setDone, done, run: storedRun } = useSession();
 
   useEffect(() => {
     let live = true;
@@ -167,6 +167,8 @@ export function Recommendations({
           busy={busyRec === rec.id}
           error={recError?.id === rec.id ? recError.text : null}
           onTryFix={() => tryFix(rec.id)}
+          done={storedRun?.runId === run.runId && done.includes(rec.id)}
+          onToggleDone={(d) => setDone(rec.id, run.runId, d)}
         />
       ))}
 

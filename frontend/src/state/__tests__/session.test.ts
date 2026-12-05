@@ -36,3 +36,16 @@ describe('session store (#111)', () => {
     expect(r.twin(s, fixtures.demoRoom).run).not.toBeNull();
   });
 });
+
+describe('marked as done (#119)', () => {
+  it('toggles per run, undo removes it, a new run resets it', () => {
+    let s = r.run(EMPTY_SESSION, req, fixtures.runMujoco);
+    s = r.done(s, 'rec_01', fixtures.runMujoco.runId, true);
+    expect(s.done).toEqual(['rec_01']);
+    expect(r.done(s, 'rec_01', fixtures.runMujoco.runId, true)).toBe(s);
+    expect(r.done(s, 'rec_02', 'another_run', true)).toBe(s);
+    expect(r.done(s, 'rec_01', fixtures.runMujoco.runId, false).done).toEqual([]);
+    expect(r.run(s, req, fixtures.runMujoco).done).toEqual(['rec_01']);
+    expect(r.run(s, req, fixtures.run).done).toEqual([]);
+  });
+});

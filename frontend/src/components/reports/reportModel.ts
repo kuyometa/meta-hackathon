@@ -21,6 +21,7 @@ export const reportCopy = {
   training: 'A training scenario, not a prediction of a real earthquake.',
   noFixes: 'No fixes tried yet. On the Agent tab, pick “Try this fix”.',
   noHazards: 'Nothing happened in this scenario.',
+  progressNote: 'Marked by you. The hazards above are the simulation’s results and do not change.',
 };
 
 const SIZE_SOURCE: Record<RoomSession['room']['dimensionsM']['source'], string> = {
@@ -179,6 +180,19 @@ export function dataSources(
         }
       : { key: 'agent', label: 'Advice', badges: [], note: 'Not asked yet (Agent tab).' },
   ];
+}
+
+export interface Progress {
+  text: string;
+  items: { id: string; title: string; done: boolean }[];
+}
+
+/** "Your progress: 2 of 3 done" from the user's own marks (#119); null without advice. */
+export function progress(analysis: SafetyAnalysis | null, done: string[]): Progress | null {
+  if (!analysis || analysis.recommendations.length === 0) return null;
+  const items = analysis.recommendations.map((r) => ({ id: r.id, title: r.title, done: done.includes(r.id) }));
+  const n = items.filter((i) => i.done).length;
+  return { text: `Your progress: ${n} of ${items.length} done`, items };
 }
 
 /** The twin to report on: the stored one, else that session's bundled room. */

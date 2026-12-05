@@ -27,6 +27,8 @@ export function RecommendationCard({
   busy,
   error,
   onTryFix,
+  done = false,
+  onToggleDone,
 }: {
   rec: Recommendation;
   analysis: SafetyAnalysis;
@@ -37,9 +39,55 @@ export function RecommendationCard({
   busy: boolean;
   error: string | null;
   onTryFix?: () => void;
+  /** Marked as done by the user (#119): a claim of theirs, never of the app. */
+  done?: boolean;
+  onToggleDone?: (done: boolean) => void;
 }) {
   const { colors } = useTheme();
   const intervention = interventionFor(rec);
+  const effect = intervention && onTryFix ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`See the effect: compare ${assumptionText(intervention, nameOf)}`}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={onTryFix}
+      style={[styles.small, { borderColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+    >
+      <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>
+        {busy ? 'Comparing…' : 'See the effect'}
+      </Text>
+    </Pressable>
+  ) : null;
+
+  if (done) {
+    return (
+      <View
+        testID={`rec-${rec.id}`}
+        style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      >
+        <View style={styles.doneRow}>
+          <Text style={[typography.body, styles.grow, { color: colors.text, fontWeight: '600' }]}>✓ {rec.title}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Undo: ${rec.title} is not done`}
+            onPress={() => onToggleDone?.(false)}
+            style={[styles.small, { borderColor: colors.border }]}
+          >
+            <Text style={[typography.body, { color: colors.text, fontWeight: '600' }]}>Undo</Text>
+          </Pressable>
+        </View>
+        <Text style={[typography.caption, { color: colors.textMuted }]}>{doneCopy.mine}</Text>
+        {effect}
+        {error ? (
+          <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
+            {error}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
+
   const sources = resolveSources(rec, analysis);
   const depends = verification !== 'agree' && detail ? dependsOnText(detail) : null;
   return (
@@ -107,14 +155,42 @@ export function RecommendationCard({
           {error}
         </Text>
       ) : null}
+      {onToggleDone ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={`Mark as done: ${rec.title}`}
+          accessibilityState={{ checked: false }}
+          onPress={() => onToggleDone(true)}
+          style={styles.check}
+        >
+          <View style={[styles.box, { borderColor: colors.text }]} />
+          <Text style={[typography.body, { color: colors.text }]}>Mark as done</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
+
+export const doneCopy = {
+  mine: 'Marked as done by you. The app has not checked this; the simulation results above stay as they were.',
+};
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   link: { minHeight: minTouchTarget, justifyContent: 'center' },
+  grow: { flexGrow: 1, flexShrink: 1 },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  small: {
+    minHeight: minTouchTarget,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  check: { minHeight: minTouchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  box: { width: 22, height: 22, borderWidth: 2, borderRadius: 4 },
   button: {
     marginTop: spacing.sm,
     minHeight: minTouchTarget,
