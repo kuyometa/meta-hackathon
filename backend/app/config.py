@@ -38,6 +38,14 @@ DEFAULT_RECONSTRUCT_PROMPTS = [
     "chair",
     "potted plant",
     "curtain",
+    # Bedroom demo room (#35).
+    "bed",
+    "desk",
+    "office chair",
+    "armchair",
+    "rug",
+    "air conditioner",
+    "picture frame",
 ]
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / ".data"
 

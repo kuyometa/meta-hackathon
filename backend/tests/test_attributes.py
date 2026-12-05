@@ -19,13 +19,12 @@ from app.attributes.categories import (
     normalize_label,
     prior_for,
 )
+from app.config import DEFAULT_RECONSTRUCT_PROMPTS
 from app.contracts import SCHEMAS_DIR, fixture
 from tests.schema_check import errors
 
-DEFAULT_PROMPTS = [
-    "sofa", "coffee table", "television", "tv cabinet", "shelf", "bookshelf",
-    "dresser", "wardrobe", "chair", "potted plant", "curtain",
-]  # fmt: skip
+DEFAULT_PROMPTS = list(DEFAULT_RECONSTRUCT_PROMPTS)
+BEDROOM_DEMO_LABELS = ["single bed", "skateboard", "carpet", "picture", "desk chair"]
 IMAGE = "data:image/png;base64,AAAA"
 
 
@@ -77,7 +76,9 @@ class FakeGlimmer:
 
 @pytest.mark.parametrize(
     "label",
-    sorted({o["label"] for o in fixture("demo-room")["objects"]}) + DEFAULT_PROMPTS,
+    sorted({o["label"] for o in fixture("demo-room")["objects"]})
+    + DEFAULT_PROMPTS
+    + BEDROOM_DEMO_LABELS,
 )
 def test_fallback_covers_every_demo_label_and_default_prompt(label: str) -> None:
     prior, known = prior_for(label)
