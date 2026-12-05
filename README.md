@@ -109,16 +109,16 @@ for any module.
 
 ## 9. Team
 
-Built by three people and four coordinated Claude Code sessions (leader, frontend,
+Built by **Ufuk Çağdaş Köse**, **Utku Yiğit Köse** and **Ömer Faruk Ersoy**, with four coordinated Claude Code sessions (leader, frontend,
 backend, simulation) that work only through GitHub issues and reviewed pull requests. See
 [`docs/agent-protocol.md`](docs/agent-protocol.md) and [`docs/onboarding.md`](docs/onboarding.md).
 
 | Role | Module |
 |---|---|
-| Leader: planning, contracts, ADRs, reviews | `contracts/`, `docs/` |
-| Frontend | `frontend/` |
-| Backend (+ Glimmer host, fal.ai calls) | `backend/` |
-| Simulation | `simulation/` |
+| Leader: planning, contracts, ADRs, reviews (Ufuk's computer) | `contracts/`, `docs/` |
+| Frontend (Ufuk's computer) | `frontend/` |
+| Backend + Glimmer host + fal.ai calls (Ömer's computer) | `backend/` |
+| Simulation (Yiğit's computer) | `simulation/` |
 
 ## 10. License
 
