@@ -48,9 +48,15 @@
         "confidence": null
       },
       "physics": {
-        "massKg": null,
+        "massKg": 45,
         "anchored": "unknown",
-        "mobility": "static"
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.2,
+        "comHeightM": 1.05,
+        "contents": "books, full",
+        "inertiaFrom": "box",
+        "friction": 0.4
       },
       "attributes": {
         "heightFromFloorM": 0.0,
@@ -95,9 +101,15 @@
         "confidence": null
       },
       "physics": {
-        "massKg": null,
+        "massKg": 25,
         "anchored": "unknown",
-        "mobility": "static"
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.2,
+        "comHeightM": null,
+        "contents": "media devices",
+        "inertiaFrom": "box",
+        "friction": 0.5
       },
       "attributes": {
         "heightFromFloorM": 0.0,
@@ -142,9 +154,15 @@
         "confidence": null
       },
       "physics": {
-        "massKg": null,
+        "massKg": 15,
         "anchored": "unknown",
-        "mobility": "static"
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.2,
+        "comHeightM": null,
+        "contents": "empty",
+        "inertiaFrom": "box",
+        "friction": 0.5
       },
       "attributes": {
         "heightFromFloorM": 0.5,
@@ -190,9 +208,15 @@
         "confidence": null
       },
       "physics": {
-        "massKg": null,
+        "massKg": 60,
         "anchored": "unknown",
-        "mobility": "movable"
+        "mobility": "movable",
+        "massSource": "demo",
+        "massUncertainty": 0.2,
+        "comHeightM": null,
+        "contents": "empty",
+        "inertiaFrom": "box",
+        "friction": 0.6
       },
       "attributes": {
         "heightFromFloorM": 0.0,
@@ -237,9 +261,15 @@
         "confidence": null
       },
       "physics": {
-        "massKg": null,
+        "massKg": 18,
         "anchored": "unknown",
-        "mobility": "movable"
+        "mobility": "movable",
+        "massSource": "demo",
+        "massUncertainty": 0.2,
+        "comHeightM": null,
+        "contents": "empty",
+        "inertiaFrom": "box",
+        "friction": 0.5
       },
       "attributes": {
         "heightFromFloorM": 0.0,
@@ -284,9 +314,15 @@
         "confidence": null
       },
       "physics": {
-        "massKg": null,
+        "massKg": 55,
         "anchored": "unknown",
-        "mobility": "static"
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.2,
+        "comHeightM": 0.55,
+        "contents": "clothes, half",
+        "inertiaFrom": "box",
+        "friction": 0.4
       },
       "attributes": {
         "heightFromFloorM": 0.0,
@@ -331,9 +367,15 @@
         "confidence": null
       },
       "physics": {
-        "massKg": null,
+        "massKg": 0.1,
         "anchored": "yes",
-        "mobility": "static"
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.2,
+        "comHeightM": null,
+        "contents": "empty",
+        "inertiaFrom": "box",
+        "friction": 0.5
       },
       "attributes": {
         "heightFromFloorM": 0.3,

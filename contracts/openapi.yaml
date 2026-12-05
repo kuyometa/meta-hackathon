@@ -83,6 +83,11 @@ paths:
       tags: [rooms]
       operationId: saveTwin
       summary: Save the user-confirmed twin
+      description: >-
+        Confirm-objects screen (spec §5, §7.3). Edited sizes, masses, contents and anchoring carry
+        `dimensionsM.source` / `physics.massSource` = `user_confirmed`; the backend never overwrites
+        them with estimates. Saving triggers physics prep (scaling, CoACD hulls, mass/inertia, MJCF)
+        for the next run.
       requestBody:
         required: true
         content:
@@ -145,6 +150,25 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Unprocessable" }
         "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/rooms/{sessionId}/assets:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
+    get:
+      tags: [rooms]
+      operationId: getRoomAssets
+      summary: Meshes and layout for the 3D view (spec §7.3)
+      description: >-
+        Room box, openings and per-object transform, size and asset. Asset URLs point to
+        `/api/v1/assets/{assetId}` (relative to the API base); `asset.kind: primitive` means the
+        app draws the labelled box fallback. This is the `playback.meshesUrl` of a run.
+      responses:
+        "200":
+          description: Room assets
+          content:
+            application/json:
+              schema: { $ref: "schemas/room-assets.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/jobs/{jobId}:
     parameters:

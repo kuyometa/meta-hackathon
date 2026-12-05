@@ -87,6 +87,26 @@ on `obj_01` the exit stays clear.
 `source: "deterministic_demo"` are fixture values. If the engine changes, its PR updates
 these fixtures through a contract PR.
 
+## Spec v3 twin (v1.2, #49, ADR-0004)
+
+All additions are optional; v1 / v1.1 objects stay valid.
+
+- **`Object`:** `mask` (`url` or `rle`, `score`, `source`; never the photo), `collision`
+  (`method: coacd | box`, `hulls`, `url`) and, on `asset` (the spec's `mesh`), `metricScale`
+  and `triangles`. `asset.kind: primitive` is the spec's `primitive_fallback`.
+- **`physics`:** `massSource` (`glimmer_estimate | user_confirmed | demo`), `massUncertainty`
+  (relative), `comHeightM` (null = box centre), `contents` (≤ 80 characters, displayed
+  escaped), `inertiaFrom`, `friction`. `dimensionsM.source` adds `glimmer_estimate`.
+  `attributes` stays open; the backend writes `material` and `estimateSource`
+  (`glimmer | fallback`) there.
+- **Never overwrite `user_confirmed`** values with estimates (spec §8).
+- **Room analysis:** optional `modelRuns[]` (e.g. `sam3-adapter`, `glimmer-attributes`);
+  `modelRun` stays the detection run.
+- **`GET /rooms/{sessionId}/assets`** returns `room-assets` (`fixtures/room-assets.demo.json`);
+  `PUT /rooms/{sessionId}` documents confirmation and physics prep.
+- `demo-room.json` now carries demo masses, contents and friction (`massSource: demo`).
+  `physics_shake` reads only `anchored`, so the run fixtures are unchanged.
+
 ## Spec v3 run (v1.3, #50, ADR-0004)
 
 All additions are optional, so the `physics_shake` fixtures above stay valid.
