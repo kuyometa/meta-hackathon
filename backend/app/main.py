@@ -12,6 +12,7 @@ from concurrent.futures import Executor
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import runs
 from app.adapters.fal_sam import FalClient
 from app.adapters.glimmer import GlimmerAttributeModel, GlimmerClient
 from app.agent.recordings import RecordingStore
@@ -19,10 +20,11 @@ from app.api.v1 import router as v1_router
 from app.assets import AssetStore
 from app.attributes import AttributeModel
 from app.config import Settings, get_settings
-from app.contracts import DEMO_SESSION_ID, fixture, scanned_glbs
+from app.contracts import DEMO_SESSION_ID, SCANNED_ROOM, fixture, scanned_glbs
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
 from app.jobs import JobStore, default_executor
 from app.jobs.reconstruct import FalFactory, Reconstructor
+from app.poses import PoseStore
 from app.runs import RunCache
 from app.store import SessionStore
 
