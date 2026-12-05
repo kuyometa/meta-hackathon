@@ -30,6 +30,8 @@ PROVIDER = "glimmer-attributes"
 DEFAULT_TIMEOUT_S = 20.0  # spec §9: 15-25 s
 USER_CONFIRMED = "user_confirmed"
 ESTIMATED = "glimmer_estimate"
+RECONSTRUCTED = "model_estimate"  # SAM 3D sizes, metric since ADR-0005
+MASS_RATIO_LIMITS = (0.25, 4.0)
 
 Status = Literal["ok", "degraded", "mock"]
 
@@ -167,15 +169,15 @@ def _reason(exc: Exception) -> str:
 def _replaceable(section: dict[str, Any] | None, key: str, *, origin: str) -> bool:
     """Whether an estimate may write this section.
 
-    ``user_confirmed`` and ``demo`` values are never replaced. Glimmer may replace earlier
-    estimates (including reconstruction-derived ``model_estimate`` sizes, which are not
-    metric). The category fallback only fills gaps and replaces earlier estimates of its
-    own kind, so it never swaps a reconstructed or curated size for a typical one.
+    ``user_confirmed`` and ``demo`` values are never replaced, and neither are
+    reconstruction sizes (``model_estimate``): since ADR-0005 they are metric (#79).
+    Glimmer may replace earlier estimates. The category fallback only fills gaps and
+    replaces earlier estimates of its own kind.
     """
     if not section:
         return True
     current = section.get(key)
-    if current in (USER_CONFIRMED, "demo"):
+    if current in (USER_CONFIRMED, "demo", RECONSTRUCTED):
         return False
     if origin == "glimmer":
         return True
@@ -214,6 +216,25 @@ def _apply_fallback(obj: dict[str, Any]) -> bool:
     return known
 
 
+def _mass_for_kept_size(
+    kept: dict[str, Any] | None, dims: tuple[float, float, float], mass: float
+) -> float:
+    """Scale an estimated mass to a kept reconstruction size (ADR-0005: masses follow the
+    metric sizes). ``mass`` was estimated for ``dims``; the ratio of volumes is limited to
+    ``MASS_RATIO_LIMITS`` so one odd axis cannot make a 1 kg or 1 t bookshelf."""
+    if not kept or kept.get("source") != RECONSTRUCTED:
+        return mass
+    try:
+        volume = float(kept["width"]) * float(kept["height"]) * float(kept["depth"])
+    except (KeyError, TypeError, ValueError):
+        return mass
+    estimated = dims[0] * dims[1] * dims[2]
+    if volume <= 0 or estimated <= 0:
+        return mass
+    low, high = MASS_RATIO_LIMITS
+    return round(mass * min(max(volume / estimated, low), high), 1)
+
+
 def _fill(
     obj: dict[str, Any],
     *,
@@ -236,6 +257,7 @@ def _fill(
             "confidence": confidence,
         }
 
+    mass = _mass_for_kept_size(obj.get("dimensionsM"), dims, mass)
     physics = obj.get("physics") or {}
     has_mass = physics.get("massKg") is not None
     if _replaceable(physics, "massSource", origin=origin) and (

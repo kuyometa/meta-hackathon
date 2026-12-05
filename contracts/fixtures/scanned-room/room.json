@@ -1,0 +1,522 @@
+{
+  "apiVersion": "v1",
+  "sessionId": "sess_scanned_demo",
+  "room": {
+    "name": "Bedroom (scanned demo room)",
+    "dimensionsM": {
+      "source": "model_estimate",
+      "width": 4.4415,
+      "length": 4.0618,
+      "height": 2.6
+    },
+    "imageRef": null,
+    "privacy": {
+      "persistImage": false
+    }
+  },
+  "objects": [
+    {
+      "id": "obj_01",
+      "label": "bookshelf",
+      "displayName": "Bookshelf",
+      "category": "furniture",
+      "source": "sam3",
+      "confidence": 0.8871,
+      "bbox2d": {
+        "x": 0.637376,
+        "y": 0.179469,
+        "width": 0.206486,
+        "height": 0.453017
+      },
+      "transform": {
+        "position": [
+          1.639,
+          0.0,
+          -0.2929
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.8793,
+        "height": 1.5362,
+        "depth": 0.3,
+        "source": "model_estimate",
+        "confidence": 0.28
+      },
+      "physics": {
+        "massKg": 40.0,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.35,
+        "contents": "books, partly full"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_5db5a78d20199b03e1cc5b28"
+      }
+    },
+    {
+      "id": "obj_02",
+      "label": "bed",
+      "displayName": "Bed",
+      "category": "furniture",
+      "source": "sam3",
+      "confidence": 0.8603,
+      "bbox2d": {
+        "x": 0.112068,
+        "y": 0.402578,
+        "width": 0.353777,
+        "height": 0.465599
+      },
+      "transform": {
+        "position": [
+          -1.3068,
+          0.0,
+          -0.7265
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 1.2279,
+        "height": 1.0438,
+        "depth": 2.0088,
+        "source": "model_estimate",
+        "confidence": 0.57
+      },
+      "physics": {
+        "massKg": 96.5,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.4,
+        "contents": "mattress"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_d85c5a99ff8b2cfda3a7445e"
+      }
+    },
+    {
+      "id": "obj_03",
+      "label": "desk",
+      "displayName": "Desk",
+      "category": "other",
+      "source": "sam3",
+      "confidence": 0.9555,
+      "bbox2d": {
+        "x": 0.588829,
+        "y": 0.586892,
+        "width": 0.270029,
+        "height": 0.41275
+      },
+      "transform": {
+        "position": [
+          0.9519,
+          0.0,
+          0.5985
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 1.2,
+        "height": 0.75,
+        "depth": 0.7367,
+        "source": "model_estimate",
+        "confidence": 0.28
+      },
+      "physics": {
+        "massKg": 36.8,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.35,
+        "contents": "unknown"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_f581535b6faccddf34087fba"
+      }
+    },
+    {
+      "id": "obj_04",
+      "label": "office_chair",
+      "displayName": "Office chair",
+      "category": "other",
+      "source": "sam3",
+      "confidence": 0.838,
+      "bbox2d": {
+        "x": 0.575575,
+        "y": 0.512826,
+        "width": 0.168549,
+        "height": 0.487174
+      },
+      "transform": {
+        "position": [
+          0.8341,
+          0.0,
+          -0.14275
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.6705,
+        "height": 0.9801,
+        "depth": 0.6858,
+        "source": "model_estimate",
+        "confidence": 0.57
+      },
+      "physics": {
+        "massKg": 12.6,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.35,
+        "contents": "none"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_912949ba012efab4583c9e3f"
+      }
+    },
+    {
+      "id": "obj_05",
+      "label": "armchair",
+      "displayName": "Armchair",
+      "category": "furniture",
+      "source": "sam3",
+      "confidence": 0.7108,
+      "bbox2d": {
+        "x": 0.402255,
+        "y": 0.463312,
+        "width": 0.122581,
+        "height": 0.277007
+      },
+      "transform": {
+        "position": [
+          -0.1026,
+          0.0,
+          -0.9607
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.7486,
+        "height": 0.9733,
+        "depth": 0.7113,
+        "source": "model_estimate",
+        "confidence": 0.57
+      },
+      "physics": {
+        "massKg": 23.9,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.4,
+        "contents": "none"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_573a9441ae15d6c70ed1b978"
+      }
+    },
+    {
+      "id": "obj_06",
+      "label": "rug",
+      "displayName": "Rug",
+      "category": "textile",
+      "source": "sam3",
+      "confidence": 0.8922,
+      "bbox2d": {
+        "x": 0.459015,
+        "y": 0.663541,
+        "width": 0.146154,
+        "height": 0.111561
+      },
+      "transform": {
+        "position": [
+          0.3642,
+          0.0,
+          -0.8474
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.9335,
+        "height": 0.01,
+        "depth": 0.6222,
+        "source": "model_estimate",
+        "confidence": 0.28
+      },
+      "physics": {
+        "massKg": 1.5,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.5,
+        "contents": "none"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_e2d1835edaeaa0cc0d1522c6"
+      }
+    },
+    {
+      "id": "obj_07",
+      "label": "air_conditioner",
+      "displayName": "Air conditioner",
+      "category": "other",
+      "source": "sam3",
+      "confidence": 0.9383,
+      "bbox2d": {
+        "x": 0.665057,
+        "y": 0.0,
+        "width": 0.181507,
+        "height": 0.114101
+      },
+      "transform": {
+        "position": [
+          2.0995,
+          2.2663,
+          -0.0995
+        ],
+        "rotation": [
+          0.0,
+          -1.5707963267948966,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.85,
+        "height": 0.2784,
+        "depth": 0.2425,
+        "source": "model_estimate",
+        "confidence": 0.57
+      },
+      "physics": {
+        "massKg": 10.2,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.3,
+        "contents": "none"
+      },
+      "attributes": {
+        "mount": "wall",
+        "heightFromFloorM": 2.2663
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_0ae76f9bad19c74840d35eeb"
+      }
+    },
+    {
+      "id": "obj_08",
+      "label": "picture_frame",
+      "displayName": "Picture frame",
+      "category": "other",
+      "source": "sam3",
+      "confidence": 0.8437,
+      "bbox2d": {
+        "x": 0.874339,
+        "y": 0.0,
+        "width": 0.078758,
+        "height": 0.186463
+      },
+      "transform": {
+        "position": [
+          1.2647,
+          1.6015,
+          2.02245
+        ],
+        "rotation": [
+          0.0,
+          3.141592653589793,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.3532,
+        "height": 0.3513,
+        "depth": 0.0169,
+        "source": "model_estimate",
+        "confidence": 0.57
+      },
+      "physics": {
+        "massKg": 0.6,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.5,
+        "contents": "none"
+      },
+      "attributes": {
+        "mount": "wall",
+        "heightFromFloorM": 1.6015
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_22c3b6a7dea41c5885d26f98"
+      }
+    },
+    {
+      "id": "obj_09",
+      "label": "curtain",
+      "displayName": "Curtain",
+      "category": "textile",
+      "source": "sam3",
+      "confidence": 0.882,
+      "bbox2d": {
+        "x": 0.429082,
+        "y": 0.0,
+        "width": 0.235475,
+        "height": 0.629227
+      },
+      "transform": {
+        "position": [
+          0.3431,
+          0.2296,
+          -2.0059
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 1.8094,
+        "height": 2.3704,
+        "depth": 0.05,
+        "source": "model_estimate",
+        "confidence": 0.28
+      },
+      "physics": {
+        "massKg": 3.8,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "demo",
+        "massUncertainty": 0.5,
+        "contents": "none"
+      },
+      "attributes": {
+        "mount": "wall",
+        "heightFromFloorM": 0.2296
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_7a41d5e8a0388a31e8d9888b"
+      }
+    }
+  ],
+  "openings": [
+    {
+      "id": "door_01",
+      "kind": "door",
+      "position": [
+        1.0743,
+        0.0,
+        2.0309
+      ],
+      "widthM": 1.0293,
+      "heightM": 2.0
+    }
+  ],
+  "provenance": {
+    "pipelineSource": "live",
+    "createdAt": "2026-12-05T12:18:53Z"
+  }
+}

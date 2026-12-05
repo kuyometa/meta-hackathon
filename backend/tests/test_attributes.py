@@ -269,16 +269,36 @@ def sized(source: str) -> dict:
 def test_fallback_never_replaces_a_size_it_did_not_make(source: str) -> None:
     out = estimate([sized(source)]).objects[0]
     assert out["dimensionsM"]["width"] == 0.75 and out["dimensionsM"]["source"] == source
-    assert out["physics"]["massKg"] == PRIORS["bookshelf"].mass_kg  # the gap is filled
+    assert out["physics"]["massKg"] is not None  # the gap is filled
 
 
-def test_glimmer_replaces_reconstruction_sizes_but_not_demo_sizes() -> None:
+def test_nobody_replaces_metric_reconstruction_or_demo_sizes() -> None:
+    """ADR-0005 (#79): reconstruction sizes are metric now, so Glimmer keeps them too."""
     reply = {"objects": [good("obj_01")]}
-    from_3d = estimate([sized("model_estimate")], model=FakeGlimmer(reply)).objects[0]
-    assert from_3d["dimensionsM"]["width"] == 0.9
-    assert from_3d["dimensionsM"]["source"] == "glimmer_estimate"
-    demo = estimate([sized("demo")], model=FakeGlimmer(reply)).objects[0]
-    assert demo["dimensionsM"]["width"] == 0.75 and demo["dimensionsM"]["source"] == "demo"
+    for source in ("model_estimate", "demo"):
+        out = estimate([sized(source)], model=FakeGlimmer(reply)).objects[0]
+        assert out["dimensionsM"]["width"] == 0.75 and out["dimensionsM"]["source"] == source
+
+
+def test_mass_follows_a_kept_reconstruction_size() -> None:
+    obj = sized("model_estimate")  # 0.75 x 1.7 x 0.32 m
+    d = obj["dimensionsM"]
+    prior = PRIORS["bookshelf"]
+    ratio = (d["width"] * d["height"] * d["depth"]) / (prior.width * prior.height * prior.depth)
+    out = estimate([obj]).objects[0]
+    assert out["physics"]["massKg"] == round(prior.mass_kg * ratio, 1)
+    # Glimmer's mass is scaled by the same rule (from its own size to the kept one).
+    reply = {"objects": [good("obj_01")]}  # 60 kg for 0.9 x 2.0 x 0.35 m
+    out = estimate([sized("model_estimate")], model=FakeGlimmer(reply)).objects[0]
+    own = 0.9 * 2.0 * 0.35
+    assert out["physics"]["massKg"] == round(60 * (d["width"] * d["height"] * d["depth"]) / own, 1)
+
+
+def test_mass_ratio_is_limited() -> None:
+    obj = sized("model_estimate")
+    obj["dimensionsM"].update(width=5.0, height=5.0, depth=5.0)
+    out = estimate([obj]).objects[0]
+    assert out["physics"]["massKg"] == PRIORS["bookshelf"].mass_kg * 4
 
 
 def test_demo_mass_is_kept() -> None:
