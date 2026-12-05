@@ -5,7 +5,15 @@ import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { RoomSession } from '../../api/types';
 import { ScanFlow, scanCopy } from '../../components/scan/ScanFlow';
+import { pickerCopy, pickPhoto } from '../../components/scan/photoPicker';
 import { PRIVACY_LINE } from '../../components/scan/scanSteps';
+
+jest.mock('../../components/scan/photoPicker', () => ({
+  ...jest.requireActual('../../components/scan/photoPicker'),
+  pickPhoto: jest.fn(),
+}));
+const pick = pickPhoto as jest.MockedFunction<typeof pickPhoto>;
+const PHOTO = { kind: 'photo' as const, uri: 'file:///tmp/room.jpg', width: 1600, height: 1200 };
 
 async function setup(api = new MockSafeTwinApi()) {
   const done: RoomSession[] = [];
@@ -14,11 +22,57 @@ async function setup(api = new MockSafeTwinApi()) {
 }
 
 describe('Scan (mock API)', () => {
-  it('explains the flow, the privacy rule and the disabled camera', async () => {
+  beforeEach(() => pick.mockReset());
+
+  it('explains the flow and the privacy rule, offers camera, gallery and the demo room', async () => {
     await setup();
     expect(screen.getByText(scanCopy.how)).toBeOnTheScreen();
     expect(screen.getByText(PRIVACY_LINE)).toBeOnTheScreen();
-    expect(screen.getByLabelText(scanCopy.camera)).toBeDisabled();
+    expect(screen.getByRole('button', { name: pickerCopy.camera })).toBeEnabled();
+    expect(screen.getByRole('button', { name: pickerCopy.library })).toBeEnabled();
+    expect(screen.getByRole('button', { name: scanCopy.useDemo })).toBeEnabled();
+  });
+
+  it.each([
+    ['camera', pickerCopy.camera],
+    ['library', pickerCopy.library],
+  ] as const)('%s: the photo goes to analyzeRoom, then reconstruct → Confirm; mock mode says so', async (src, label) => {
+    pick.mockResolvedValue(PHOTO);
+    const api = new MockSafeTwinApi();
+    const analyze = jest.spyOn(api, 'analyzeRoom');
+    const { done } = await setup(api);
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(pick).toHaveBeenCalledWith(src);
+    expect(analyze).toHaveBeenCalledWith({ imageUri: PHOTO.uri });
+    expect(screen.getByLabelText('Your room photo')).toBeOnTheScreen();
+    expect(screen.getByText(/1600 × 1200/)).toBeOnTheScreen();
+    expect(screen.getByText('Demo mode: your photo was not analysed; showing the demo room.')).toBeOnTheScreen();
+    expect(screen.getByText(PRIVACY_LINE)).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: scanCopy.check }));
+    expect(done).toHaveLength(1);
+  });
+
+  it('a camera denial explains and keeps the demo room', async () => {
+    pick.mockResolvedValue({ kind: 'denied', source: 'camera' });
+    const api = new MockSafeTwinApi();
+    const analyze = jest.spyOn(api, 'analyzeRoom');
+    await setup(api);
+    await fireEvent.press(screen.getByRole('button', { name: pickerCopy.camera }));
+    expect(screen.getByText(pickerCopy.denied)).toBeOnTheScreen();
+    expect(analyze).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    expect(analyze).toHaveBeenCalledWith({ useDemo: true });
+  });
+
+  it('a cancel does nothing', async () => {
+    pick.mockResolvedValue({ kind: 'cancel' });
+    const api = new MockSafeTwinApi();
+    const analyze = jest.spyOn(api, 'analyzeRoom');
+    await setup(api);
+    await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    expect(analyze).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('scan-progress')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('demo room → steps with source badges → boxes become 3D → Check the objects', async () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
@@ -8,13 +8,13 @@ import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens'
 import { useTheme } from '../../theme/useTheme';
 import { SourceBadge } from '../badges';
 import { Chip } from '../confirm/Chip';
+import { pickerCopy, pickPhoto, type PhotoSource } from './photoPicker';
 import { PRIVACY_LINE, scanErrorKind, scanErrorText, stepViews, type ScanErrorKind } from './scanSteps';
 
 export const scanCopy = {
   title: 'Scan a room',
-  how: 'One photo → objects → a 3D room → you check the objects.',
+  how: 'One photo of your room → objects → a 3D room → you check the objects.',
   useDemo: 'Use the demo room',
-  camera: 'Scan with camera (coming soon)',
   check: 'Check the objects',
   retry: 'Try again',
   offlineDemo: 'Use the offline demo',
@@ -40,15 +40,18 @@ export function ScanFlow({
   const [twin, setTwin] = useState<RoomSession | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ kind: ScanErrorKind; text: string } | null>(null);
+  const [photo, setPhoto] = useState<{ uri: string; width: number; height: number } | null>(null);
+  const [denied, setDenied] = useState(false);
 
-  const start = async (client: SafeTwinApi = api) => {
+  /** With `imageUri` the photo is analysed; without it, the demo room. */
+  const start = async (client: SafeTwinApi = api, imageUri?: string) => {
     setBusy(true);
     setError(null);
     setAnalysis(null);
     setJob(null);
     setTwin(null);
     try {
-      const a = await client.analyzeRoom({ useDemo: true });
+      const a = await client.analyzeRoom(imageUri ? { imageUri } : { useDemo: true });
       setAnalysis(a);
       const t = await client.reconstructObjects({ sessionId: a.sessionId, onProgress: setJob });
       setTwin(t);
@@ -58,6 +61,29 @@ export function ScanFlow({
     } finally {
       setBusy(false);
     }
+  };
+
+  const useDemo = () => {
+    setPhoto(null);
+    return start();
+  };
+
+  const pick = async (source: PhotoSource) => {
+    setDenied(false);
+    let r;
+    try {
+      r = await pickPhoto(source);
+    } catch (e) {
+      setError({ kind: 'other', text: `Could not open the ${source === 'camera' ? 'camera' : 'gallery'}: ${String((e as Error)?.message ?? e)}` });
+      return;
+    }
+    if (r.kind === 'cancel') return;
+    if (r.kind === 'denied') {
+      setDenied(true);
+      return;
+    }
+    setPhoto(r);
+    await start(api, r.uri);
   };
 
   // Once the twin is back, every step is done (the last job poll may lag behind).
@@ -71,24 +97,47 @@ export function ScanFlow({
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[typography.body, { color: colors.text }]}>{scanCopy.how}</Text>
         <Text style={[typography.caption, { color: colors.textMuted }]}>{PRIVACY_LINE}</Text>
+        <Text style={[typography.caption, { color: colors.textMuted }]}>{pickerCopy.tip}</Text>
+        <View style={styles.pair}>
+          {(['camera', 'library'] as const).map((src) => (
+            <Pressable
+              key={src}
+              accessibilityRole="button"
+              accessibilityState={{ busy, disabled: busy }}
+              disabled={busy}
+              onPress={() => pick(src)}
+              style={[styles.primary, styles.half, { backgroundColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+            >
+              <Text style={[typography.headline, { color: colors.onPrimary }]}>{pickerCopy[src]}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy, disabled: busy }}
           disabled={busy}
-          onPress={() => start()}
-          style={[styles.primary, { backgroundColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
+          onPress={useDemo}
+          style={[styles.secondary, { borderColor: colors.primary, opacity: busy ? 0.7 : 1 }]}
         >
-          <Text style={[typography.headline, { color: colors.onPrimary }]}>{scanCopy.useDemo}</Text>
+          <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>{scanCopy.useDemo}</Text>
         </Pressable>
-        <View
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel={scanCopy.camera}
-          accessibilityState={{ disabled: true }}
-          style={[styles.secondary, { borderColor: colors.border }]}
-        >
-          <Text style={[typography.body, { color: colors.textMuted }]}>{scanCopy.camera}</Text>
-        </View>
+        {denied ? (
+          <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
+            {pickerCopy.denied}
+          </Text>
+        ) : null}
+        {photo ? (
+          <View style={styles.photoRow}>
+            <Image
+              source={{ uri: photo.uri }}
+              accessibilityLabel="Your room photo"
+              style={[styles.thumb, { borderColor: colors.border }]}
+            />
+            <Text style={[typography.caption, styles.grow, { color: colors.textMuted }]}>
+              {`Your photo, ${photo.width} × ${photo.height}. It is only used for this scan.`}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {steps ? (
@@ -137,15 +186,18 @@ export function ScanFlow({
           </Text>
           <View style={styles.objects}>
             {error.kind === 'no_photo' ? (
-              <Chip role="button" label={scanCopy.useDemo} selected={false} onPress={() => start()} />
+              <Chip role="button" label={scanCopy.useDemo} selected={false} onPress={useDemo} />
             ) : (
               <>
-                <Chip role="button" label={scanCopy.retry} selected={false} onPress={() => start()} />
+                <Chip role="button" label={scanCopy.retry} selected={false} onPress={() => start(api, photo?.uri)} />
                 <Chip
                   role="button"
                   label={scanCopy.offlineDemo}
                   selected={false}
-                  onPress={() => start(new MockSafeTwinApi())}
+                  onPress={() => {
+                    setPhoto(null);
+                    start(new MockSafeTwinApi());
+                  }}
                 />
               </>
             )}
@@ -170,7 +222,12 @@ const styles = StyleSheet.create({
   block: { gap: spacing.sm },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   primary: { minHeight: minTouchTarget + 4, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  secondary: { minHeight: minTouchTarget, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  secondary: { minHeight: minTouchTarget, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pair: { flexDirection: 'row', gap: spacing.sm },
+  half: { flex: 1, paddingHorizontal: spacing.sm },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  thumb: { width: 72, height: 72, borderRadius: radius.md, borderWidth: 1 },
+  grow: { flexGrow: 1, flexShrink: 1 },
   step: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, minHeight: 32 },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6 },

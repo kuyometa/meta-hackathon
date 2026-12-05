@@ -22,7 +22,15 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "SafeTwin uses the camera to photograph your room and build a 3D safety model of it.",
+          "photosPermission": "SafeTwin uses a photo of your room to build a 3D safety model of it.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }
