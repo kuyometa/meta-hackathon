@@ -1,0 +1,30 @@
+{
+  "apiVersion": "v1",
+  "sessionId": "sess_f6b4808161c6daf2",
+  "profile": {},
+  "scenario": {
+    "id": "shake_training_mmi8_v1",
+    "label": "Severe training shake",
+    "durationSec": 5,
+    "groundMotion": {
+      "type": "synthetic_sine",
+      "amplitudeM": 0.159,
+      "frequencyHz": 0.75,
+      "seed": 42
+    },
+    "motion": {
+      "type": "synthetic_floor",
+      "peakFloorAccelG": 0.36,
+      "frequencyHz": 0.75,
+      "azimuthDeg": 40,
+      "seed": 42,
+      "record": null
+    }
+  },
+  "interventions": [
+    {
+      "type": "anchor_assumed",
+      "objectId": "obj_01"
+    }
+  ]
+}

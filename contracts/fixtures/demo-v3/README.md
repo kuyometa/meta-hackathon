@@ -48,6 +48,26 @@ furniture along the window wall 0.8–1.6 m in front of it.
 
 Room: 4.12 × 3.01 × 2.6 m.
 
+## Intensity levels (#153): the app's slider
+
+Five stops, all recorded on this twin with the same meshes and fixes; `levels.json` is the
+index for the frontend (files, runIds, labels). `physics_mujoco` drives each with the
+request's `scenario.motion` (`synthetic_floor`, 0.75 Hz, azimuth 40°, seed 42); the
+`groundMotion` next to it is the same peak for the fallback engine. Not tuned: this is what
+happens.
+
+| stop | peak floor accel. (MMI, Wald et al. 1999) | files | baseline | anchor-bookshelf | fixed |
+|---|---|---|---|---|---|
+| Moderate | 0.06 g (V) | `*.mmi5.*` | one chair wobbles (1 low); door clear; verifier agrees | 1 low | 1 low |
+| Strong | 0.13 g (VI) | `*.mmi6.*` | one chair wobbles (1 low); door clear; verifier agrees | 1 low | 1 low |
+| Very strong | 0.25 g (VII) | `*.mmi7.*` | wobbles, the skateboard slides (3 low); door clear; verifier agrees | 1 low | 1 low |
+| Severe | 0.36 g (VIII) | `*.mmi8.*` | **the skateboard falls** onto the desk (medium); the bookshelf wobbles, doesn't tip (verifier *uncertain*); door clear | 2 low | 1 low |
+| Violent | 0.8 g (IX) | `*.strong.*` (below) | **the bookshelf tips** (verifier agrees), door blocked | door clear | door clear (the wooden chair tips) |
+
+The Violent stop is the Strong set: its scenario keeps the module preset's id and label
+("Strong training shake", the same words as the 0.13 g stop), since relabelling would
+change its runIds. Match by scenario id; the app shows "Violent".
+
 ## Runs (Strong: `shake_training_strong_v1`; `physics_mujoco` drives it at 0.8 g peak floor acceleration, 0.75 Hz, azimuth 40°, seed 42)
 
 The scenario's `groundMotion` (0.04 m, 1.5 Hz) only drives the fallback engine
@@ -81,6 +101,10 @@ displacement; checked in the poses' floor track). That is about MMI IX.
   turned bed) let the desk slide into the zone in the anchored run, so the margin was
   raised (#152). Under Strong a re-run on another machine can still differ in details
   (#149): serve these cached runs, don't recompute them.
+- **The Violent baseline's door blockage is machine-sensitive** (#156): the desk reaches the
+  door's zone at 3.64 s here (Computer 1); a re-run on Computer 3 (macOS arm64) gave the
+  same runId and the same tip (2.332 s, verifier agrees) but the desk stayed out of the
+  zone. Say "can block the exit", not "will". Both fix runs are clear on both machines.
 - **Masses are the backend's category priors** (no model), e.g. bookshelf 45 kg;
   `attributes.estimateSource: fallback` on every object says so.
 - **Strong is sensitive:** small changes in the twin move the outcome. The runs here are

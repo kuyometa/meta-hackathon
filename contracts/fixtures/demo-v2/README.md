@@ -23,7 +23,7 @@ training shake with their playback, two before/after comparisons and the SAM 3D 
 - **Collision:** CoACD with a 180 s budget per mesh (`OFFLINE_BUDGET_S`). Every mesh has
   convex hulls; none fell back to a box.
 
-## Runs (Strong: `shake_training_strong_v1`, 0.04 m, 1.5 Hz, seed 42)
+## Runs (Strong: `shake_training_strong_v1`; `physics_mujoco` drives it at 0.8 g peak floor acceleration, 0.75 Hz, azimuth 40°, seed 42; the 0.04 m / 1.5 Hz `groundMotion` only drives the fallback `physics_shake`, #153)
 
 | run | interventions | result |
 |---|---|---|
