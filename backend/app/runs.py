@@ -70,17 +70,38 @@ def run(
     twin: dict[str, Any],
     request: dict[str, Any],
     engine: str | None = None,
+    extras: dict[str, Any] | None = None,
+    poses: Any = None,
 ) -> dict[str, Any]:
+    """``extras``: ``meshes`` / ``cache_dir`` for ``physics_mujoco``; ``poses``: a
+    :class:`~app.poses.PoseStore` that keeps the run's keyframes (served after restarts)."""
     key = RunCache.key(module_id, twin, request, engine)
     hit = cache.get(key)
     if hit is not None:
         if hit.get("source") == "engine":
             hit["source"] = CACHED
         return hit
-    result = simulation.run_module(module_id, twin, request, engine)
+    result = simulation.run_module(module_id, twin, request, engine, extras)
+    if poses is not None:
+        poses.keep(result)
     if result.get("source") == "engine":  # fixtures stay deterministic_demo
         cache.put(key, result)
     return result
+
+
+def seed(
+    cache: RunCache,
+    module_id: str,
+    twin: dict[str, Any],
+    request: dict[str, Any],
+    result: dict[str, Any],
+    engines: list[str | None],
+) -> None:
+    """Put a pre-computed engine result (e.g. #98's scanned-room runs) in the cache for
+    every engine setting that would produce it. It is served as ``cached_run``."""
+    stored = {**copy.deepcopy(result), "source": CACHED}
+    for engine in engines:
+        cache.put(RunCache.key(module_id, twin, request, engine), stored)
 
 
 def compare(
@@ -90,14 +111,16 @@ def compare(
     request: dict[str, Any],
     names: dict[str, str] | None = None,
     engine: str | None = None,
+    extras: dict[str, Any] | None = None,
+    poses: Any = None,
 ) -> dict[str, Any]:
     if not request.get("interventions"):
         raise ApiError(422, "UNPROCESSABLE", "Choose at least one fix to compare.")
     if not simulation.available():
         return _fixture_compare(module_id, request)
 
-    baseline = run(cache, module_id, twin, {**request, "interventions": []}, engine)
-    after = run(cache, module_id, twin, request, engine)
+    baseline = run(cache, module_id, twin, {**request, "interventions": []}, engine, extras, poses)
+    after = run(cache, module_id, twin, request, engine, extras, poses)
     return {
         "apiVersion": "v1",
         "moduleId": module_id,
