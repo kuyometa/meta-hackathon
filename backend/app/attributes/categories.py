@@ -86,6 +86,7 @@ ALIASES: dict[str, str] = {
     "painting": "picture_frame",
     "floor_lamp": "lamp",
     "wooden_chair": "chair",
+    "sliding_wardrobe": "wardrobe",
     "vacuum": "vacuum_cleaner",
 }
 

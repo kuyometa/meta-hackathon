@@ -46,11 +46,20 @@ class Counting:
         self.reconstruct_calls = 0
         self.reconstruct_masks = 0
 
+    max_calls: int | None = None  # --max-calls: refuse beyond this many paid calls
+
+    def _spend(self) -> None:
+        done = self.detect_calls + self.reconstruct_calls
+        if self.max_calls is not None and done >= self.max_calls:
+            raise RuntimeError("REFUSED: --max-calls reached")
+
     def detect(self, image_uri: str, prompt: str) -> dict[str, Any]:
+        self._spend()
         self.detect_calls += 1
         return self._inner.detect(image_uri, prompt)
 
     def reconstruct(self, image_uri: str, mask_urls: list[str]) -> dict[str, Any]:
+        self._spend()
         self.reconstruct_calls += 1
         self.reconstruct_masks += len(mask_urls)
         return self._inner.reconstruct(image_uri, mask_urls)
@@ -124,6 +133,11 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="fake fal: no key, no cost")
     ap.add_argument("--yes", action="store_true", help="confirm the paid run")
     ap.add_argument("--replay", action="store_true", help="rebuild from the cache only, $0")
+    ap.add_argument(
+        "--extra", action="append", default=[], metavar="VIEW=p1,p2",
+        help="more prompts for one view (e.g. view-c-corner=closet,sliding wardrobe)",
+    )  # fmt: skip
+    ap.add_argument("--max-calls", type=int, help="refuse beyond this many fal model calls")
     args = ap.parse_args()
 
     data_dir = Path(args.data_dir).resolve()
@@ -165,7 +179,8 @@ def main() -> int:
             return 2
         real = FalClient(settings.fal_key.get_secret_value(), timeout_s=1200.0, detector="sam31")
         counter = Counting(real)
-    client = TestClient(create_app(settings, fal_factory=lambda: counter))
+    counter.max_calls = args.max_calls
+    extra = {k: v.split(",") for k, v in (e.split("=", 1) for e in args.extra)}
 
     report: dict[str, Any] = {"prompts": PROMPTS, "views": []}
     for photo in photos:
@@ -173,6 +188,9 @@ def main() -> int:
         view = photo.stem
         before = (counter.detect_calls, counter.reconstruct_calls, counter.reconstruct_masks)
         started = time.monotonic()
+        prompts = [*PROMPTS[:-2], *extra.get(view, []), *PROMPTS[-2:]]  # openings last
+        view_settings = settings.model_copy(update={"reconstruct_prompts": prompts})
+        client = TestClient(create_app(view_settings, fal_factory=lambda: counter))
         mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         r = client.post(f"{API}/rooms/analyze", files={"image": (f"{view}.jpg", data, mime)})
         r.raise_for_status()
