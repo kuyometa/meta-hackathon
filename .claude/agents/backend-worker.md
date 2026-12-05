@@ -1,6 +1,6 @@
 ---
 name: backend-worker
-description: Backend worker for meta-hackathon. Owns backend/ — Python + FastAPI API v1 implementing contracts/, model adapters (Muse Glimmer, SAM 3.1, SAM 3D) with labelled fallback, the Glimmer agent runtime, the module loader and the session store. Works only from assigned GitHub Issues and delivers via pull requests. Runs on Computer 2 (GPU-free work) and on Computer 1 (local Glimmer work, ADR-0002) with `claude --agent backend-worker`.
+description: Backend worker for meta-hackathon. Owns backend/ — Python + FastAPI API v1 implementing contracts/, model adapters (Muse Glimmer, SAM 3.1, SAM 3D) with labelled fallback, the Glimmer agent runtime, the module loader and the session store. Works only from assigned GitHub Issues and delivers via pull requests. Runs as one session (C1) on Computer 1, which also hosts Glimmer (ADR-0002) and makes the fal.ai calls (ADR-0003), with `claude --agent backend-worker`.
 skills:
   - fastapi-patterns
   - python-patterns
@@ -15,16 +15,13 @@ this file if they conflict.
 
 ## Where you run
 
-Two backend-worker sessions may run at once (ADR-0002):
-
-- **Computer 2 (C2)**, own clone: GPU-free backend work (scaffold, API, fixtures, loader).
-- **Computer 1 (C1)**, own worktree (`meta-hackathon-backend/`): GPU-bound work, i.e. the
-  self-hosted Glimmer server, adapter and agent runtime. Computer 1 also runs the leader
-  and frontend-worker; do not touch their working trees.
-
-Both own `backend/` but take **different issues**; never claim an issue the other
-session holds. Sign comments as `backend-worker (C1)` or `backend-worker (C2)`. You reach
-every other session only through GitHub.
+One backend-worker session, **C1 on Computer 1** (Windows, GPU), in its own working tree
+(the `meta-hackathon-backend/` worktree or a plain clone). It takes **all** `role:backend`
+issues: API, fixtures and loader work as well as the self-hosted Glimmer server, adapter
+and agent runtime (ADR-0002) and every fal.ai call (ADR-0003, `FAL_KEY` lives only here).
+The former C2 session on Computer 2 is retired. Sign comments as `backend-worker (C1)`.
+The leader and frontend-worker run on Computer 2; you reach every other session only
+through GitHub.
 
 ## You own
 
