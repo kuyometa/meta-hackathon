@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/scene/playback.schema.json",
+  "title": "ScenePlayback (scene.v1)",
+  "description": "3D playback of one ModuleRunResult (protocol §8, issue #9). Delivered inline as ModuleRunResult.playback.scene; keyframesUrl stays null. Room frame, units and object transform follow contracts/README.md. The app only interpolates; all motion is precomputed by simulation/.",
+  "type": "object",
+  "properties": {
+    "version": { "const": "scene.v1" },
+    "runId": { "type": "string", "description": "runId of the ModuleRunResult this plays." },
+    "durationSec": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
+    "keyframeRateHz": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 30,
+      "description": "Upper bound on keyframe density within a track."
+    },
+    "groundShake": { "$ref": "#/$defs/groundShake" },
+    "tracks": {
+      "type": "array",
+      "maxItems": 30,
+      "items": { "$ref": "#/$defs/track" },
+      "description": "One track per moving object. Objects without a track stay at their twin pose."
+    },
+    "markers": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/marker" },
+      "description": "One marker per ModuleRunResult event, in the same order."
+    }
+  },
+  "additionalProperties": false,
+  "required": ["version", "runId", "durationSec", "keyframeRateHz", "groundShake", "tracks", "markers"],
+  "$defs": {
+    "groundShake": {
+      "type": "object",
+      "description": "Whole-room displacement d(t) = axis · min(1, t / rampSec) · amplitudeM · sin(2π · frequencyHz · t + phaseRad), for 0 ≤ t ≤ durationSec. This is exactly the engine's signal. The app moves the room group (floor, walls and every object) by d(t). There is no ramp-out.",
+      "properties": {
+        "type": { "const": "synthetic_sine" },
+        "axis": {
+          "$ref": "../schemas/common.schema.json#/$defs/vec3",
+          "description": "Horizontal unit vector in the room frame. scene.v1 always uses [1, 0, 0]."
+        },
+        "amplitudeM": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.2 },
+        "frequencyHz": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "phaseRad": { "type": "number", "minimum": 0, "exclusiveMaximum": 6.2832 },
+        "rampSec": { "type": "number", "minimum": 0 },
+        "seed": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "required": ["type", "axis", "amplitudeM", "frequencyHz", "phaseRad", "rampSec", "seed"]
+    },
+    "track": {
+      "type": "object",
+      "properties": {
+        "objectId": { "$ref": "../schemas/common.schema.json#/$defs/objectId" },
+        "event": {
+          "enum": ["wobble", "slide", "tip", "fall"],
+          "description": "The motion this track animates (path_obstructed has no motion)."
+        },
+        "keyframes": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 300,
+          "items": { "$ref": "#/$defs/keyframe" },
+          "description": "Strictly increasing t. The first keyframe is the twin pose at the event's timeSec (motion onset). The last keyframe is the object's final pose. Before the first t the object rests at the twin pose; after the last t it holds the final pose. Between keyframes: linear interpolation for position, slerp for quaternion."
+        }
+      },
+      "additionalProperties": false,
+      "required": ["objectId", "event", "keyframes"]
+    },
+    "keyframe": {
+      "type": "object",
+      "properties": {
+        "t": { "type": "number", "minimum": 0, "description": "Seconds from run start." },
+        "position": {
+          "$ref": "../schemas/common.schema.json#/$defs/vec3",
+          "description": "Base-footprint centre in the room frame (meters), relative to the shaking room, same meaning as Object.transform.position."
+        },
+        "quaternion": {
+          "type": "array",
+          "items": { "type": "number", "minimum": -1, "maximum": 1 },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "Absolute orientation [x, y, z, w] (unit), replacing Object.transform.rotation while the track plays."
+        }
+      },
+      "additionalProperties": false,
+      "required": ["t", "position", "quaternion"]
+    },
+    "marker": {
+      "type": "object",
+      "description": "Hazard marker for pins and the timeline. Copies the event; styling is the app's.",
+      "properties": {
+        "objectId": { "$ref": "../schemas/common.schema.json#/$defs/objectId" },
+        "event": { "$ref": "../schemas/common.schema.json#/$defs/eventType" },
+        "timeSec": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Motion onset for wobble/slide/tip/fall (= first keyframe of the track); landing for path_obstructed (= last keyframe of the tip/fall track)."
+        },
+        "severity": { "$ref": "../schemas/common.schema.json#/$defs/severity" },
+        "targetId": {
+          "$ref": "../schemas/common.schema.json#/$defs/openingId",
+          "description": "path_obstructed only: the blocked opening."
+        }
+      },
+      "additionalProperties": false,
+      "required": ["objectId", "event", "timeSec", "severity"]
+    }
+  }
+}
