@@ -92,14 +92,14 @@ describe('doorFromTap (room 4 × 5 m)', () => {
 describe('Rotate 90° (#114)', () => {
   const byId = (t: RoomSession, id: string) => t.objects.find((o) => o.id === id)!;
 
-  it('adds π/2 to the yaw, swaps width and depth, marks the size user_confirmed', () => {
+  it('adds π/2 to the yaw, keeps width and depth (object frame), marks the size user_confirmed', () => {
     const before = room();
     const tv = byId(before, 'obj_02'); // TV stand, yaw 0
     const after = applyEdit(before, 'obj_02', { rotateQuarter: true });
     const o = byId(after, 'obj_02');
     expect(o.transform.rotation[1]).toBeCloseTo(Math.PI / 2);
-    expect(o.dimensionsM.width).toBe(tv.dimensionsM.depth);
-    expect(o.dimensionsM.depth).toBe(tv.dimensionsM.width);
+    expect(o.dimensionsM.width).toBe(tv.dimensionsM.width);
+    expect(o.dimensionsM.depth).toBe(tv.dimensionsM.depth);
     expect(o.dimensionsM.height).toBe(tv.dimensionsM.height);
     expect(o.dimensionsM.source).toBe('user_confirmed');
     expect(o.transform.position).toEqual(tv.transform.position);

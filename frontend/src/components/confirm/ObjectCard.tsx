@@ -102,13 +102,6 @@ export function ObjectCard({
     setOpen(false);
   };
 
-  const rotate = () => {
-    // Width and depth swap with the turn; keep the fields in step.
-    setW(dp);
-    setDp(w);
-    onEdit({ rotateQuarter: true });
-  };
-
   return (
     <View
       testID={`object-${object.id}`}
@@ -175,7 +168,7 @@ export function ObjectCard({
               accessibilityRole="button"
               accessibilityLabel={`Rotate ${object.displayName} 90°`}
               accessibilityHint="Turns it a quarter turn if it faces the wrong way"
-              onPress={rotate}
+              onPress={() => onEdit({ rotateQuarter: true })}
               style={[styles.button, { borderColor: colors.primary }]}
             >
               <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>Rotate 90°</Text>

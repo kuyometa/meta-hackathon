@@ -116,10 +116,8 @@ export function applyEdit(twin: RoomSession, objectId: string, edit: ObjectEdit)
       let transform = o.transform;
       if (edit.rotateQuarter && canRotate(o)) {
         const [rx, ry, rz] = o.transform.rotation;
+        // Sizes stay in the object's own frame (contracts README): only the yaw turns.
         transform = { ...o.transform, rotation: [rx, wrapAngle(ry + Math.PI / 2), rz] };
-        const { width, depth } = dimensionsM;
-        dimensionsM.width = depth;
-        dimensionsM.depth = width;
         dimensionsM.source = 'user_confirmed';
         dimensionsM.confidence = null;
       }

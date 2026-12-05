@@ -46,7 +46,7 @@ export function RoomPlan({
 
   return (
     <View style={styles.wrap}>
-      <View onLayout={onLayout} style={styles.measure}>
+      <View testID="room-plan-area" onLayout={onLayout} style={styles.measure}>
         {s > 0 ? (
           <Pressable
             testID="room-plan"
@@ -65,6 +65,7 @@ export function RoomPlan({
               return (
                 <View
                   key={o.id}
+                  testID={`plan-${o.id}`}
                   pointerEvents="none"
                   style={[
                     styles.object,
