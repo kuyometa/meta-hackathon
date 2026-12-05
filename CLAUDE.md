@@ -1,20 +1,29 @@
 # meta-hackathon — Shared Project Instructions
 
-AI-powered earthquake simulation and spatial risk analysis application built on
-**Muse Glimmer**, **SAM 3.1** (segmentation) and **SAM 3D** (3D reconstruction).
+**SafeTwin AI**: a mobile home-safety app for injury prevention (case A2: Health &
+Wellbeing). Scan a room → user-confirmed digital twin → on-device 3D → pluggable Safety
+Modules (Earthquake is P0) → AI agent recommendations → fix and compare. Built on
+**Muse Glimmer** (agent), **SAM 3.1** (detection) and **SAM 3D** (hero-object meshes).
+
+**Source of truth for scope, stack and contracts:**
+[`docs/spec/SafeTwin-AI-Project-Specification.md`](docs/spec/SafeTwin-AI-Project-Specification.md)
+(with [`roadmap.md`](docs/spec/roadmap.md) and the [team guide](docs/spec/SafeTwin-AI-Team-Guide.md)).
+How the spec maps onto our folders and roles: [ADR-0001](docs/adr/0001-stack-and-module-ownership.md).
+Deadline: **Dec 6, 13:00** (submission). Build only the spec's P0 list unless an issue says otherwise.
 
 This file is loaded by every Claude Code session on every team computer. Keep it short;
 the full collaboration rules live in [`docs/agent-protocol.md`](docs/agent-protocol.md).
 
 ## Status
 
-- **Phase: setup.** No application code exists yet. Do not scaffold or implement
-  application modules until the leader opens an issue that asks for it.
-- **Initial stack (accepted, pending final architecture approval):** React + TypeScript
-  for `frontend/`, Python + FastAPI for `backend/`, Python for `simulation/`. The leader
-  records this as ADR-0001; it becomes final once a human approves it and it is merged.
-- **Muse Glimmer is provisional.** Its API capabilities are not verified yet. Nothing may
-  depend on it until a verification spike is done and an ADR is merged (protocol §9).
+- **Phase: build (hackathon).** Implement only what an assigned issue asks for.
+- **Stack (spec §6, ADR-0001):** Expo + React Native + TypeScript mobile app with
+  `@react-three/fiber/native` + `expo-gl` in `frontend/` (no web map, no map library);
+  Python + FastAPI in `backend/`; Python library (engines, modules, SAM pipelines) in
+  `simulation/`; JSON Schema + OpenAPI + fixtures in `contracts/`.
+- **Models are behind adapters with labelled fallbacks.** Muse Glimmer, SAM 3.1 and SAM 3D
+  access is unverified until the spikes report. The P0 flow must work with every model
+  unreachable (`source: live | cached | demo | fallback`). See protocol §9.
 
 ## Team topology
 
@@ -59,12 +68,12 @@ project agent as its main agent, in its **own Git working tree**:
 
 | Path | Owner | Scope |
 |---|---|---|
-| `frontend/` | frontend-worker | Web UI, map and 3D rendering, Figma-to-code (React + TypeScript) |
-| `backend/` | backend-worker | HTTP API, job orchestration, storage, auth (Python + FastAPI) |
-| `simulation/` | simulation-worker | Earthquake physics, spatial risk scoring, SAM 3.1 / SAM 3D pipelines, provisional Muse Glimmer integration (Python library, no HTTP) |
-| `contracts/` | leader (each change needs review from every affected owner) | API schemas (OpenAPI), simulation output formats |
-| `contracts/scene/` | leader; co-designed by simulation-worker and frontend-worker | 3D rendering and physics interface (protocol §8) |
-| `docs/`, `docs/adr/`, `CLAUDE.md`, `.claude/`, `.github/` | leader | Process, architecture decisions, agent definitions |
+| `frontend/` | frontend-worker | Expo / React Native app: screens, navigation, camera, `SafeTwinApi` client (Mock + Http), on-device 3D room, hazard markers, playback, before/after, Figma-to-code |
+| `backend/` | backend-worker | FastAPI API v1, model adapters (Glimmer, SAM 3.1, SAM 3D: keys, timeouts, fallback), Glimmer agent runtime, rule fallback, source library, module loader, session store |
+| `simulation/` | simulation-worker | Seeded engines (`physics_shake`, later `static_rules`), module definitions in `simulation/modules/<id>/`, SAM 3.1 / SAM 3D pipelines, playback keyframes (Python library, no HTTP, no keys) |
+| `contracts/` | leader (each change needs review from every affected owner) | JSON Schemas (spec §6.1, §7), OpenAPI v1, canonical fixtures in `contracts/fixtures/` |
+| `contracts/scene/` | leader; co-designed by simulation-worker and frontend-worker | 3D scene and playback interface (protocol §8) |
+| `docs/`, `docs/adr/`, `docs/spec/`, `CLAUDE.md`, `.claude/`, `.github/`, README, LICENSE, `.env.example` | leader | Spec, process, architecture decisions, agent definitions |
 
 Existing ECC files in `.claude/agents/` and `.claude/skills/` are shared tooling: do not
 edit or delete them; add project files alongside them.

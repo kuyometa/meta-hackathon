@@ -8,9 +8,9 @@ in `/CLAUDE.md`; this document is the source of truth when they differ.
 | Agent | Computer | Definition | Responsibilities |
 |---|---|---|---|
 | leader | 1 | `.claude/agents/leader.md` | Breaks work into issues, assigns them, owns `contracts/`, `docs/`, ADRs and process files, reviews every PR, tracks dependencies and blockers, prepares merges for human approval. Coordinates the workers and never implements module code. |
-| frontend-worker | 1 | `.claude/agents/frontend-worker.md` | Owns `frontend/`. UI, map and 3D rendering, Figma-driven design work. |
-| backend-worker | 2 | `.claude/agents/backend-worker.md` | Owns `backend/`. API, job orchestration around long-running simulations and inference, storage, auth. |
-| simulation-worker | 3 | `.claude/agents/simulation-worker.md` | Owns `simulation/`. Earthquake physics, spatial risk scoring, SAM 3.1 segmentation, SAM 3D reconstruction, provisional Muse Glimmer integration. |
+| frontend-worker | 1 | `.claude/agents/frontend-worker.md` | Owns `frontend/`. Expo / React Native app, on-device 3D, Figma-driven design work. |
+| backend-worker | 2 | `.claude/agents/backend-worker.md` | Owns `backend/`. API v1, model adapters, Glimmer agent runtime, module loader, session store. |
+| simulation-worker | 3 | `.claude/agents/simulation-worker.md` | Owns `simulation/`. Seeded engines, Safety Module definitions (earthquake first), SAM 3.1 / SAM 3D pipelines, playback keyframes. |
 
 Four sessions, three computers. Every session is independent: no shared conversation, no
 shared memory, no shared working tree. Agents merge their own PRs after leader
@@ -166,11 +166,12 @@ them. Their shared interface lives in `contracts/scene/`. Neither side defines i
 **What the interface must specify** (exact formats are decided in the contract PR, not
 here):
 
-- coordinate system, axes, units and geo-referencing between map and 3D scene;
-- static geometry format for SAM 3D reconstructions and structures, with level of detail;
-- time-varying physics output: time step, frame layout, per-object displacement or damage
-  state, and how it streams or is chunked;
-- risk and damage attributes attached to objects, with value ranges and units;
+- room coordinate system, axes and units (meters, room-scale; no map or geo-referencing);
+- static geometry for twin objects: primitives from `dimensionsM`, and GLB assets from the
+  SAM 3D pipeline with scale and origin;
+- time-varying playback: keyframe layout per object (position/rotation over time), how
+  engine events (`wobble / slide / tip / fall / path_obstructed`) align with keyframes;
+- hazard marker attributes attached to objects (severity, event type);
 - size and latency budgets the frontend can render;
 - a version field, and a small fixture set that both sides test against.
 
@@ -190,19 +191,21 @@ here):
 
 ## 9. Provisional items
 
-**Muse Glimmer.** Its actual API capabilities are not verified. Until they are:
+**Models (Muse Glimmer, SAM 3.1, SAM 3D).** The spec puts all three in scope behind
+backend adapters, but nobody has verified their real access, quotas, latency or output formats yet.
+Until they are verified:
 
-- Its responsibilities stay provisional and are listed nowhere as committed scope.
-- No task, contract or design may depend on it.
-- The leader opens a `type:spike` issue to verify the capabilities against official
-  documentation or a minimal test, and to record what it can and cannot do. The work is
-  assigned to the simulation-worker by default.
-- Ownership and scope become final only through a merged ADR. The ADR may move the
-  integration to another module, or drop it.
+- Every model feature ships **mock-first** with a labelled fallback (`live | cached | demo
+  | fallback`); the P0 flow must complete with every model unreachable.
+- No contract field or task may assume a provider capability the spikes have not confirmed.
+- The leader keeps p0 `type:spike` issues open to verify access against official
+  documentation or a minimal call. They record what works and what does not, with sources,
+  and never commit keys. Glimmer goes to backend-worker (adapter owner); SAM 3.1 / SAM 3D go
+  to simulation-worker (pipeline owner).
+- A follow-up ADR records the verified capabilities and any scope change.
 
-**Stack.** React + TypeScript and Python + FastAPI are the accepted initial choices.
-ADR-0001 records them; they are final once a human approves that ADR. Until then, avoid
-choices that are expensive to reverse.
+**Stack.** Spec §6 and ADR-0001: Expo + React Native + TypeScript app, Python + FastAPI
+backend, Python simulation library. Final once a human approves ADR-0001.
 
 ## 10. Future MCP Agent Mail
 
