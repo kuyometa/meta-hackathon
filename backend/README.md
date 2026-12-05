@@ -48,6 +48,21 @@ fixture or rule-based), and the app still starts.
 
 Never commit `.env` files or keys.
 
+## Endpoints (fixture mode, #15)
+
+| Endpoint | Today |
+|---|---|
+| `GET /modules` | `contracts/fixtures/modules.json` |
+| `POST /rooms/analyze` | multipart, ≤ 10 MB; the photo is read and discarded, never stored. Returns the demo room in a **new session** (`source: demo`, `modelRun.status: mock`) |
+| `PUT` / `GET /rooms/{sessionId}` | saves / reads the confirmed twin in memory |
+| `POST /modules/{moduleId}/run` | `safetwin_sim.run_module()` on the session's twin (deterministic). Without the simulation library: the demo baseline fixture |
+| `POST /agent/analyze` | rule-based `SafetyAnalysis` from the run's events (`source: rule_fallback`); the demo fixture for the demo run |
+
+Fixtures are read from `contracts/fixtures/` at the repo root (never copied). The session
+`sess_demo_01` is pre-loaded with the demo room. Sessions live in memory only (bounded,
+lost on restart). `safetwin_sim` is imported from the installed package or, if absent,
+from the repo's `simulation/` folder.
+
 ## Errors
 
 Every error uses the spec §7 envelope and never includes stack traces or internals:
