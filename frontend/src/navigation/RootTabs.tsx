@@ -1,5 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
+import { ConfirmObjectsScreen } from '../screens/ConfirmObjectsScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { SimulateScreen } from '../screens/SimulateScreen';
@@ -42,6 +43,11 @@ export function RootTabs() {
       <Tab.Screen name="Simulate" component={SimulateScreen} />
       <Tab.Screen name="Agent" component={AgentScreen} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
+      <Tab.Screen
+        name="Confirm"
+        component={ConfirmObjectsScreen}
+        options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }}
+      />
     </Tab.Navigator>
   );
 }
