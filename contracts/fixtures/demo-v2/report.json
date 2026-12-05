@@ -1,0 +1,533 @@
+{
+  "view": "B (view-b-desk.jpg, the reference view; ADR-0006 fallback: B alone)",
+  "photoSha256": "6f0c8ec011ec5f66fc5d66ede0ac559462c2218ae954dd214a0731122a8148b3",
+  "falCalls": "see README (all paid calls of #106; this build was a cache replay, 0 calls)",
+  "manualCorrections": [
+    {
+      "objectId": "obj_02",
+      "yawDeg": 90.0,
+      "note": "obj_02 rotated 90° (confirm screen)"
+    },
+    {
+      "objectId": "obj_07",
+      "placement": "wall_above",
+      "target": "obj_01",
+      "note": "obj_07 wall_above obj_01"
+    },
+    {
+      "objectId": "obj_10",
+      "placement": "on_top",
+      "target": "obj_01",
+      "note": "obj_10 on_top obj_01"
+    }
+  ],
+  "metric": {
+    "scale": 1.0516,
+    "spread": 0.2593,
+    "clamped": [
+      {
+        "objectId": "obj_06",
+        "axis": "height",
+        "fromM": 0.0058,
+        "toM": 0.01
+      },
+      {
+        "objectId": "obj_09",
+        "axis": "depth",
+        "fromM": 0.1949,
+        "toM": 0.05
+      },
+      {
+        "objectId": "obj_11",
+        "axis": "height",
+        "fromM": 1.0385,
+        "toM": 2.0
+      },
+      {
+        "objectId": "obj_11",
+        "axis": "depth",
+        "fromM": 0.1164,
+        "toM": 0.05
+      },
+      {
+        "objectId": "obj_11",
+        "axis": "width",
+        "fromM": 0.4001,
+        "toM": 0.9
+      }
+    ],
+    "warnings": [
+      "Overlaps left after 30 passes: obj_02/obj_10"
+    ]
+  },
+  "buildWarnings": [
+    "Sizes were set to metres from 6 known objects (scale 1.05). Please check them.",
+    "Overlaps left after 30 passes: obj_02/obj_10",
+    "obj_06 height set to a typical 0.01 m (scan gave 0.01 m).",
+    "obj_09 depth set to a typical 0.05 m (scan gave 0.19 m).",
+    "obj_11 height set to a typical 2.00 m (scan gave 1.04 m).",
+    "obj_11 depth set to a typical 0.05 m (scan gave 0.12 m).",
+    "obj_11 width set to a typical 0.90 m (scan gave 0.40 m).",
+    "Armchair: 27917 triangles exceed the 20000 budget"
+  ],
+  "attributes": {
+    "status": "mock",
+    "note": "masses are the backend's category priors (no model); Glimmer was on hold"
+  },
+  "objects": [
+    {
+      "id": "obj_01",
+      "label": "bookshelf",
+      "confidence": 0.8789,
+      "dimensionsM": {
+        "width": 0.8442,
+        "height": 1.6978,
+        "depth": 0.5118,
+        "source": "model_estimate"
+      },
+      "position": [
+        0.612,
+        0.0,
+        -0.9393
+      ],
+      "yawRad": 0.0,
+      "mount": "floor",
+      "supportedBy": null,
+      "massKg": 62.0,
+      "glbBytes": 1297884
+    },
+    {
+      "id": "obj_02",
+      "label": "desk",
+      "confidence": 0.9453,
+      "dimensionsM": {
+        "width": 1.3696,
+        "height": 0.6722,
+        "depth": 0.5773,
+        "source": "user_confirmed"
+      },
+      "position": [
+        0.6415,
+        0.0,
+        0.0314
+      ],
+      "yawRad": 1.570796,
+      "mount": "floor",
+      "supportedBy": null,
+      "massKg": 30.0,
+      "glbBytes": 1193860
+    },
+    {
+      "id": "obj_03",
+      "label": "wooden_chair",
+      "confidence": 0.9648,
+      "dimensionsM": {
+        "width": 0.4421,
+        "height": 0.8448,
+        "depth": 0.4778,
+        "source": "model_estimate"
+      },
+      "position": [
+        -0.2589,
+        0.0,
+        -0.8835
+      ],
+      "yawRad": 0.0,
+      "mount": "floor",
+      "supportedBy": null,
+      "massKg": 5.3,
+      "glbBytes": 1376160
+    },
+    {
+      "id": "obj_04",
+      "label": "office_chair",
+      "confidence": 0.9648,
+      "dimensionsM": {
+        "width": 0.7027,
+        "height": 0.9957,
+        "depth": 0.6766,
+        "source": "model_estimate"
+      },
+      "position": [
+        -0.0285,
+        0.0,
+        -0.0896
+      ],
+      "yawRad": 0.0,
+      "mount": "floor",
+      "supportedBy": null,
+      "massKg": 13.2,
+      "glbBytes": 1340472
+    },
+    {
+      "id": "obj_05",
+      "label": "armchair",
+      "confidence": 0.7852,
+      "dimensionsM": {
+        "width": 0.7151,
+        "height": 1.1108,
+        "depth": 0.6811,
+        "source": "model_estimate"
+      },
+      "position": [
+        -0.8675,
+        0.0,
+        -0.7942
+      ],
+      "yawRad": 0.0,
+      "mount": "floor",
+      "supportedBy": null,
+      "massKg": 25.0,
+      "glbBytes": 1783124
+    },
+    {
+      "id": "obj_06",
+      "label": "rug",
+      "confidence": 0.9141,
+      "dimensionsM": {
+        "width": 0.8797,
+        "height": 0.01,
+        "depth": 0.5619,
+        "source": "model_estimate"
+      },
+      "position": [
+        -0.3554,
+        0.0,
+        -0.892
+      ],
+      "yawRad": 0.0,
+      "mount": "floor",
+      "supportedBy": null,
+      "massKg": 1.5,
+      "glbBytes": 1717396
+    },
+    {
+      "id": "obj_07",
+      "label": "air_conditioner",
+      "confidence": 0.9453,
+      "dimensionsM": {
+        "width": 0.7989,
+        "height": 0.3555,
+        "depth": 0.2578,
+        "source": "user_confirmed"
+      },
+      "position": [
+        0.612,
+        2.2445,
+        -1.1663
+      ],
+      "yawRad": 0.0,
+      "mount": "wall",
+      "supportedBy": null,
+      "massKg": 10.0,
+      "glbBytes": 1069772
+    },
+    {
+      "id": "obj_08",
+      "label": "picture_frame",
+      "confidence": 0.7891,
+      "dimensionsM": {
+        "width": 0.4275,
+        "height": 0.4275,
+        "depth": 0.0185,
+        "source": "model_estimate"
+      },
+      "position": [
+        1.3158,
+        1.6489,
+        0.4993
+      ],
+      "yawRad": -1.5707963267948966,
+      "mount": "wall",
+      "supportedBy": null,
+      "massKg": 0.8,
+      "glbBytes": 1357220
+    },
+    {
+      "id": "obj_09",
+      "label": "curtain",
+      "confidence": 0.8984,
+      "dimensionsM": {
+        "width": 1.2257,
+        "height": 2.3108,
+        "depth": 0.05,
+        "source": "model_estimate"
+      },
+      "position": [
+        -0.368,
+        0.2892,
+        -1.2702
+      ],
+      "yawRad": 0.0,
+      "mount": "wall",
+      "supportedBy": null,
+      "massKg": 2.5,
+      "glbBytes": 1376108
+    },
+    {
+      "id": "obj_10",
+      "label": "skateboard",
+      "confidence": 0.918,
+      "dimensionsM": {
+        "width": 0.1868,
+        "height": 0.1046,
+        "depth": 0.7633,
+        "source": "user_confirmed"
+      },
+      "position": [
+        0.612,
+        1.6978,
+        -0.9393
+      ],
+      "yawRad": 1.570796,
+      "mount": "on_object",
+      "supportedBy": "obj_01",
+      "massKg": 3.5,
+      "glbBytes": 1057604
+    }
+  ],
+  "runs": {
+    "baseline": {
+      "runId": "run_earthquake_mj_d50f1eabeb51",
+      "scenario": "shake_training_strong_v1",
+      "interventions": [],
+      "events": [
+        [
+          "obj_05",
+          "collide",
+          "obj_06",
+          "low"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_06",
+          "medium"
+        ],
+        [
+          "obj_05",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_01",
+          "collide",
+          "obj_02",
+          "low"
+        ],
+        [
+          "obj_10",
+          "fall",
+          null,
+          "medium"
+        ],
+        [
+          "obj_10",
+          "collide",
+          "obj_02",
+          "medium"
+        ],
+        [
+          "obj_01",
+          "collide",
+          "obj_09",
+          "low"
+        ],
+        [
+          "obj_01",
+          "slide",
+          null,
+          "medium"
+        ],
+        [
+          "obj_06",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_09",
+          "low"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_05",
+          "medium"
+        ],
+        [
+          "obj_10",
+          "collide",
+          "obj_04",
+          "medium"
+        ],
+        [
+          "obj_02",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_04",
+          "collide",
+          "obj_02",
+          "medium"
+        ],
+        [
+          "obj_03",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_04",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_01",
+          "medium"
+        ],
+        [
+          "obj_04",
+          "collide",
+          "obj_05",
+          "medium"
+        ],
+        [
+          "obj_10",
+          "path_obstructed",
+          "door_01",
+          "high"
+        ]
+      ],
+      "verification": [
+        [
+          "obj_01",
+          "uncertain"
+        ]
+      ],
+      "blockedRoutes": [
+        "door_01"
+      ]
+    },
+    "fixed": {
+      "runId": "run_earthquake_mj_432e38fb9d2b",
+      "scenario": "shake_training_strong_v1",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_01"
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_10",
+          "params": {
+            "position": [
+              1.18,
+              0.0,
+              -0.9
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_04"
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "collide",
+          "obj_06",
+          "low"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_06",
+          "low"
+        ],
+        [
+          "obj_03",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "slide",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_05",
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_09",
+          "low"
+        ],
+        [
+          "obj_02",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_10",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_01",
+          "low"
+        ],
+        [
+          "obj_03",
+          "collide",
+          "obj_04",
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_04",
+          "low"
+        ]
+      ],
+      "verification": [
+        [
+          "obj_01",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    }
+  },
+  "schemaErrors": []
+}
