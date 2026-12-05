@@ -46,6 +46,8 @@ mapped to folders by [ADR-0001](../docs/adr/0001-stack-and-module-ownership.md).
   - model-derived data uses `source` = `live | cached | demo | fallback`
   - engine runs use `engine | deterministic_demo`
   - agent output uses `muse_glimmer | rule_fallback | demo`
+  - `object.source` = `sam3 | sam31 | user | demo`. `sam3` is SAM 3 via fal.ai (ADR-0003);
+    `sam31` stays for compatibility.
   - `modelRun.status` = `ok | degraded | mock | cached`. `cached` means real model output
     recorded earlier and replayed (e.g. a Glimmer analysis or SAM 3 / SAM 3D result for the
     demo room); the badge shows "cached". The `source` keeps the producing model
@@ -71,6 +73,8 @@ mapped to folders by [ADR-0001](../docs/adr/0001-stack-and-module-ownership.md).
 | `earthquake.run.json` | `module-run-result`: baseline run |
 | `earthquake.compare.json` | `comparison-result`: baseline vs. `anchor_assumed` on the bookshelf |
 | `earthquake.analysis.json` | `safety-analysis` with `source: "demo"` |
+| `reconstruction-job.running.json` | `reconstruction-job` mid-run: boxes only, `result: null` |
+| `reconstruction-job.done.json` | `reconstruction-job` done: the demo room with `source: "sam3"` objects and `sam3d` assets, `modelRun.status: "cached"` |
 
 The demo story: the bookshelf `obj_01` stands against the right wall next to `door_01`.
 In the moderate shake the TV `obj_03` falls from its stand (2.03 s), the bookshelf
@@ -89,3 +93,17 @@ Fixtures must validate against their schema (mapping above). Any draft 2020-12 v
 works, e.g. Python `jsonschema` with a `referencing` registry over `schemas/`, or
 `check-jsonschema`. Backend and simulation tests validate their outputs against these
 schemas. The validator package is approved per module through its task issue.
+
+## Whole-room 3D (v1.1, ADR-0003)
+
+- `POST /api/v1/rooms/{sessionId}/reconstruct` returns `202` + a `reconstruction-job`;
+  poll `GET /api/v1/jobs/{jobId}`. While it runs, the app shows one box per object from
+  the twin; when `status: done`, `result` is the twin with meshes.
+- Each object with a mesh has `asset: {kind: "sam3d", url: "/api/v1/assets/<assetId>"}`.
+  `GET /api/v1/assets/{assetId}` serves `model/gltf-binary`.
+- **GLB frame:** every served GLB is already in the **object frame**: origin at the
+  base-footprint centre, y up, local +z = front, metres (normalized by the simulation
+  pipeline, #32). The app places it with the object's `transform` only, like a box, so
+  `contracts/scene/` playback applies unchanged. There is no mesh-transform field.
+- **Budget per GLB:** <= 20k triangles, textures <= 1024 x 1024, <= 2 MB.
+- Cost rules: fal calls only from Computer 1, cached by image hash; tests use these fixtures.

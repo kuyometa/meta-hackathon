@@ -1,6 +1,6 @@
 # ADR-0003: Whole-room 3D via fal.ai (SAM 3 + SAM 3D Objects)
 
-- **Status:** Proposed (final once a human approves and this PR is merged)
+- **Status:** Accepted (merged in #37)
 - **Date:** 2026-12-05
 - **Deciders:** human (repo owner), decision and test run on #16 (02:44) and on #20 (06:10); recorded by the leader
 - **Amends:** spec P0 #3 and #5, §6 (perception, 3D assets), §8 (SAM sections), §16 (env); ADR-0001 §4; supersedes the SAM recommendation of #16
