@@ -151,8 +151,22 @@ def _ask_model(
     return found, problem
 
 
-def _confirmed(section: dict[str, Any] | None, key: str = "source") -> bool:
-    return section is not None and section.get(key) == USER_CONFIRMED
+def _replaceable(section: dict[str, Any] | None, key: str, *, origin: str) -> bool:
+    """Whether an estimate may write this section.
+
+    ``user_confirmed`` and ``demo`` values are never replaced. Glimmer may replace earlier
+    estimates (including reconstruction-derived ``model_estimate`` sizes, which are not
+    metric). The category fallback only fills gaps and replaces earlier estimates of its
+    own kind, so it never swaps a reconstructed or curated size for a typical one.
+    """
+    if not section:
+        return True
+    current = section.get(key)
+    if current in (USER_CONFIRMED, "demo"):
+        return False
+    if origin == "glimmer":
+        return True
+    return current in (None, ESTIMATED)
 
 
 def _apply_model(obj: dict[str, Any], est: ObjectEstimate) -> None:
@@ -199,7 +213,7 @@ def _fill(
     anchored: str,
     origin: str,
 ) -> None:
-    if not _confirmed(obj.get("dimensionsM")):
+    if _replaceable(obj.get("dimensionsM"), "source", origin=origin):
         width, height, depth = dims
         obj["dimensionsM"] = {
             "width": width,
@@ -210,7 +224,10 @@ def _fill(
         }
 
     physics = obj.get("physics") or {}
-    if not _confirmed(physics, "massSource"):
+    has_mass = physics.get("massKg") is not None
+    if _replaceable(physics, "massSource", origin=origin) and (
+        origin == "glimmer" or not has_mass or physics.get("massSource") == ESTIMATED
+    ):
         physics.update(
             massKg=mass, massSource=ESTIMATED, massUncertainty=uncertainty, contents=contents
         )
@@ -220,6 +237,10 @@ def _fill(
     obj["physics"] = physics
 
     attributes = obj.get("attributes") or {}
-    attributes["material"] = attributes.get("material") or material
+    # A material from an earlier estimate is replaced, so estimateSource stays true for
+    # it; one given without an estimate (user, demo) is kept.
+    previous = attributes.get("material")
+    if previous in (None, "unknown") or "estimateSource" in attributes:
+        attributes["material"] = material
     attributes["estimateSource"] = origin
     obj["attributes"] = attributes
