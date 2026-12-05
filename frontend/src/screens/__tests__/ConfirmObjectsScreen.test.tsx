@@ -56,6 +56,28 @@ describe('ConfirmObjects (demo room, mock API)', () => {
     expect(o.dimensionsM.source).toBe('demo');
   });
 
+  it('Rotate 90° turns a floor object and saves it with Looks right; wall items have no button', async () => {
+    const { saved } = await setup();
+    const shelf = within(screen.getByTestId('object-obj_01'));
+    await fireEvent.press(shelf.getByRole('button', { name: 'Adjust Bookshelf' }));
+    const w0 = fixtures.demoRoom.objects[0].dimensionsM;
+    expect(shelf.getByLabelText('Width in metres')).toHaveDisplayValue(String(w0.width));
+    await fireEvent.press(shelf.getByRole('button', { name: 'Rotate Bookshelf 90°' }));
+    // The fields follow the swap, so "Use these values" can't undo it.
+    expect(shelf.getByLabelText('Width in metres')).toHaveDisplayValue(String(w0.depth));
+    expect(shelf.getByLabelText('Depth in metres')).toHaveDisplayValue(String(w0.width));
+
+    const socket = within(screen.getByTestId('object-obj_07'));
+    await fireEvent.press(socket.getByRole('button', { name: 'Adjust Wall socket' }));
+    expect(socket.queryByRole('button', { name: /Rotate/ })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: confirmCopy.confirm }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    const o = saved[0].objects.find((x) => x.id === 'obj_01')!;
+    expect(o.transform.rotation[1]).toBeCloseTo(0); // −π/2 + π/2
+    expect(o.dimensionsM).toMatchObject({ width: w0.depth, depth: w0.width, source: 'user_confirmed' });
+  });
+
   it('asks for the door when the twin has none, and saves the tapped door', async () => {
     const { saved } = await setup(noDoorTwin());
     expect(screen.getByText(confirmCopy.doorTitle)).toBeOnTheScreen();

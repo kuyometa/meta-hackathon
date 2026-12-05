@@ -74,6 +74,9 @@ export function RoomPlan({
                       width: Math.max(fw, 2),
                       height: Math.max(fd, 2),
                       borderColor: colors.textMuted,
+                      // Thicker edge = the front (local +z), so a turn is visible.
+                      borderBottomWidth: 3,
+                      borderBottomColor: colors.text,
                       transform: [{ rotate: `${-o.transform.rotation[1]}rad` }],
                     },
                   ]}
@@ -106,7 +109,7 @@ export function RoomPlan({
         ) : null}
       </View>
       <Text style={[typography.caption, { color: colors.textMuted }]}>
-        Seen from above. Or pick the wall:
+        Seen from above; the thick edge is each object’s front. Or pick the wall:
       </Text>
       <View style={styles.chips}>
         {WALL_TAPS.map((t) => (

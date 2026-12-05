@@ -3,6 +3,7 @@ import type { RoomSession } from '../../../api/types';
 import {
   addDoor,
   applyEdit,
+  canRotate,
   doorFromTap,
   estimateBadge,
   hasDoor,
@@ -85,5 +86,52 @@ describe('doorFromTap (room 4 × 5 m)', () => {
     expect(hasDoor(t)).toBe(true);
     expect(doorFromTap(t, 0, -2.4).id).toBe('door_user_02');
     expect(t.openings.at(-1)?.id).toMatch(/^(door|window|opening)_[A-Za-z0-9_-]+$/);
+  });
+});
+
+describe('Rotate 90° (#114)', () => {
+  const byId = (t: RoomSession, id: string) => t.objects.find((o) => o.id === id)!;
+
+  it('adds π/2 to the yaw, swaps width and depth, marks the size user_confirmed', () => {
+    const before = room();
+    const tv = byId(before, 'obj_02'); // TV stand, yaw 0
+    const after = applyEdit(before, 'obj_02', { rotateQuarter: true });
+    const o = byId(after, 'obj_02');
+    expect(o.transform.rotation[1]).toBeCloseTo(Math.PI / 2);
+    expect(o.dimensionsM.width).toBe(tv.dimensionsM.depth);
+    expect(o.dimensionsM.depth).toBe(tv.dimensionsM.width);
+    expect(o.dimensionsM.height).toBe(tv.dimensionsM.height);
+    expect(o.dimensionsM.source).toBe('user_confirmed');
+    expect(o.transform.position).toEqual(tv.transform.position);
+  });
+
+  it('wraps at 2π: four turns come back to the start', () => {
+    let t = room();
+    const start = byId(t, 'obj_04'); // Sofa, yaw π
+    for (let i = 0; i < 4; i++) t = applyEdit(t, 'obj_04', { rotateQuarter: true });
+    const o = byId(t, 'obj_04');
+    expect(Math.abs(o.transform.rotation[1])).toBeCloseTo(Math.PI);
+    expect(o.transform.rotation[1]).toBeGreaterThanOrEqual(-Math.PI);
+    expect(o.transform.rotation[1]).toBeLessThan(Math.PI);
+    expect(o.dimensionsM.width).toBe(start.dimensionsM.width);
+    // yaw π + π/2 wraps to −π/2
+    expect(byId(applyEdit(room(), 'obj_04', { rotateQuarter: true }), 'obj_04').transform.rotation[1]).toBeCloseTo(-Math.PI / 2);
+  });
+
+  it('does not mutate the input', () => {
+    const before = room();
+    const copy = structuredClone(before);
+    applyEdit(before, 'obj_01', { rotateQuarter: true });
+    expect(before).toEqual(copy);
+  });
+
+  it('wall and raised items cannot be turned', () => {
+    const t = room();
+    expect(canRotate(byId(t, 'obj_07'))).toBe(false); // wall socket
+    expect(canRotate(byId(t, 'obj_03'))).toBe(false); // TV on its stand
+    expect(canRotate(byId(t, 'obj_01'))).toBe(true);
+    expect(applyEdit(t, 'obj_07', { rotateQuarter: true })).toEqual(t);
+    const ac = fixtures.scannedRoom.objects.find((o) => o.displayName === 'Air conditioner')!;
+    expect(canRotate(ac)).toBe(false);
   });
 });

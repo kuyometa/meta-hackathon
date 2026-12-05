@@ -8,6 +8,7 @@ import { Chip } from './Chip';
 import {
   ANCHOR_UNKNOWN_HINT,
   ANCHORING_OPTIONS,
+  canRotate,
   CONTENTS_PRESETS,
   contentsText,
   estimateBadge,
@@ -101,6 +102,13 @@ export function ObjectCard({
     setOpen(false);
   };
 
+  const rotate = () => {
+    // Width and depth swap with the turn; keep the fields in step.
+    setW(dp);
+    setDp(w);
+    onEdit({ rotateQuarter: true });
+  };
+
   return (
     <View
       testID={`object-${object.id}`}
@@ -162,6 +170,17 @@ export function ObjectCard({
             <NumberField label="Height" unit="m" value={h} onChange={setH} />
           </View>
           <NumberField label="Mass" unit="kg" value={m} onChange={setM} />
+          {canRotate(object) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Rotate ${object.displayName} 90°`}
+              accessibilityHint="Turns it a quarter turn if it faces the wrong way"
+              onPress={rotate}
+              style={[styles.button, { borderColor: colors.primary }]}
+            >
+              <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>Rotate 90°</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             onPress={saveNumbers}
