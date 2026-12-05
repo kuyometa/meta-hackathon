@@ -19,6 +19,7 @@ from safetwin_sim.perception.glb import (
     read_glb,
     write_glb,
 )
+from safetwin_sim.perception.merge_views import MergeError, merge_views
 from safetwin_sim.perception.metric_scale import (
     ANCHOR_LABELS,
     apply_metric_scale,
@@ -31,6 +32,8 @@ __all__ = [
     "WALL_LABELS",
     "apply_metric_scale",
     "make_metric_twin",
+    "MergeError",
+    "merge_views",
     "openings_from_detections",
     "snap_yaw_to_wall",
     "yaw_from_rotation",

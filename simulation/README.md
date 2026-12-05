@@ -361,6 +361,18 @@ simulation/
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```
 
+### Merge views (#105, ADR-0006)
+
+`merge_views([{"viewId", "roomSession"}, ...]) -> (roomSession, report)` merges per-photo
+metric twins into one.
+- **Reference:** the view with the most anchors.
+- **Matching:** the other views join one at a time (the one with the most matches first), matched by label and size (±35%).
+- **Fit:** a floor-plane rigid fit (yaw + x/z) from the best 2-point proposal, refined by least squares. With one shared object, the yaw is a multiple of 90° that keeps the footprint smallest (`single_match`).
+- **Check:** the RMS residual, including every unambiguous same-label pair, must be ≤ 0.5 m, otherwise `MergeError`.
+- **De-duplication:** duplicates keep the more completely seen copy (`bbox2d` × confidence) at the mean position.
+- **Room:** room box, walls, layout fix and openings run again on the merged set.
+- **Ids:** `obj_01…`; `attributes.viewId` / `viewIds` say which photo each object came from.
+
 ### physics_mujoco earthquake run (#55)
 
 `run_module("earthquake", twin, request, engine="physics_mujoco", meshes=None, cache_dir=None)`
