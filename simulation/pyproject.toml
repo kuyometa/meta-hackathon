@@ -24,6 +24,9 @@ pythonpath = ["."]
 line-length = 100
 target-version = "py39"
 
+[tool.ruff.format]
+exclude = ["*.md"]  # keep hand-aligned code blocks in README
+
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["UP006", "UP007", "UP035", "UP045"]  # keep typing.Optional/Dict for Python 3.9
