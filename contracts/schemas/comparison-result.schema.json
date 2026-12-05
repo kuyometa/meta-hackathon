@@ -63,6 +63,30 @@
           "items": {
             "$ref": "common.schema.json#/$defs/openingId"
           }
+        },
+        "verificationChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "objectId": {
+                "$ref": "common.schema.json#/$defs/objectId"
+              },
+              "before": {
+                "$ref": "common.schema.json#/$defs/verificationStatus"
+              },
+              "after": {
+                "$ref": "common.schema.json#/$defs/verificationStatus"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "objectId",
+              "before",
+              "after"
+            ]
+          },
+          "description": "Objects whose verification status differs between the runs. Full verification of each run is in baseline/withInterventions."
         }
       },
       "additionalProperties": false,

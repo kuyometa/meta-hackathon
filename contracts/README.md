@@ -87,6 +87,38 @@ on `obj_01` the exit stays clear.
 `source: "deterministic_demo"` are fixture values. If the engine changes, its PR updates
 these fixtures through a contract PR.
 
+## Spec v3 run (v1.3, #50, ADR-0004)
+
+All additions are optional, so the `physics_shake` fixtures above stay valid.
+
+| Fixture | Schema |
+|---|---|
+| `earthquake.run-request.mujoco.json` | `module-run-request` with `scenario.motion` (0.5 g, 0.75 Hz, 40°, seed 42) next to `groundMotion` |
+| `earthquake.run.mujoco.json` | `module-run-result` shaped like a `physics_mujoco` run: `collide`, `verification[]`, `poses.v2` playback |
+| `earthquake.compare.mujoco.json` | `comparison-result`: the same run vs. `anchor_assumed` on the bookshelf |
+
+- **Engine:** `physics_mujoco` is the v3 engine; `physics_shake` stays as the labelled
+  fallback. The app shows which engine ran.
+- **Scenario motion:** `scenario.motion` drives `physics_mujoco` (`synthetic_floor` with
+  `peakFloorAccelG`: Light 0.2 g, Moderate 0.5 g, Strong 0.8 g; `recorded_ground` with an
+  AFAD TADAS `record`, P1). `groundMotion` keeps driving `physics_shake`. A request can carry
+  both, so the fallback engine runs the same scenario.
+- **Events:** `collide` (`targetId` = the other object) and `on_bed` (`targetId` = the bed
+  object) join `wobble / slide / tip / fall / path_obstructed`.
+- **`verification[]`:** one entry per object the independent verifier checked (spec §10):
+  engine vs. analytic `tip` / `no_tip`, `massSensitivity` (`stable`, `flips_at_-20%`,
+  `flips_at_+20%`, `flips_both`, `not_run`) and `status` (`agree`, `uncertain`,
+  `not_checked`). The status can only lower confidence. `note` is short user-facing text.
+  Agent observations copy the status into `verification` and must not upgrade it. The
+  comparison lists status changes in `diff.verificationChanges`.
+- **Playback:** `format` is `scene.v1` (parametric tracks) or `poses.v2` (60 fps poses,
+  scene contract v2, #51). `meshesUrl` points to `rooms/{sessionId}/assets` (#49), relative
+  to the API base.
+- **Run source:** `cached_run` marks a run served from the cache (the demo room).
+
+The numbers in the MuJoCo fixtures are **illustrative**. The verifier statuses are not
+engine output, so #55 replaces them with real `physics_mujoco` output through a contract PR.
+
 ## Validating
 
 Fixtures must validate against their schema (mapping above). Any draft 2020-12 validator

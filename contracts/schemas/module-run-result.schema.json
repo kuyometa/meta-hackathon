@@ -15,6 +15,7 @@
     "source": {
       "enum": [
         "engine",
+        "cached_run",
         "deterministic_demo"
       ]
     },
@@ -47,6 +48,13 @@
         "$ref": "#/$defs/finding"
       }
     },
+    "verification": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/verification"
+      },
+      "description": "From the independent verifier (spec §10), one entry per checked object. Absent or empty for engines without a verifier."
+    },
     "playback": {
       "type": "object",
       "properties": {
@@ -60,13 +68,37 @@
               "type": "null"
             }
           ]
+        },
+        "format": {
+          "enum": [
+            "scene.v1",
+            "poses.v2"
+          ],
+          "description": "scene.v1: parametric tracks (contracts/scene, physics_shake). poses.v2: 60 fps pose keyframes (scene contract v2, physics_mujoco)."
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "meshesUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri-reference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the viewer loads meshes + layout, e.g. rooms/{sessionId}/assets (relative to the API base)."
         }
       },
       "additionalProperties": true,
       "required": [
         "keyframesUrl"
       ],
-      "description": "Playback data; format extended by contracts/scene/ (issue #9)."
+      "description": "Playback data. keyframesUrl points to a file in the given format (contracts/scene/)."
     },
     "summary": {
       "type": "object",
@@ -137,8 +169,15 @@
           "const": "engine_observed"
         },
         "targetId": {
-          "$ref": "common.schema.json#/$defs/openingId",
-          "description": "For path_obstructed: the blocked opening."
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/openingId"
+            },
+            {
+              "$ref": "common.schema.json#/$defs/objectId"
+            }
+          ],
+          "description": "path_obstructed: the blocked opening; collide: the other object; on_bed: the bed object."
         }
       },
       "additionalProperties": false,
@@ -176,6 +215,52 @@
         "severity",
         "evidence",
         "detail"
+      ]
+    },
+    "verification": {
+      "type": "object",
+      "properties": {
+        "objectId": {
+          "$ref": "common.schema.json#/$defs/objectId"
+        },
+        "engine": {
+          "enum": [
+            "tip",
+            "no_tip"
+          ],
+          "description": "Outcome in the engine run."
+        },
+        "analytic": {
+          "enum": [
+            "tip",
+            "no_tip"
+          ],
+          "description": "Outcome of the rocking-block model on the same motion."
+        },
+        "massSensitivity": {
+          "enum": [
+            "stable",
+            "flips_at_-20%",
+            "flips_at_+20%",
+            "flips_both",
+            "not_run"
+          ]
+        },
+        "status": {
+          "$ref": "common.schema.json#/$defs/verificationStatus"
+        },
+        "note": {
+          "type": "string",
+          "description": "Short user-facing reason, e.g. 'depends on how full the top shelves are'."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "objectId",
+        "engine",
+        "analytic",
+        "massSensitivity",
+        "status"
       ]
     }
   }
