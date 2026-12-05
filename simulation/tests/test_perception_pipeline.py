@@ -58,12 +58,33 @@ def test_detections_use_prompt_as_label_and_score_as_confidence():
         ]
     }
     detections = detections_from_fal(response, "sofa")
-    assert [d["maskIndex"] for d in detections] == [0, 1]
-    assert detections[0]["label"] == "sofa"
-    assert detections[0]["confidence"] == 0.91
-    assert detections[0]["bbox2d"]["x"] == pytest.approx(0.1)
-    assert detections_from_fal(response, "sofa", min_score=0.5)[0]["maskIndex"] == 0
-    assert len(detections_from_fal(response, "sofa", min_score=0.5)) == 1
+    assert [d["maskIndex"] for d in detections] == [0, 1]  # position, not metadata index
+    assert detections[1]["label"] == "sofa"
+    assert detections[1]["confidence"] == 0.91
+    assert detections[1]["bbox2d"]["x"] == pytest.approx(0.1)
+    kept = detections_from_fal(response, "sofa", min_score=0.5)
+    assert [d["maskIndex"] for d in kept] == [1]
+
+
+def test_multi_mask_answer_pairs_by_position_not_metadata_index():
+    """Live shape (#105, ``chair`` in view B): ``metadata[k].index`` runs backwards,
+    while masks/boxes/scores/metadata at position k describe one instance."""
+    office, wooden, armchair = [0.8, 0.6, 0.2, 0.3], [0.5, 0.6, 0.1, 0.2], [0.2, 0.5, 0.25, 0.3]
+    response = {
+        "masks": [{"url": "m0"}, {"url": "m1"}, {"url": "m2"}],
+        "boxes": [office, wooden, armchair],
+        "scores": [0.96, 0.96, 0.79],
+        "metadata": [
+            {"index": 2, "score": 0.96, "box": office},
+            {"index": 1, "score": 0.96, "box": wooden},
+            {"index": 0, "score": 0.79, "box": armchair},
+        ],
+    }
+    detections = detections_from_fal(response, "chair")
+    assert [d["maskIndex"] for d in detections] == [0, 1, 2]
+    assert detections[0]["bbox2d"] == box_cxcywh_to_bbox2d(office)  # masks[0] is the office chair
+    assert detections[2]["bbox2d"] == box_cxcywh_to_bbox2d(armchair)
+    assert [d["confidence"] for d in detections] == [0.96, 0.96, 0.79]
 
 
 def test_detections_fall_back_to_top_level_lists():

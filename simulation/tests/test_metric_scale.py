@@ -165,6 +165,26 @@ def test_wall_items_take_the_wall_nearest_to_the_furniture_not_the_room_box():
     assert frame["rotation"][1] == pytest.approx(-math.pi / 2)  # facing into the room
 
 
+def test_a_wall_item_above_furniture_takes_that_furniture_s_wall():
+    """#105 view B: the AC hangs above the bookshelf on the back wall, but its centre is
+    nearer the right side of the footprint."""
+    objects = [
+        obj("obj_01", "desk", PRIORS["desk"], (0.9, 0, 0.3)),  # x up to 1.5 m
+        obj("obj_02", "bookshelf", (0.8, 1.6, 0.4), (0.9, 0, -0.9)),  # back edge z -1.1
+        obj("obj_03", "office_chair", PRIORS["office_chair"], (-0.8, 0, -0.2)),
+        obj("obj_04", "air_conditioner", (0.85, 0.3, 0.24), (1.35, 2.1, -0.9)),  # +x 0.15, -z 0.2
+        obj("obj_05", "picture_frame", (0.35, 0.35, 0.02), (1.45, 1.4, 0.9)),  # not above
+    ]
+    out, room, _ = apply_metric_scale(objects, ROOM, PRIORS)
+    walls = {o["id"]: o["attributes"].get("wall") for o in out}
+    assert walls["obj_04"] == "-z"  # the bookshelf's wall; the nearest side would be +x
+    assert walls["obj_05"] == "+x"  # nothing below: the nearest side
+    fixed = {o["id"]: o for o in fix_layout(out, room["dimensionsM"])["objects"]}
+    ac = fixed["obj_04"]["transform"]
+    assert ac["position"][2] == pytest.approx(-room["dimensionsM"]["length"] / 2 + 0.12, abs=0.01)
+    assert ac["rotation"][1] == pytest.approx(0.0)
+
+
 def test_standard_furniture_clamps_height_only_and_doors_every_axis():
     objects = [
         obj("obj_01", "bed", PRIORS["bed"], (-1.0, 0, 0)),

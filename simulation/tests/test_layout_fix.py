@@ -128,3 +128,35 @@ def test_unresolvable_overlap_is_reported():
     ]
     result = fix_layout(objects, {"width": 2.0, "length": 1.0})
     assert result["warnings"]
+
+
+def test_an_object_on_top_of_furniture_rests_on_it_and_moves_with_it():
+    """#105 view B: the skateboard stands on the bookshelf, it is not on the floor."""
+    room = {"width": 3.0, "length": 3.0, "height": 2.6}
+    objects = [
+        box("obj_01", "bookshelf", 0.6, 0.5, -1.0, 0.8, 1.6, 0.5),  # base 0.5 before the snap
+        box("obj_02", "skateboard", 0.7, 2.18, -1.0, 0.18, 0.1, 0.6),  # base 0.08 above the top
+        box("obj_03", "desk", 0.6, 0.1, -0.5, 1.2, 0.75, 0.6),  # overlaps: pushes the shelf
+        box("obj_04", "office_chair", -0.8, 0.0, 0.5, 0.6, 1.0, 0.6),  # far from the shelf
+    ]
+    result = fix_layout(objects, room)
+    by_id = {o["id"]: o for o in result["objects"]}
+    shelf, board = pos(result, "obj_01"), pos(result, "obj_02")
+    assert shelf[1] == 0.0 and pos(result, "obj_04")[1] == 0.0
+    assert board[1] == pytest.approx(1.6)  # on the shelf's top, not the floor
+    assert (board[0] - shelf[0], board[2] - shelf[2]) == pytest.approx((0.1, 0.0))
+    assert by_id["obj_02"]["attributes"]["supportedBy"] == "obj_01"
+    assert by_id["obj_02"]["attributes"]["heightFromFloorM"] == pytest.approx(1.6)
+    assert {m["reason"] for m in result["moves"] if m["objectId"] == "obj_02"} == {"stack"}
+    assert not result["warnings"]
+
+
+def test_no_stacking_when_the_base_is_far_from_the_top_or_mostly_outside():
+    objects = [
+        box("obj_01", "bookshelf", 0.0, 0.0, 0.0, 0.8, 1.6, 0.4),
+        box("obj_02", "skateboard", 0.0, 1.0, 0.0, 0.18, 0.1, 0.6),  # 0.6 m below the top
+        box("obj_03", "lamp", 0.5, 1.6, 0.0, 0.3, 0.4, 0.3),  # at the top, 2/3 outside
+    ]
+    result = fix_layout(objects)
+    assert pos(result, "obj_02")[1] == 0.0 and pos(result, "obj_03")[1] == 0.0
+    assert all("supportedBy" not in o["attributes"] for o in result["objects"])

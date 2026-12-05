@@ -33,11 +33,16 @@ is known:
 5. **Room** (#103: tight walls). Each wall item (``attributes.mount == "wall"`` or a
    wall-mounted label) is assigned, in ``attributes.wall`` (``+x``/``-x``/``+z``/``-z``),
    to the nearest side of the **floor objects'** footprint, i.e. before the walls exist, so
-   a room box made wider by margins can't pull it to the wrong wall. The walls are then the
-   footprint of all objects except floor coverings, plus ``ROOM_MARGIN_M`` (0.1 m), so they
-   touch the outermost objects; ``MIN_ROOM_M`` × ``MIN_ROOM_M`` only applies when the
-   objects span less. The room is re-centred on the origin. The ceiling
-   is the prior ``CEILING_M`` (2.6 m), not the object spread.
+   a room box made wider by margins can't pull it to the wrong wall. **Exception (#105):**
+   a wall item directly above a floor object that stands against a wall takes that
+   object's wall (view B: the air conditioner above the bookshelf goes on the bookshelf's
+   back wall, not the nearer side wall). "Above" = its centre within ``ABOVE_REACH_M``
+   (0.35 m) of the object's footprint in x/z and its base above the object's mid-height;
+   "against a wall" = a footprint edge within ``AGAINST_WALL_M`` (0.3 m) of a side.
+   The walls are then the footprint of all objects except floor coverings, plus
+   ``ROOM_MARGIN_M`` (0.1 m), so they touch the outermost objects; ``MIN_ROOM_M`` ×
+   ``MIN_ROOM_M`` only applies when the objects span less. The room is re-centred on the
+   origin. The ceiling is the prior ``CEILING_M`` (2.6 m), not the object spread.
 
 ``priors`` is passed in by the backend (its #56 category table); simulation keeps no size
 table of its own. Sizes keep ``source: model_estimate``; ``confidence`` reflects the
@@ -72,6 +77,10 @@ CLAMP_FACTOR = 1.5
 CEILING_M = 2.6
 ROOM_MARGIN_M = 0.1
 MIN_ROOM_M = 2.5
+ABOVE_REACH_M = 0.35
+"""A wall item counts as above a floor object within this x/z distance of its footprint."""
+AGAINST_WALL_M = 0.3
+"""A floor object stands against a side when its footprint edge is this close to it."""
 CLAMPED_CONFIDENCE_FACTOR = 0.5
 STANDARD_SIZE_LABELS = ANCHOR_LABELS | {"table", "dresser", "tv_stand"}
 """Categories with standardized sizes: their height is clamped."""
@@ -271,6 +280,30 @@ def _footprint(objects: Sequence[Mapping[str, Any]]) -> Tuple[float, float, floa
     return lo_x, hi_x, lo_z, hi_z
 
 
+def _wall_of_object_below(
+    item: Mapping[str, Any], floor: Sequence[Mapping[str, Any]], sides
+) -> Optional[str]:
+    """The wall of the floor object ``item`` hangs above, if that object stands against
+    one (#105), else ``None``."""
+    fx0, fx1, fz0, fz1 = sides
+    x, y, z = (float(v) for v in item["transform"]["position"])
+    best = None
+    for obj in floor:
+        lo_x, hi_x, lo_z, hi_z = _footprint([obj])
+        reach = math.hypot(max(lo_x - x, 0.0, x - hi_x), max(lo_z - z, 0.0, z - hi_z))
+        base = float(obj["transform"]["position"][1])
+        if reach > ABOVE_REACH_M or y < base + _size(obj)[1] / 2:
+            continue
+        edges = {"+x": fx1 - hi_x, "-x": lo_x - fx0, "+z": fz1 - hi_z, "-z": lo_z - fz0}
+        wall = min(edges, key=lambda k: (edges[k], k))
+        if edges[wall] > AGAINST_WALL_M:
+            continue
+        key = (reach, -(base + _size(obj)[1]), str(obj.get("id")))
+        if best is None or key < best[0]:
+            best = (key, wall)
+    return best[1] if best else None
+
+
 def _room_box(objects: List[Dict[str, Any]], dims: Mapping[str, Any]) -> Dict[str, Any]:
     from safetwin_sim.layout_fix import FLOOR_COVERING_LABELS, WALL_LABELS, _is_wall
 
@@ -278,12 +311,21 @@ def _room_box(objects: List[Dict[str, Any]], dims: Mapping[str, Any]) -> Dict[st
     solid = [o for o in objects if str(o.get("label")) not in FLOOR_COVERING_LABELS] or objects
     floor = [o for o in solid if not _is_wall(o, walls)] or solid
     fx0, fx1, fz0, fz1 = _footprint(floor)
+    sides = (fx0, fx1, fz0, fz1)
     for obj in solid:
         if obj in floor or not _is_wall(obj, walls):
             continue
         x, _, z = obj["transform"]["position"]
-        distances = {"+x": abs(fx1 - x), "-x": abs(x - fx0), "+z": abs(fz1 - z), "-z": abs(z - fz0)}
-        obj.setdefault("attributes", {})["wall"] = min(distances, key=lambda k: (distances[k], k))
+        wall = _wall_of_object_below(obj, floor, sides)
+        if wall is None:
+            distances = {
+                "+x": abs(fx1 - x),
+                "-x": abs(x - fx0),
+                "+z": abs(fz1 - z),
+                "-z": abs(z - fz0),
+            }
+            wall = min(distances, key=lambda k: (distances[k], k))
+        obj.setdefault("attributes", {})["wall"] = wall
 
     lo_x, hi_x, lo_z, hi_z = _footprint(solid)
     dx, dz = -(lo_x + hi_x) / 2, -(lo_z + hi_z) / 2
