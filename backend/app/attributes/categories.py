@@ -29,7 +29,7 @@ class CategoryPrior:
 
 
 PRIORS: dict[str, CategoryPrior] = {
-    "bookshelf": CategoryPrior(0.8, 1.9, 0.3, "particle_board", 45.0, 0.35, "books, partly full"),
+    "bookshelf": CategoryPrior(0.8, 1.9, 0.35, "particle_board", 45.0, 0.35, "books, partly full"),
     "shelf": CategoryPrior(0.8, 1.8, 0.3, "particle_board", 35.0, 0.4, "unknown"),
     "dresser": CategoryPrior(1.0, 1.1, 0.5, "particle_board", 55.0, 0.35, "clothes"),
     "wardrobe": CategoryPrior(1.0, 2.0, 0.6, "particle_board", 80.0, 0.35, "clothes"),
@@ -53,6 +53,9 @@ PRIORS: dict[str, CategoryPrior] = {
     "air_conditioner": CategoryPrior(0.85, 0.3, 0.22, "plastic_metal", 10.0, 0.3, "none"),
     "picture_frame": CategoryPrior(0.5, 0.7, 0.03, "wood_glass", 2.5, 0.5, "none"),
     "skateboard": CategoryPrior(0.8, 0.12, 0.21, "wood", 3.5, 0.3, "none"),
+    # Demo room v2 (ADR-0006, #106).
+    "vacuum_cleaner": CategoryPrior(0.3, 1.1, 0.3, "plastic_metal", 4.0, 0.4, "none"),
+    "ironing_board": CategoryPrior(1.2, 0.9, 0.35, "metal", 6.0, 0.4, "none"),
     # Openings (ADR-0005): metric-scale anchors; they become openings[], not objects.
     "door": CategoryPrior(0.9, 2.0, 0.05, "wood", 25.0, 0.4, "none"),
     "window": CategoryPrior(1.2, 1.2, 0.1, "glass", 20.0, 0.5, "none"),
@@ -82,6 +85,9 @@ ALIASES: dict[str, str] = {
     "frame": "picture_frame",
     "painting": "picture_frame",
     "floor_lamp": "lamp",
+    "wooden_chair": "chair",
+    "sliding_wardrobe": "wardrobe",
+    "vacuum": "vacuum_cleaner",
 }
 
 # A box the user must check: big enough that tipping is considered, light enough not to

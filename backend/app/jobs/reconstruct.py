@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import time
 from collections.abc import Callable
 from concurrent.futures import Executor
@@ -40,7 +41,9 @@ from app.store import SessionStore
 logger = logging.getLogger("safetwin.reconstruct")
 
 MIN_SCORE = 0.5
-MAX_OBJECTS = 20
+MAX_OBJECTS = 30  # every instance of 17 prompts (#106)
+DUPLICATE_IOU = 0.7
+GENERIC_LABELS = frozenset({"chair"})
 
 FalFactory = Callable[[], FalClient | None]
 
@@ -59,6 +62,14 @@ def _unbatch(value: Any) -> Any:
 class Reconstructor:
     last_report: dict[str, Any] | None = None  # #78 scale report of the last live run
     last_raw: list[dict[str, Any]] | None = None  # camera-frame translations, last live run
+    # User yaw corrections {objectId: degrees} (ADR-0005 §7, the confirm screen's "Rotate
+    # 90°", #114), applied before the layout fix so overlaps are resolved with them. Only
+    # the offline demo build sets this; the twin cache does not key on it.
+    yaw_corrections: dict[str, float] = {}  # noqa: RUF012
+    # User placement corrections {objectId: (kind, targetId)}, kind "wall_above" or
+    # "on_top". Applied after the metric step (positions are then metres in the room
+    # frame, and the layout fix would otherwise snap them back). Demo build only.
+    placements: dict[str, tuple[str, str]] = {}  # noqa: RUF012
 
     def __init__(
         self,
@@ -176,20 +187,22 @@ class Reconstructor:
         perception, layout = pipeline
         image_uri = photo.data_uri()
 
-        detections: list[dict[str, Any]] = []
-        masks: list[str] = []
+        found_all: list[tuple[dict[str, Any], str]] = []
         for i, prompt in enumerate(prompts):
-            response = fal.detect(image_uri, prompt)
+            response = by_position(fal.detect(image_uri, prompt))
             found = perception.detections_from_fal(response, prompt, min_score=MIN_SCORE)
+            fal_masks = response.get("masks") or []
             for det in found:
-                url = mask_url(response.get("masks") or [], det["maskIndex"])
-                if url and len(masks) < MAX_OBJECTS:
-                    detections.append(det)
-                    masks.append(url)
+                url = mask_url(fal_masks, det["maskIndex"])
+                if url:
+                    found_all.append((det, url))
             self._jobs.update(
                 job_id, progress=round(0.05 + 0.35 * (i + 1) / len(prompts), 3),
-                objectsTotal=len(masks),
+                objectsTotal=len(found_all),
             )  # fmt: skip
+        kept = dedupe(found_all)[:MAX_OBJECTS]
+        detections = [det for det, _ in kept]
+        masks = [url for _, url in kept]
         if not masks:
             raise NothingFound("No furniture was detected in the photo.")
 
@@ -232,6 +245,9 @@ class Reconstructor:
             )
 
         placed = perception.build_twin_objects(entries, detections=matched)
+        source = "sam31" if getattr(fal, "detector", None) == "sam31" else "sam3"
+        for obj in placed["objects"]:
+            obj["source"] = source
         glb_by_id = {o["id"]: glb_bytes[k] for k, o in enumerate(placed["objects"])}
         self.last_raw = [
             {"id": o["id"], "label": e["label"], "translation": e["translation"]}
@@ -274,10 +290,15 @@ class Reconstructor:
             fixed = layout.fix_layout(twin["objects"], room)
             self.last_report = None
             return {**twin, "objects": fixed["objects"]}, fixed["warnings"]
+        corrected = apply_yaw_corrections(twin, self.yaw_corrections)
         out = perception.make_metric_twin(twin, size_priors())
         report = out["report"]
         self.last_report = report
         session = out["roomSession"]
+        for obj in session["objects"]:
+            if obj["id"] in corrected:
+                obj["dimensionsM"]["source"] = "user_confirmed"
+        apply_placements(session, self.placements)
         lines = list(report.get("warnings") or [])
         if report.get("scale") is not None:
             lines.insert(
@@ -393,6 +414,126 @@ class Reconstructor:
 
 
 OPENING_LABELS = frozenset({"door", "window"})
+
+
+def apply_yaw_corrections(twin: dict[str, Any], yaw_deg: dict[str, float]) -> set[str]:
+    """Turn the listed objects about the vertical axis (in place). ``dimensionsM`` are in
+    the object's own frame, so the turn alone moves the long side. Returns the ids."""
+    done = set()
+    for obj in twin["objects"]:
+        if obj["id"] in yaw_deg:
+            rotation = obj["transform"]["rotation"]
+            rotation[1] = round(rotation[1] + math.radians(yaw_deg[obj["id"]]), 6)
+            done.add(obj["id"])
+    return done
+
+
+# Wall normal → yaw that makes an object face the room (the layout fix's convention).
+WALL_YAW = {"-z": 0.0, "+x": -math.pi / 2, "+z": math.pi, "-x": math.pi / 2}
+
+
+def _nearest_wall(obj: dict[str, Any], room: dict[str, Any]) -> str:
+    x, _, z = obj["transform"]["position"]
+    half_w, half_l = room["width"] / 2, room["length"] / 2
+    gaps = {"-x": x + half_w, "+x": half_w - x, "-z": z + half_l, "+z": half_l - z}
+    return min(gaps, key=gaps.__getitem__)
+
+
+def apply_placements(twin: dict[str, Any], placements: dict[str, tuple[str, str]]) -> list[str]:
+    """User placement corrections (in place; ADR-0005 §7: the user places, never measures).
+
+    * ``wall_above``: onto the wall the target stands against, centred above it, keeping
+      the scanned height; ``mount: wall`` (welded in physics).
+    * ``on_top``: centred on the target's top, long side along the target's long side;
+      ``attributes.supportedBy`` = target, a free body (it can fall in the shake).
+    """
+    by_id = {o["id"]: o for o in twin["objects"]}
+    room = twin["room"]["dimensionsM"]
+    notes = []
+    for object_id, (kind, target_id) in placements.items():
+        obj, target = by_id.get(object_id), by_id.get(target_id)
+        if obj is None or target is None:
+            raise ValueError(f"placement {object_id} -> {target_id}: unknown object")
+        tx, ty, tz = target["transform"]["position"]
+        attributes = obj.setdefault("attributes", {})
+        transform = obj["transform"]
+        if kind == "wall_above":
+            wall = _nearest_wall(target, room)
+            y = transform["position"][1]
+            inset = obj["dimensionsM"]["depth"] / 2
+            half_w, half_l = room["width"] / 2, room["length"] / 2
+            x, z = {
+                "-z": (tx, -half_l + inset), "+z": (tx, half_l - inset),
+                "-x": (-half_w + inset, tz), "+x": (half_w - inset, tz),
+            }[wall]  # fmt: skip
+            transform["position"] = [round(x, 4), y, round(z, 4)]
+            transform["rotation"] = [0.0, WALL_YAW[wall], 0.0]
+            attributes.update(mount="wall", wall=wall, heightFromFloorM=y)
+            notes.append(f"{object_id} placed on wall {wall} above {target_id}")
+        elif kind == "on_top":
+            top = round(ty + target["dimensionsM"]["height"], 4)
+            dims, tdims = obj["dimensionsM"], target["dimensionsM"]
+            along_x = tdims["width"] >= tdims["depth"]  # the target's long side (yaw 0)
+            yaw = target["transform"]["rotation"][1]
+            if (dims["width"] >= dims["depth"]) != along_x:
+                yaw += math.pi / 2
+            transform["position"] = [tx, top, tz]
+            transform["rotation"] = [0.0, round(yaw, 6), 0.0]
+            attributes.update(mount="on_object", supportedBy=target_id, heightFromFloorM=top)
+            notes.append(f"{object_id} placed on top of {target_id}")
+        else:
+            raise ValueError(f"unknown placement kind {kind!r}")
+        obj["dimensionsM"]["source"] = "user_confirmed"
+    return notes
+
+
+def by_position(response: dict[str, Any]) -> dict[str, Any]:
+    """``masks[k]``, ``scores[k]`` and ``boxes[k]`` describe one instance, and so does
+    ``metadata[k]``, but its ``index`` is not ``k`` (SAM 3.1 multi-mask answers number
+    them in reverse; the old single-mask answers said ``index: 1`` for the only mask).
+    Pair by position: renumber ``index`` to the list position (#106)."""
+    metadata = response.get("metadata")
+    if not isinstance(metadata, list):
+        return response
+    return {**response, "metadata": [{**m, "index": k} for k, m in enumerate(metadata)]}
+
+
+def _iou(a: dict[str, float] | None, b: dict[str, float] | None) -> float:
+    if not a or not b:
+        return 0.0
+    x0, y0 = max(a["x"], b["x"]), max(a["y"], b["y"])
+    x1 = min(a["x"] + a["width"], b["x"] + b["width"])
+    y1 = min(a["y"] + a["height"], b["y"] + b["height"])
+    inter = max(0.0, x1 - x0) * max(0.0, y1 - y0)
+    union = a["width"] * a["height"] + b["width"] * b["height"] - inter
+    return inter / union if union > 0 else 0.0
+
+
+def dedupe(found: list[tuple[dict[str, Any], str]]) -> list[tuple[dict[str, Any], str]]:
+    """One detection per instance (#106): boxes overlapping by IoU > 0.7, across labels,
+    are the same object seen under two prompts (e.g. ``chair`` / ``armchair``). The
+    higher score keeps its mask, but a generic label (``chair``) takes the more specific
+    one it absorbed (``office chair``), so the size and mass priors fit. The order of the
+    survivors is kept, so object ids stay stable."""
+    ranked = sorted(range(len(found)), key=lambda i: -(found[i][0].get("confidence") or 0.0))
+    keep: list[int] = []
+    label: dict[int, str] = {}
+    for i in ranked:
+        det = found[i][0]
+        twin = next(
+            (j for j in keep if _iou(det.get("bbox2d"), found[j][0].get("bbox2d")) > DUPLICATE_IOU),
+            None,
+        )
+        if twin is None:
+            keep.append(i)
+        elif label.get(twin, found[twin][0]["label"]) in GENERIC_LABELS and (
+            det["label"] not in GENERIC_LABELS
+        ):
+            label[twin] = det["label"]
+    return [
+        ({**found[i][0], "label": label[i]} if i in label else found[i][0], found[i][1])
+        for i in sorted(keep)
+    ]
 
 
 def _is_opening(label: str) -> bool:

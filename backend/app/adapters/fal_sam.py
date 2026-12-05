@@ -2,9 +2,11 @@
 
 Uses fal's REST queue API (submit → status → result) with explicit timeouts:
 
-* ``fal-ai/sam-3/image``: one call **per prompt** (``include_boxes``,
-  ``include_scores``, ``apply_mask: false``). The response has ``metadata[{index,
-  score, box}]`` and ``masks[{url}]`` in the same index order.
+* ``fal-ai/sam-3-1/image`` (default, ADR-0006) or ``fal-ai/sam-3/image``
+  (``SAM_DETECTOR=sam3``): one call **per prompt** (``include_boxes``,
+  ``include_scores``, ``apply_mask: false``, ``return_multiple_masks`` up to
+  ``MAX_MASKS``: without it fal returns a single mask per prompt, #104). The response has
+  ``metadata[{index, score, box}]`` and ``masks[{url}]`` in the same index order.
 * ``fal-ai/sam-3/3d-objects``: one call with ``mask_urls`` (**one per object**),
   ``export_textured_glb: true``, ``seed: 42``. We read ``individual_glbs`` and
   ``metadata[{translation, scale, rotation}]``.
@@ -24,6 +26,10 @@ import httpx
 
 QUEUE_BASE = "https://queue.fal.run"
 SAM3_IMAGE = "fal-ai/sam-3/image"
+SAM31_IMAGE = "fal-ai/sam-3-1/image"  # ADR-0006 / #106: the default detector
+DETECTORS = {"sam31": SAM31_IMAGE, "sam3": SAM3_IMAGE}
+# Every instance of a prompt (#104): fal returns one mask per prompt unless asked.
+MAX_MASKS = 12
 SAM3_3D = "fal-ai/sam-3/3d-objects"
 SEED = 42
 MAX_GLB_BYTES = 8 * 1024 * 1024
@@ -48,8 +54,12 @@ class FalClient:
         http: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        detector: str = "sam31",
     ) -> None:
         self._auth = {"Authorization": f"Key {key}"}
+        self.detector = detector if detector in DETECTORS else "sam31"
+        # Part of the per-call cache key: another detector or request is another answer.
+        self.detect_version = f"{DETECTORS[self.detector]}|multi{MAX_MASKS}"
         self._timeout_s = timeout_s
         self._poll_s = poll_s
         self._http = http or httpx.Client(timeout=_REQUEST_TIMEOUT, follow_redirects=False)
@@ -63,13 +73,15 @@ class FalClient:
 
     def detect(self, image_uri: str, prompt: str) -> dict[str, Any]:
         return self.run(
-            SAM3_IMAGE,
+            DETECTORS[self.detector],
             {
                 "image_url": image_uri,
                 "prompt": prompt,
                 "include_boxes": True,
                 "include_scores": True,
                 "apply_mask": False,
+                "return_multiple_masks": True,
+                "max_masks": MAX_MASKS,
             },
         )
 

@@ -93,8 +93,13 @@ def _extras(request: Request, twin: dict[str, Any], engine: str | None) -> dict[
         path = assets.path(url.rsplit("/", 1)[-1]) if url else None
         if path is not None:
             meshes[obj["id"]] = path
-    cache_dir = request.app.state.settings.data_dir / "hulls"
-    return {"meshes": meshes, "cache_dir": cache_dir}
+    settings = request.app.state.settings
+    # Passed only if the library accepts it (simulation #116); None keeps its default.
+    return {
+        "meshes": meshes,
+        "cache_dir": settings.data_dir / "hulls",
+        "coacd_budget_s": settings.coacd_budget_s,
+    }
 
 
 @router.get("/runs/{runId}.poses.json", operation_id="getRunPoses")

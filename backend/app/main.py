@@ -151,7 +151,11 @@ def _fal_factory(settings: Settings) -> FalFactory:
     def factory() -> FalClient | None:
         if not settings.fal_enabled or settings.fal_key is None:
             return None
-        return FalClient(settings.fal_key.get_secret_value(), timeout_s=settings.fal_timeout_s)
+        return FalClient(
+            settings.fal_key.get_secret_value(),
+            timeout_s=settings.fal_timeout_s,
+            detector=settings.sam_detector,
+        )
 
     return factory
 
