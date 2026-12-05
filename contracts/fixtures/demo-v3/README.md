@@ -50,7 +50,7 @@ Room: 4.12 × 3.01 × 2.6 m.
 
 ## Intensity levels (#153): the app's slider
 
-Three stops, all recorded on this twin with the same meshes and fixes; `levels.json` is the
+Five stops, all recorded on this twin with the same meshes and fixes; `levels.json` is the
 index for the frontend (files, runIds, labels). `physics_mujoco` drives each with the
 request's `scenario.motion` (`synthetic_floor`, 0.75 Hz, azimuth 40°, seed 42); the
 `groundMotion` next to it is the same peak for the fallback engine. Not tuned: this is what
@@ -59,12 +59,14 @@ happens.
 | stop | peak floor accel. (MMI, Wald et al. 1999) | files | baseline | anchor-bookshelf | fixed |
 |---|---|---|---|---|---|
 | Moderate | 0.06 g (V) | `*.mmi5.*` | one chair wobbles (1 low); door clear; verifier agrees | 1 low | 1 low |
+| Strong | 0.13 g (VI) | `*.mmi6.*` | one chair wobbles (1 low); door clear; verifier agrees | 1 low | 1 low |
 | Very strong | 0.25 g (VII) | `*.mmi7.*` | wobbles, the skateboard slides (3 low); door clear; verifier agrees | 1 low | 1 low |
+| Severe | 0.36 g (VIII) | `*.mmi8.*` | **the skateboard falls** onto the desk (medium); the bookshelf wobbles, doesn't tip (verifier *uncertain*); door clear | 2 low | 1 low |
 | Violent | 0.8 g (IX) | `*.strong.*` (below) | **the bookshelf tips** (verifier agrees), door blocked | door clear | door clear (the wooden chair tips) |
 
 The Violent stop is the Strong set: its scenario keeps the module preset's id and label
-("Strong training shake"), since relabelling would change its runIds; the app shows
-"Violent".
+("Strong training shake", the same words as the 0.13 g stop), since relabelling would
+change its runIds. Match by scenario id; the app shows "Violent".
 
 ## Runs (Strong: `shake_training_strong_v1`; `physics_mujoco` drives it at 0.8 g peak floor acceleration, 0.75 Hz, azimuth 40°, seed 42)
 
