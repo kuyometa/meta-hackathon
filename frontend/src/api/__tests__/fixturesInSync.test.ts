@@ -13,6 +13,8 @@ import contractRun from '../../../../contracts/fixtures/earthquake.run.json';
 import contractRunMujoco from '../../../../contracts/fixtures/earthquake.run.mujoco.json';
 import contractRunRequest from '../../../../contracts/fixtures/earthquake.run-request.json';
 import contractRunRequestMujoco from '../../../../contracts/fixtures/earthquake.run-request.mujoco.json';
+import contractScannedRoom from '../../../../contracts/fixtures/scanned-room/room.json';
+import contractScannedRunShake from '../../../../contracts/fixtures/scanned-room/earthquake.run.shake.json';
 import contractPlayback from '../../../../contracts/scene/fixtures/earthquake.playback.json';
 import contractPoses from '../../../../contracts/scene/fixtures/earthquake.poses.json';
 import { fixtures } from '../fixtures';
@@ -33,6 +35,8 @@ const pairs: [string, unknown, unknown][] = [
   ['earthquake.analysis', fixtures.analysis, contractAnalysis],
   ['scene/earthquake.playback', fixtures.scenePlayback, contractPlayback],
   ['scene/earthquake.poses', fixtures.poses, contractPoses],
+  ['scanned-room/room', fixtures.scannedRoom, contractScannedRoom],
+  ['scanned-room/earthquake.run.shake', fixtures.scannedRunShake, contractScannedRunShake],
 ];
 
 describe('bundled fixtures match contracts/', () => {

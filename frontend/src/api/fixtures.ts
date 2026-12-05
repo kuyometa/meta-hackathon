@@ -4,6 +4,8 @@
 import demo35RunJson from '../../assets/demo/demo35/earthquake.run.json';
 import demo35RoomJson from '../../assets/demo/demo35/room-session.json';
 import demoRoomJson from '../../assets/demo/demo-room.json';
+import scannedRoomJson from '../../assets/demo/scanned-room/room.json';
+import scannedRunShakeJson from '../../assets/demo/scanned-room/earthquake.run.shake.json';
 import analysisJson from '../../assets/demo/earthquake.analysis.json';
 import compareJson from '../../assets/demo/earthquake.compare.json';
 import compareMujocoJson from '../../assets/demo/earthquake.compare.mujoco.json';
@@ -53,6 +55,9 @@ export const fixtures = {
   /** The real demo room from the one fal run (#35, #77): 9 SAM 3D objects. */
   demo35Room: demo35RoomJson as unknown as RoomSession,
   demo35Run: demo35RunJson as unknown as ModuleRunResult,
+  /** The scanned demo room (#80, #97): metric twin, door, wall items; same 9 meshes. */
+  scannedRoom: scannedRoomJson as unknown as RoomSession,
+  scannedRunShake: scannedRunShakeJson as unknown as ModuleRunResult,
 } as const;
 
 export type Fixtures = typeof fixtures;

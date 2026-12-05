@@ -20,26 +20,26 @@ export interface ViewerScene {
 }
 
 /**
- * The real demo room from the one fal run (#35): 9 bundled SAM 3D meshes over boxes.
- * Its recorded run is `physics_shake` without pose keyframes, so objects stay put and
- * the room shakes with the labelled synthetic floor motion until simulation exports
- * poses for this room.
+ * The scanned demo room (#80, #97): the metric twin (door, wall-mounted items) with its 9
+ * bundled SAM 3D meshes over boxes. Its recorded run is `physics_shake` without pose
+ * keyframes, so objects stay put and the room shakes with the labelled synthetic floor
+ * motion until simulation exports poses for this room (#96).
  */
 export function realDemoRoomScene(loaders: Record<string, () => Promise<string>>): ViewerScene {
-  const session = fixtures.demo35Room;
-  const run = fixtures.demo35Run;
+  const session = fixtures.scannedRoom;
+  const run = fixtures.scannedRunShake;
   const { room, objects } = viewerRoomFromAssets(roomAssetsFromSession(session), () => null);
   const meshStream = objects
     .filter((o) => loaders[o.id])
     .map((o) => ({ objectId: o.id, load: loaders[o.id] }));
   const frames = Math.round(spikeGround.durationSec * 60) + 1;
   return {
-    title: 'Demo room (fal run)',
+    title: 'Scanned demo room',
     room,
     objects,
     poses: { fps: 60, durationSec: (frames - 1) / 60, ground: spikeGround, tracks: [] },
     badges: [
-      'room: cached (fal SAM 3 + SAM 3D)',
+      'room: cached (fal SAM 3 + SAM 3D, auto scale)',
       `run: cached ${run.engine}`,
       'shake: synthetic, no object motion yet',
       `${meshStream.length} meshes`,
