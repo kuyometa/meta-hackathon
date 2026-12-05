@@ -9,7 +9,16 @@ Errors (all ``ValueError`` subclasses, so the backend can map them):
 * :class:`UnknownModuleError`: no such module (→ 404).
 * :class:`InvalidRunRequestError`: scenario or intervention not allowed by the module (→ 422).
 * :class:`UnsupportedEngineError`: the module names an engine not implemented yet (→ 422).
-* ``PhysicsShakeInputError``: room or scenario values the engine can't use (→ 422).
+* ``PhysicsShakeInputError`` / ``PhysicsMujocoInputError``: room or scenario values the
+  engine can't use (→ 422).
+
+Engines: the module's ``engine`` by default; ``engine=`` overrides it (the backend's
+``SAFETWIN_ENGINE`` switch, #46). ``physics_mujoco`` needs ``mujoco``, ``coacd`` and
+``trimesh`` (``simulation/pyproject.toml``); they are imported only when that engine
+runs, and their absence raises :class:`UnsupportedEngineError` so the backend falls back
+to ``physics_shake``. ``physics_mujoco`` results and their ``poses.v2`` are kept in a
+small in-process cache keyed by ``runId`` (a hash of twin, meshes, scenario, seed and
+interventions); :func:`get_poses` returns the poses for a run.
 """
 
 from __future__ import annotations
@@ -17,8 +26,10 @@ from __future__ import annotations
 import copy
 import json
 import re
+import threading
+from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from safetwin_sim.engines import physics_shake as ps
 
@@ -28,6 +39,29 @@ MODULES_DIR = Path(__file__).resolve().parent.parent / "modules"
 _MODULE_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
 NOT_MODELLED_LIMITATION = "Interventions not modelled by this engine version: {}."
+
+MOTION_PRESETS: Dict[str, Dict[str, Any]] = {
+    preset_id: {
+        "type": "synthetic_floor",
+        "peakFloorAccelG": peak,
+        "frequencyHz": 0.75,
+        "azimuthDeg": 40,
+        "seed": 42,
+        "record": None,
+    }
+    for preset_id, peak in (
+        ("shake_training_light_v1", 0.2),
+        ("shake_training_medium_v1", 0.5),
+        ("shake_training_strong_v1", 0.8),
+    )
+}
+"""``scenario.motion`` for the module presets when a request has none (physics_mujoco).
+Peaks: the training levels in contracts ``floorMotion.peakFloorAccelG`` (Light 0.2,
+Moderate 0.5, Strong 0.8 g). Frequency, azimuth and seed: the leader's request fixture
+``contracts/fixtures/earthquake.run-request.mujoco.json``. To move into ``module.json``
+once the hub fixture (``contracts/fixtures/modules.json``) carries ``motion``."""
+
+MAX_CACHED_RUNS = 32
 
 
 class UnknownModuleError(LookupError, ValueError):
@@ -40,6 +74,10 @@ class InvalidRunRequestError(ValueError):
 
 class UnsupportedEngineError(ValueError):
     """The module's engine has no implementation yet."""
+
+
+class PhysicsMujocoInputError(ValueError):
+    """The room or scenario cannot be simulated by ``physics_mujoco`` as given."""
 
 
 def list_module_ids() -> List[str]:
@@ -61,6 +99,10 @@ def run_module(
     module_id: str,
     room_session: Mapping[str, Any],
     run_request: Mapping[str, Any],
+    *,
+    engine: Optional[str] = None,
+    meshes: Optional[Mapping[str, Any]] = None,
+    cache_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Run a Safety Module on a room twin and return a ``ModuleRunResult`` dict.
 
@@ -71,18 +113,34 @@ def run_module(
             that names a preset ``id`` without ``groundMotion`` is completed from the
             module's preset. A scenario with its own ``groundMotion`` is used as given
             (the engine validates it).
+        engine: run this engine instead of the module's default (``physics_shake`` or
+            ``physics_mujoco``).
+        meshes: ``physics_mujoco`` only: ``{objectId: GLB bytes or path}``, the
+            normalized meshes (#32). Objects without one are simulated as boxes.
+        cache_dir: ``physics_mujoco`` only: directory for the CoACD hull cache (#54).
 
     Returns:
         A dict valid against ``module-run-result.schema.json``. The same inputs give
         the same output, including ``runId``.
     """
     module = load_module(module_id)
-    engine = module.get("engine")
+    engine = engine or module.get("engine")
     runner = _ENGINES.get(engine)
     if runner is None:
         raise UnsupportedEngineError(f"engine {engine!r} of module {module_id!r} is not available")
     interventions = _checked_interventions(module, run_request.get("interventions") or [])
+    if engine == "physics_mujoco":
+        return _run_physics_mujoco(
+            module, room_session, run_request, interventions, meshes=meshes, cache_dir=cache_dir
+        )
     return runner(module, room_session, run_request, interventions)
+
+
+def get_poses(run_id: str) -> Optional[Dict[str, Any]]:
+    """``poses.v2`` of a recent ``physics_mujoco`` run in this process, or ``None``."""
+    with _CACHE_LOCK:
+        hit = _RUN_CACHE.get(run_id)
+        return copy.deepcopy(hit[1]) if hit else None
 
 
 # --- Engines --------------------------------------------------------------------------
@@ -105,7 +163,58 @@ def _run_physics_shake(
     return result
 
 
-_ENGINES: Dict[str, Callable[..., Dict[str, Any]]] = {"physics_shake": _run_physics_shake}
+_RUN_CACHE: OrderedDict[str, Tuple[Dict[str, Any], Dict[str, Any]]] = OrderedDict()
+_CACHE_LOCK = threading.Lock()
+
+
+def _run_physics_mujoco(
+    module: Mapping[str, Any],
+    room_session: Mapping[str, Any],
+    run_request: Mapping[str, Any],
+    interventions: List[Dict[str, Any]],
+    *,
+    meshes: Optional[Mapping[str, Any]] = None,
+    cache_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    try:
+        from safetwin_sim.engines.physics_mujoco import room_run
+    except ImportError as exc:  # mujoco / coacd / trimesh not installed
+        raise UnsupportedEngineError(
+            f"engine 'physics_mujoco' is not available ({exc.name or 'dependency'} missing)"
+        ) from exc
+    scenario = _resolve_scenario(module, run_request.get("scenario"))
+    if "motion" not in scenario:
+        preset = MOTION_PRESETS.get(str(scenario.get("id")))
+        if preset is None:
+            raise InvalidRunRequestError(
+                f"scenario {scenario.get('id')!r} has no motion for physics_mujoco"
+            )
+        scenario["motion"] = copy.deepcopy(preset)
+    run_id = room_run.derive_run_id(module["id"], room_session, scenario, interventions, meshes)
+    with _CACHE_LOCK:
+        hit = _RUN_CACHE.get(run_id)
+        if hit is not None:
+            _RUN_CACHE.move_to_end(run_id)
+            return copy.deepcopy(hit[0])
+    result, poses = room_run.run_physics_mujoco(
+        room_session,
+        scenario,
+        interventions,
+        module_id=module["id"],
+        meshes=meshes,
+        cache_dir=cache_dir,
+    )
+    with _CACHE_LOCK:
+        _RUN_CACHE[run_id] = (copy.deepcopy(result), poses)
+        while len(_RUN_CACHE) > MAX_CACHED_RUNS:
+            _RUN_CACHE.popitem(last=False)
+    return result
+
+
+_ENGINES: Dict[str, Callable[..., Dict[str, Any]]] = {
+    "physics_shake": _run_physics_shake,
+    "physics_mujoco": _run_physics_mujoco,
+}
 
 
 # --- Request checks -------------------------------------------------------------------
