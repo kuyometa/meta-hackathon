@@ -11,6 +11,7 @@ import { addDoor, applyEdit, doorFromTap, hasDoor } from '../components/confirm/
 import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { useSession } from '../state/session';
 
 export const confirmCopy = {
   title: 'Check the objects',
@@ -48,6 +49,7 @@ export function ConfirmObjects({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsDoor, setNeedsDoor] = useState(false);
+  const { recordTwin } = useSession();
 
   useEffect(() => {
     let live = true;
@@ -85,7 +87,9 @@ export function ConfirmObjects({
     setSaving(true);
     setError(null);
     try {
-      onConfirmed(await api.saveTwin(shown));
+      const saved = await api.saveTwin(shown);
+      recordTwin(saved);
+      onConfirmed(saved);
     } catch (e) {
       setError(`Could not save: ${String((e as Error)?.message ?? e)}`);
     } finally {
@@ -148,12 +152,18 @@ export function ConfirmObjects({
   );
 }
 
-export function ConfirmObjectsScreen({ navigation }: RootTabScreenProps<'Confirm'>) {
+export function ConfirmObjectsScreen({ navigation, route }: RootTabScreenProps<'Confirm'>) {
   const { colors } = useTheme();
   const api = useMemo(() => createSafeTwinApi(), []);
+  const given = route.params?.twin;
+  const loadTwin = useMemo(() => (given ? () => Promise.resolve(clone(given)) : demoTwin), [given]);
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
-      <ConfirmObjects api={api} onConfirmed={(t) => navigation.navigate('Simulate', { sessionId: t.sessionId })} />
+      <ConfirmObjects
+        key={given?.sessionId ?? 'demo'}
+        api={api}
+        loadTwin={loadTwin}
+        onConfirmed={(t) => navigation.navigate('Simulate', { sessionId: t.sessionId })} />
     </SafeAreaView>
   );
 }
