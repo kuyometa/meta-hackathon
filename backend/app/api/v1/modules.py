@@ -51,7 +51,8 @@ async def run_module(
 ) -> dict[str, Any]:
     twin = _twin_for_run(module_id, body, store)
     payload = body.model_dump(mode="json", exclude_none=True)
-    result = runs.run(request.app.state.run_cache, module_id, twin, payload)
+    engine = request.app.state.settings.safetwin_engine
+    result = runs.run(request.app.state.run_cache, module_id, twin, payload, engine)
     store.add_run(body.sessionId, result)
     return result
 
@@ -64,7 +65,10 @@ async def compare_runs(
     twin = _twin_for_run(module_id, body, store)
     payload = body.model_dump(mode="json", exclude_none=True)
     names = {o["id"]: o.get("displayName") or o.get("label") or o["id"] for o in twin["objects"]}
-    result = runs.compare(request.app.state.run_cache, module_id, twin, payload, names)
+    result = runs.compare(
+        request.app.state.run_cache, module_id, twin, payload, names,
+        engine=request.app.state.settings.safetwin_engine,
+    )  # fmt: skip
     # Both runs can be analysed by the agent afterwards (the "after" screen).
     store.add_run(body.sessionId, result["baseline"])
     store.add_run(body.sessionId, result["withInterventions"])
