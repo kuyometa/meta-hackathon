@@ -61,13 +61,14 @@ def prepare_object(
     """Scale the mesh to ``dimensionsM``, decompose it and compute mass properties.
 
     ``mesh_source`` is the object's normalized GLB (bytes or path); ``None`` (or an
-    object with ``asset.kind == "primitive_fallback"``) uses the box fallback.
+    object with ``asset.kind == "primitive"``) uses the box fallback.
     """
     oid = str(obj["id"])
     dims = obj["dimensionsM"]
     warnings: List[str] = []
     mesh = scale = digest = None
-    primitive = (obj.get("asset") or {}).get("kind") == "primitive_fallback"
+    # Contract v1.2 calls it "primitive"; "primitive_fallback" is the older spelling.
+    primitive = (obj.get("asset") or {}).get("kind") in ("primitive", "primitive_fallback")
     if mesh_source is not None and not primitive:
         try:
             raw = load_mesh(mesh_source)
@@ -89,7 +90,11 @@ def prepare_object(
     transform = obj.get("transform") or {}
     position = tuple(float(v) for v in transform.get("position", (0, 0, 0)))
     x, y, z, w = quat_from_euler_xyz(transform.get("rotation", (0, 0, 0)))
-    anchored = anchored or (obj.get("physics") or {}).get("anchored") == "yes"
+    anchored = (
+        anchored
+        or (obj.get("physics") or {}).get("anchored") == "yes"
+        or (obj.get("attributes") or {}).get("mount") == "wall"  # wall-mounted (#78): welded
+    )
     return PreparedObject(
         object_id=oid,
         dimensions=(float(dims["width"]), float(dims["height"]), float(dims["depth"])),

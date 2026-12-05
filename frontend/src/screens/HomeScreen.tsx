@@ -46,7 +46,7 @@ export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => navigation.navigate('Simulate')}
+            onPress={() => navigation.navigate('Confirm')}
             style={({ pressed }) => [
               styles.button,
               styles.secondary,

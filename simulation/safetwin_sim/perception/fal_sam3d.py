@@ -28,12 +28,16 @@ not this module.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+from safetwin_sim.layout_fix import WALL_LABELS as _LAYOUT_WALL_LABELS
 
 Vec3 = Tuple[float, float, float]
 
-WALL_LABELS = frozenset({"television", "tv", "shelf", "curtain", "window", "socket"})
-"""Default labels treated as wall-mounted (shared default with the layout fix, #33)."""
+WALL_LABELS = _LAYOUT_WALL_LABELS
+"""Default labels treated as wall-mounted: the layout fix's set (#33 + #78), so wall items
+such as the air conditioner don't define the floor level."""
 
 ROOM_MARGIN_M = 0.3
 """Clearance added around the objects' extent for the estimated room size."""
@@ -217,3 +221,62 @@ def _round3(v: Sequence[float]) -> List[float]:
 
 def _round6(v: Sequence[float]) -> List[float]:
     return [round(x, 6) + 0.0 for x in v]
+
+
+# --- Orientation (#78, ADR-0005) ---------------------------------------------------------
+
+YAW_SNAP_DEG = 20.0
+
+
+def yaw_from_rotation(rotation_xyzw: Sequence[float]) -> float:
+    """Room-frame yaw (radians, about +y) of a SAM 3D camera-frame rotation [x, y, z, w].
+
+    The object's front (local +z) is rotated into the camera frame and mapped to the room
+    frame by the 180° turn about y (camera (x, y, z) → room (−x, y, −z)); the yaw is
+    the heading of that front: ``atan2(front_x, front_z)``, so yaw 0 faces room +z.
+    Tilt (pitch, roll) is ignored: furniture stands upright.
+    """
+    x, y, z, w = (float(v) for v in _flat(rotation_xyzw, 4))
+    norm = (x * x + y * y + z * z + w * w) ** 0.5 or 1.0
+    x, y, z, w = x / norm, y / norm, z / norm, w / norm
+    fx = 2 * (x * z + w * y)  # R·(0, 0, 1), first and third components
+    fz = 1 - 2 * (x * x + y * y)
+    return _wrap(math.atan2(-fx, -fz))
+
+
+def snap_yaw_to_wall(
+    yaw: float,
+    position: Sequence[float],
+    room_dimensions: Mapping[str, Any],
+    *,
+    tolerance_deg: float = YAW_SNAP_DEG,
+) -> float:
+    """Snap ``yaw`` so the object's back faces its nearest wall, if within the tolerance."""
+    from safetwin_sim.layout_fix import FACING_YAW, nearest_wall
+
+    wall = nearest_wall(
+        float(position[0]),
+        float(position[2]),
+        float(room_dimensions["width"]),
+        float(room_dimensions["length"]),
+    )
+    target = FACING_YAW[wall]
+    if abs(_wrap(yaw - target)) <= math.radians(tolerance_deg):
+        return _wrap(target)
+    return _wrap(yaw)
+
+
+def _wrap(angle: float) -> float:
+    """Wrap to (−π, π]; −π becomes π so the output is unique."""
+    out = math.atan2(math.sin(angle), math.cos(angle))
+    out = math.pi if abs(out + math.pi) < 1e-12 else out
+    return 0.0 if abs(out) < 1e-12 else round(out, 6)
+
+
+def _flat(value: Any, n: int) -> List[float]:
+    """Accept ``[a, b, …]`` or fal's batch form ``[[a, b, …]]``."""
+    if isinstance(value, (list, tuple)) and len(value) == 1 and isinstance(value[0], (list, tuple)):
+        value = value[0]
+    if not isinstance(value, (list, tuple)) or len(value) != n:
+        raise ValueError(f"expected {n} numbers, got {value!r}")
+    return [float(v) for v in value]

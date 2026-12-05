@@ -52,8 +52,9 @@ def build_prompt(twin: dict[str, Any], run: dict[str, Any]) -> str:
         "Tool results:\n"
         + json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
         + "\n\nNow call create_recommendation_plan: reply with the JSON object only. At most "
-        f"{output.MAX_RECOMMENDATIONS} recommendations, most important first, each citing at "
-        "least one source id. Short sentences."
+        f"{output.MAX_OBSERVATIONS} observations and {output.MAX_RECOMMENDATIONS} "
+        "recommendations, most important first, each citing one or two source ids. Every "
+        "text is one short sentence of at most 20 words."
     )
 
 

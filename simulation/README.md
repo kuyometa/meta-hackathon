@@ -132,6 +132,43 @@ glb_stats(glb_out)   # {"triangles", "textures", "bytes", "warnings"} vs 20k / 1
 
 Snapping to the floor and separating overlaps is the layout fix (#33).
 
+### Automatic metric scale, wall items, openings (#78, ADR-0005)
+
+`make_metric_twin(room_session, priors)` → `{"roomSession", "report"}` runs the three
+steps below on the perception output; each is also public. `priors` = `{label: (w, h, d)}`
+from the backend's category table (#56); simulation has no size table.
+
+1. `apply_metric_scale(objects, room, priors)`: for each anchor (bed, desk, chair,
+   office_chair, armchair, sofa, bookshelf, wardrobe, door, air_conditioner) the sorted
+   SAM 3D axes are divided into the sorted prior axes; `s` = median of all ratios (< 2
+   anchors → no scale + warning). Positions, sizes and room × `s`.
+   - **Clamp:** the viewer fits each mesh to `dimensionsM`, so only standard-size
+     categories are clamped (the anchors plus table, dresser, tv_stand). An axis outside
+     `[prior / 1.5, prior × 1.5]` (bed height 0.3–1.3 m for headboards) is set to the
+     prior and flagged.
+   - Decor and soft items keep their scanned shape, except physically impossible values
+     (rug height, curtain depth).
+   - The priors stay the backend's #56 table. **Room:** footprint + 0.3 m, ≥ 2.5 × 2.5 m,
+   re-centred; ceiling 2.6 m (prior). `confidence` 0.7 (anchor IQR ≤ 10% of `s`) … 0.3
+   (≥ 50%), halved when clamped (a UI label, not a probability).
+2. `openings_from_detections(objects, room)`: `door` / `window` entries → `openings[]`
+   on the nearest wall (width = larger horizontal extent, y = 0 for doors, sill for
+   windows), removed from the objects; no door → a warning (tap to mark it).
+3. `fix_layout(..., mount_walls=True)`: wall-mounted labels (air_conditioner,
+   picture_frame, curtain, mirror, tv_wall, wall_shelf; the label beats a stale
+   `mount: floor`) keep their height, move onto the nearest wall with their back to it
+   (yaw faces the room), stay below the ceiling, and become `mobility: static`,
+   `mount: wall`. Both engines treat `mount: wall` like anchored. Rugs take no part in
+   the overlap pass.
+
+`yaw_from_rotation(q)` / `snap_yaw_to_wall(yaw, position, room)` (20°) convert SAM 3D's
+camera-frame quaternion to a room yaw.
+
+On the real scan (`contracts/fixtures/demo35`, #77): `s` = 1.508, bed 2.00 m long,
+office chair 0.98 m, desk 0.44 → 0.75 m (clamped), bed 1.04 m and picture frame
+0.35 m as scanned, ceiling 2.6 m, AC and picture frame
+on their walls and static, no bookshelf/AC overlap.
+
 ### Layout fix (#33)
 
 ```python
@@ -315,3 +352,37 @@ simulation/
     perception/            # fal SAM 3 / SAM 3D -> twin, GLB tools
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```
+
+### physics_mujoco earthquake run (#55)
+
+`run_module("earthquake", twin, request, engine="physics_mujoco", meshes=None, cache_dir=None)`
+→ `ModuleRunResult` with `verification[]` and `playback.format = "poses.v2"`;
+`get_poses(runId)` returns the 60 fps poses (`runs/{runId}.poses.json` is the
+`keyframesUrl` the backend serves). Without `mujoco`/`coacd`/`trimesh` it raises
+`UnsupportedEngineError`, and the backend falls back to `physics_shake`. The module default
+is still `physics_shake`.
+
+- **Drive:** `scenario.motion` (`synthetic_floor`: peak g, Hz, azimuth, seed), with
+  amplitude = peak / (2πf)² and the same 60% ramp and seeded phase as `physics_shake`.
+  Presets without `motion` take `api.MOTION_PRESETS` (Light/Moderate/Strong 0.2/0.5/0.8 g,
+  0.75 Hz, 40°, seed 42, from the contract and the leader's request fixture).
+- **Run:** physics prep (#54) → 0.3 s settle with a still floor → shake at a 1 ms step.
+  Events are checked every 4 ms. The thresholds are reporting choices, listed in
+  `room_run.py`:
+  - tip (COM past the base edge, or ends leaning over) / fall (base starts raised);
+  - slide ≥ 5 cm;
+  - wobble > 0.5° or > 1 cm;
+  - collide / on_bed (new contact; on_bed when a tipped object lands on a bed);
+  - path_obstructed (ends in a door's 1 m approach zone).
+- **Interventions:**
+  - `anchor_assumed`: welded to the floor/wall body;
+  - `move_object`;
+  - `lower_heavy_items`: an assumption, COM at 40% of the height. It is stated in the
+    limitations.
+  - Wall-mounted items (`attributes.mount: wall`) are welded too.
+- **Verifier:** rocking block (#53), now using `physics.comHeightM`, plus ±20% mass re-runs.
+- **Cache:** an in-process cache of the last 32 runs, keyed by `runId`. The `runId` hashes
+  the twin, mesh bytes, scenario, seed and interventions.
+- **Runtime:** demo room (boxes) ≈ 1 s for all 3 runs. Real scan with 9 SAM 3D meshes:
+  24.8 s cold (CoACD), 0.7 s with the hull cache.
+
