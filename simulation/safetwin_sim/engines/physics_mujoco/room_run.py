@@ -27,7 +27,9 @@ are reporting choices for the app, not physical constants:
 * ``slide``: no tip, base centre moved ``SLIDE_M`` (5 cm) or more relative to the floor.
 * ``wobble``: neither, but tilt above ``WOBBLE_TILT_RAD`` (0.5°) or base moved > 1 cm.
 * ``collide``: two objects touch that did not touch after settling. Reported once per
-  pair, on the object that had moved more, with ``targetId`` the other one.
+  pair, on the object that had moved more, with ``targetId`` the other one. Contacts
+  with a floor covering (``FLOOR_COVERING_LABELS``: rug, carpet, mat) are not events:
+  landing on or brushing a rug is no hazard (#105, view B's chairs on the rug).
 * ``on_bed``: like ``collide``, but the target is a bed and the object tipped or fell.
   It replaces the ``collide`` event for that pair.
 * ``path_obstructed``: at the end of the run the object's floor footprint overlaps the
@@ -66,6 +68,7 @@ import numpy as np
 from safetwin_sim.api import PhysicsMujocoInputError
 from safetwin_sim.engines import physics_shake as ps
 from safetwin_sim.engines.physics_mujoco.shake_table import TIMESTEP_S, FloorMotion, G
+from safetwin_sim.layout_fix import FLOOR_COVERING_LABELS
 from safetwin_sim.physics_prep import prepare_room
 from safetwin_sim.physics_prep.mesh import MeshSource
 from safetwin_sim.verifier import LIMITATIONS as VERIFIER_LIMITATIONS
@@ -494,6 +497,8 @@ def simulate_room(
             outcome[b.object_id] = "no_tip"  # welded: listed for the verifier's note
     labels = {b.object_id: b.label for b in bodies}
     for (a, c), (t, _) in sorted(contact_first.items(), key=lambda kv: (kv[1][0], kv[0])):
+        if labels.get(a) in FLOOR_COVERING_LABELS or labels.get(c) in FLOOR_COVERING_LABELS:
+            continue
         mover, other = _mover(a, c, toppled, moved)
         if mover is None:
             continue
