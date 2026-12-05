@@ -48,7 +48,11 @@ furniture along the window wall 0.8–1.6 m in front of it.
 
 Room: 4.12 × 3.01 × 2.6 m.
 
-## Runs (Strong: `shake_training_strong_v1`, 0.04 m, 1.5 Hz, seed 42)
+## Runs (Strong: `shake_training_strong_v1`; `physics_mujoco` drives it at 0.8 g peak floor acceleration, 0.75 Hz, azimuth 40°, seed 42)
+
+The scenario's `groundMotion` (0.04 m, 1.5 Hz) only drives the fallback engine
+`physics_shake`; `physics_mujoco` uses the preset `motion` (0.8 g, about 0.35 m floor
+displacement; checked in the poses' floor track). That is about MMI IX.
 
 | run | interventions | result |
 |---|---|---|
