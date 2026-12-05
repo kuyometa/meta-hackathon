@@ -22,19 +22,19 @@ CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 def registry() -> Registry:
     resources = []
     for path in sorted((CONTRACTS / "schemas").glob("*.schema.json")):
-        schema = json.loads(path.read_text())
+        schema = json.loads(path.read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
         resources.append((schema["$id"], Resource.from_contents(schema)))
     return Registry().with_resources(resources)
 
 
 def validator(registry: Registry, name: str) -> Draft202012Validator:
-    schema = json.loads((CONTRACTS / "schemas" / name).read_text())
+    schema = json.loads((CONTRACTS / "schemas" / name).read_text(encoding="utf-8"))
     return Draft202012Validator(schema, registry=registry)
 
 
 def fixture(name: str):
-    return json.loads((CONTRACTS / "fixtures" / name).read_text())
+    return json.loads((CONTRACTS / "fixtures" / name).read_text(encoding="utf-8"))
 
 
 def errors(registry, name, doc):

@@ -201,7 +201,7 @@ def test_bad_engine_outcome_is_rejected():
 
 
 def fixture(name):
-    return json.loads((CONTRACTS / "fixtures" / name).read_text())
+    return json.loads((CONTRACTS / "fixtures" / name).read_text(encoding="utf-8"))
 
 
 def test_physics_shake_demo_room_is_checked_and_deterministic():
