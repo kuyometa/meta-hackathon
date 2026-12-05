@@ -20,6 +20,9 @@ FIXTURES_DIR = CONTRACTS_DIR / "fixtures"
 SCHEMAS_DIR = CONTRACTS_DIR / "schemas"
 
 DEMO_SESSION_ID = "sess_demo_01"
+# "Use the demo room" (#80): the scanned bedroom, metric (ADR-0005), with real SAM 3D meshes.
+SCANNED_ROOM = "scanned-room/room"
+SCANNED_GLB_DIR = FIXTURES_DIR / "demo35" / "glb"
 
 
 @lru_cache
@@ -30,3 +33,10 @@ def _load(path: Path) -> Any:
 def fixture(name: str) -> Any:
     """Return a deep copy of ``contracts/fixtures/<name>.json``."""
     return copy.deepcopy(_load(FIXTURES_DIR / f"{name}.json"))
+
+
+def scanned_glbs() -> list[bytes]:
+    """The scanned room's meshes (``demo35/glb``); empty when the folder is missing."""
+    if not SCANNED_GLB_DIR.is_dir():
+        return []
+    return [p.read_bytes() for p in sorted(SCANNED_GLB_DIR.glob("*.glb"))]

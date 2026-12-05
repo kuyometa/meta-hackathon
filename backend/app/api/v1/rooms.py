@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 from typing import Annotated, Any
 
@@ -10,7 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app import attributes
 from app.api.v1.deps import get_store, require_session
-from app.contracts import fixture
+from app.contracts import SCANNED_ROOM, fixture
 from app.errors import ApiError
 from app.models import SESSION_ID, RoomSession
 from app.photos import read_analyze_form
@@ -32,13 +33,16 @@ async def analyze_room(request: Request, store: Store) -> dict[str, Any]:
     session_id = form.session_id
     if not (session_id and re.match(SESSION_ID, session_id) and store.get(session_id)):
         session_id = new_session_id()
-    if store.twin(session_id) is None:
-        twin = fixture("demo-room")
+    scanned = form.use_demo and form.photo is None
+    if store.twin(session_id) is None or scanned:
+        twin = _scanned_room(request) if scanned else fixture("demo-room")
         twin["sessionId"] = session_id
         store.put_twin(session_id, twin)
     store.set_photo(session_id, form.photo)
 
-    analysis = fixture("room-analysis.demo")
+    analysis = _scanned_analysis(store.twin(session_id)) if scanned else (
+        fixture("room-analysis.demo")
+    )  # fmt: skip
     analysis["sessionId"] = session_id
     detection = {"provider": "fixture", "status": "mock", "latencyMs": None}
     analysis["modelRun"] = detection
@@ -105,4 +109,32 @@ async def get_room_assets(session_id: SessionIdPath, store: Store) -> dict[str, 
             }
             for o in twin["objects"]
         ],
+    }
+
+
+def _scanned_room(request: Request) -> dict[str, Any]:
+    """The scanned demo room (#80). A mesh missing from the asset store becomes a box."""
+    twin = fixture(SCANNED_ROOM)
+    assets = request.app.state.assets
+    for obj in twin["objects"]:
+        url = (obj.get("asset") or {}).get("url") or ""
+        if url and assets.path(url.rsplit("/", 1)[-1]) is None:
+            obj["asset"] = {"kind": "primitive", "url": None}
+    twin["provenance"] = {**twin["provenance"], "pipelineSource": "demo"}
+    return twin
+
+
+def _scanned_analysis(twin: dict[str, Any] | None) -> dict[str, Any]:
+    """A ``RoomAnalysis`` for the scanned room: its objects, labelled demo."""
+    objects = copy.deepcopy((twin or {}).get("objects", []))
+    return {
+        "apiVersion": "v1",
+        "sessionId": (twin or {}).get("sessionId", ""),
+        "source": "demo",
+        "objects": objects,
+        "warnings": [
+            "This is the scanned demo room. Sizes were estimated automatically; please "
+            "check them before running a module."
+        ],
+        "modelRun": {"provider": "fixture", "status": "mock", "latencyMs": None},
     }
