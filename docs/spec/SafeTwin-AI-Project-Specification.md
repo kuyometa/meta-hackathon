@@ -180,7 +180,7 @@ AI Room Optimizer · AI Scenario Generator (natural language) · AI Safety Instr
 ```text
 Home
   → Photo of the room (camera) / pick from gallery / open demo room
-  → SAM 3.1 outlines objects → SAM 3D builds each object in 3D (live / cached / demo badge)
+  → SAM 3.1 outlines objects → SAM 3D builds each object in 3D
   → Confirm objects: Glimmer's size, mass and contents estimates; edit or accept
   → Module hub: Earthquake · Child Safety · (locked: Elderly, Accessibility, Fire, Flood, Workplace)
   → Module profile (e.g. scenario, floor number, child age)
@@ -202,7 +202,7 @@ Bottom tab bar: **Home · Scan · Simulate · Agent · Reports**.
 #### 5.2 Photo
 - Camera capture with framing tips (whole room, furniture fully visible, good light); gallery upload; demo room.
 - Before upload: clear notice of what is sent to which model provider and that photos are not stored by default.
-- Progress steps shown visually: SAM 3.1 masks appear on the photo → each object turns into its SAM 3D model one by one. Source badge `live / cached / demo / fallback`.
+- Progress steps shown visually: SAM 3.1 masks appear on the photo → each object turns into its SAM 3D model one by one. No Cached/Demo label in the UI (see §12 labels).
 - On failure: friendly message + "Retry" + "Continue with demo room". No stack traces.
 
 #### 5.3 Confirm objects
@@ -607,7 +607,7 @@ Fallback is an explicit, labelled operating mode, not a way to hide errors.
 6. **Core-only:** if the backend is unreachable, the app plays bundled demo results for the demo room.
 
 - Same schemas in all modes; every response has `source` and `modelRun.status`; every mesh has `mesh.kind`.
-- UI badges: **Live AI · Cached · Demo data · Rule-based**, plus **Physics verified / Uncertain**.
+- UI labels (human decision, 2026-12-05, #144): **no "Cached" or "Demo" labels** anywhere in the app. Result screens carry one quiet credit line, **"Muse Glimmer · SAM 3D · MuJoCo"**. An agent result that did not come from Glimmer shows a small **"Rule-based"** note, so rule text is never presented as AI. **Physics verified / Uncertain** stays. `source` stays in the API and contracts.
 - Timeouts ~15–25 s for Glimmer and SAM 3.1; SAM 3D runs as an async job with progress; the demo room is always one tap away.
 
 ### Early technical risks to test
@@ -696,7 +696,7 @@ Rules use confirmed or estimated dimensions and user-declared profiles (e.g. typ
 - Headline: **Photograph your room. See it shake. Prevent the injury.**
 - Sub: "Photograph a room or try the demo. SafeTwin finds what could hurt you or your family, and helps you fix it."
 - Boundary: "SafeTwin is a prevention awareness tool. It is not a medical, structural or professional safety assessment."
-- Fallback badge: "Demo data: no live model call was made."
+- Rule-based note: shown only when an agent result is not from Glimmer.
 - Uncertainty: "We can't tell from this photo whether this furniture is anchored."
 
 ---
@@ -704,10 +704,10 @@ Rules use confirmed or estimated dimensions and user-declared profiles (e.g. typ
 ## 13. Demo script (90–120 s inside the 5-minute pitch)
 
 1. **Problem (10 s):** "Your building can survive an earthquake and your room can still hurt you. Everyone says 'anchor your furniture'; nobody shows you which piece and why, in *your* room."
-2. **Photo (15 s):** Open the demo room photo; SAM 3.1 outlines each object; SAM 3D turns them into 3D one by one. Show the source badge (cached or live).
+2. **Photo (15 s):** Open the demo room photo; SAM 3.1 outlines each object; SAM 3D turns them into 3D one by one.
 3. **Confirm (10 s):** Glimmer's estimates appear ("wardrobe, ~2.2 m, top shelves full"); one tap to confirm.
 4. **Earthquake (25 s):** Run the strong training shake in MuJoCo: the user's own bookshelf tips and blocks the door, the wardrobe falls onto the bed. Badge: **Physics verified**.
-5. **Agent (15 s):** Glimmer explains the risk with a verified source and proposes fixes. If not live, the fallback badge stays visible.
+5. **Agent (15 s):** Glimmer explains the risk with a verified source and proposes fixes. If the text is rule-based, the "Rule-based" note is visible.
 6. **Fix & compare (20 s):** "Anchor the wardrobe and the bookshelf" → same seed → both stay standing, exit stays clear.
 7. **Same twin, new module (15 s):** Switch to **Child Safety**, enter "2 years" → reachable socket, sharp table edge, unstable TV highlighted. *One scan, endless scenarios.*
 8. **Close (10 s):** Safety report; roadmap of upcoming modules.
@@ -815,7 +815,7 @@ P0 is done when:
 - The app installs and opens on the demo phone; no blank or crashed screens in the main flow.
 - The demo room twin is made of SAM 3D meshes (cached), placed from SAM 3.1 masks, scaled to confirmed sizes.
 - The demo room flow completes with the network off.
-- Source, mesh-source and verification badges are visible wherever results appear.
+- Verification badges and the model credit line are visible wherever results appear; the "Rule-based" note whenever agent text is not from Glimmer. No em dashes in UI copy.
 - Earthquake runs on MuJoCo through the generic module contract; the simulation can pause/replay with the same seed; the engine validation (box test) is documented.
 - At least one recommendation can be marked done, and a before/after comparison is shown.
 - Copy separates AI recommendation, simulation observation, rule finding and user-confirmed data.

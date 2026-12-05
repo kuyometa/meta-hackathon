@@ -335,7 +335,7 @@
     }
   ],
   "warnings": [
-    "Demo data — no live model call was made.",
+    "Recorded result: no live model call was made.",
     "Dimensions cannot be determined precisely from the image; please verify."
   ],
   "modelRun": {
