@@ -4,116 +4,56 @@ Three people, three computers, four Claude Code sessions. Each person uses their
 Claude subscription. The sessions talk to each other **only through GitHub** (issues,
 comments, pull requests). The rules are in [`agent-protocol.md`](agent-protocol.md).
 
-| Computer | Human | Session(s) | Working tree |
-|---|---|---|---|
-| 1 | repo owner | `leader` + `frontend-worker` (two terminals) | `meta-hackathon/` and `meta-hackathon-frontend/` |
-| 2 | teammate A | `backend-worker` | own clone |
-| 3 | teammate B | `simulation-worker` | own clone |
+| Computer | Human | Session(s) | Working tree | Step-by-step file |
+|---|---|---|---|---|
+| 1 | repo owner | `leader` + `frontend-worker` (two terminals) | `meta-hackathon/` and `meta-hackathon-frontend/` | [`setup/computer1-leader-frontend.txt`](setup/computer1-leader-frontend.txt) |
+| 2 | teammate | `backend-worker` | own clone | [`setup/computer2-backend.txt`](setup/computer2-backend.txt) |
+| 3 | teammate | `simulation-worker` | own clone | [`setup/computer3-simulation.txt`](setup/computer3-simulation.txt) |
 
-## 1. One-time setup on every computer
+The `.txt` files list exactly what to paste into the terminal, in order.
 
-1. **GitHub access.** Accept the repository invitation (`kuyometa/meta-hackathon`, write
-   access). Install Git and sign in (`git clone` over HTTPS with Git Credential Manager,
-   or SSH).
-2. **Claude Code.** Install it and sign in with your own Claude account.
-3. **GitHub tools for the agent.** The agents read and write issues, comments and PRs.
-   Give your session one of these (both are user-level, nothing is committed):
-   - **GitHub CLI** (recommended): install `gh`, then run `gh auth login`.
-   - **or the GitHub MCP server**: create a fine-grained personal access token for
-     `kuyometa/meta-hackathon` with *Contents*, *Issues* and *Pull requests* read/write, then
-     ```sh
-     claude mcp add --scope user --transport http github https://api.githubcopilot.com/mcp/ \
-       --header "Authorization: Bearer <YOUR_TOKEN>"
-     ```
-     Never paste the token into a repository file.
-4. **Clone** (Computers 2 and 3):
-   ```sh
-   git clone https://github.com/kuyometa/meta-hackathon.git
-   cd meta-hackathon
-   ```
-   Computer 1 uses the main clone for the leader and a worktree for the frontend
-   (protocol §2).
+## How the team works
+
+- The **leader** splits the work into GitHub issues, one role each, so all three workers
+  are busy at the same time.
+- Each **worker** claims a ready issue, works on its own `<role>/<issue#>-<slug>` branch,
+  **commits and pushes on its own** at meaningful points (a finished, tested step; not on
+  a timer), and opens a PR.
+- The leader reviews the PR and comments `**Leader review: APPROVED** for <sha>`.
+- The **author merges its own PR** (squash), then everyone pulls `main`.
+- Every session keeps checking GitHub with `/loop`, so the agents react to each other's
+  comments, reviews and merges.
+- No branch protection: the approval rule in protocol §12 is the gate.
+
+## Commits look like your own
+
+- Each computer's Git identity is its human's GitHub account (`git config user.name` /
+  `user.email`), so commits and pushes appear under your own name.
+- `.claude/settings.json` turns off Claude's commit trailers and PR footers; the protocol
+  forbids adding them by hand.
+
+## One-time setup (every computer)
+
+1. Accept the GitHub invitation to `kuyometa/meta-hackathon` (write access).
+2. Install Git, the GitHub CLI (`gh`) and Claude Code; sign in to each with **your own**
+   accounts.
+3. Set your Git identity to your GitHub account.
+4. Clone the repository (Computer 1 also creates the frontend worktree, protocol §2).
 
 Check: inside the clone, `claude` → `/agents` lists `leader`, `frontend-worker`,
 `backend-worker` and `simulation-worker`.
 
-## 2. Starting a session
+## Starting a session
 
-```sh
-git pull                                   # always start from an up-to-date main
-claude --agent backend-worker              # or leader / frontend-worker / simulation-worker
-```
+1. `git pull` on `main`.
+2. `claude --agent <role>`.
+3. Paste the kickoff prompt from your `.txt` file.
+4. Paste the `/loop` command from your `.txt` file. Keep the terminal open while you want
+   the agent to work; `Esc` stops the loop.
 
-Then paste the kickoff prompt for your role (§3), followed by the loop command (§4).
+## What the humans still do
 
-## 3. Kickoff prompts
-
-The kickoff prompt is where **you, the human, grant permission** for this session to
-commit and push to its own role branches and open pull requests (CLAUDE.md rule 4). It
-never grants merging or pushing to `main`.
-
-**leader** (Computer 1, `meta-hackathon/`):
-
-```text
-You are the leader. Read CLAUDE.md and docs/agent-protocol.md. Check the open issues and
-PRs on kuyometa/meta-hackathon. If there is no backlog yet, propose the first batch of
-issues (ADR-0001, the first contracts, the Muse Glimmer spike, one ready task per worker)
-and show it to me before creating anything. You may create issues, labels, comments and
-reviews, and commit/push leader/* branches and open PRs, after I approve each batch.
-```
-
-**workers** (replace `<role>` with `frontend`, `backend` or `simulation`):
-
-```text
-You are the <role>-worker. Read CLAUDE.md and docs/agent-protocol.md. Find open issues
-labelled role:<role> and status:ready on kuyometa/meta-hackathon, claim the highest
-priority one, and work it per the protocol. For this session I allow you to create
-<role>/* branches, commit, push them and open pull requests for your claimed issues,
-and to comment on issues and PRs. Never merge, never push to main, never add packages
-without an approved issue. If nothing is ready, say so and stop.
-```
-
-## 4. Staying in sync: the work loop
-
-A Claude Code session does not notice GitHub activity by itself. Each session runs a
-recurring check with `/loop` so the four agents keep reacting to each other:
-
-**workers**:
-
-```text
-/loop 10m Check GitHub per docs/agent-protocol.md §14: new comments, review requests and
-review feedback on my issues and PRs, then ready issues for my role. Reply, fix, or
-continue the current task. If nothing changed, say "no change" briefly.
-```
-
-**leader**:
-
-```text
-/loop 10m Check GitHub per docs/agent-protocol.md §14: new PRs to review, blocked
-issues, questions addressed to the leader, and merged PRs whose dependents can move to
-status:ready. Act within my earlier approvals; ask me before anything new.
-```
-
-Tips:
-
-- 10 minutes is a good default; use `15m`–`20m` when things are quiet to save usage.
-- Stop a loop by pressing `Esc` or closing the session. Start it again after a restart.
-- Keep the terminal open while you want your agent to work.
-
-## 5. What the humans still do
-
-- **Merge** pull requests into `main` (after the leader's approval review). Agents never
-  merge.
 - Approve new dependencies, MCP servers, models and ADRs.
-- Answer issues labelled `status:needs-human`.
-- After a merge: `git pull` in your clone so your agent works on current `main`.
-
-## 6. Repository settings (repo admin, once)
-
-- **Branch protection** on `main` (Settings → Branches → Add rule): require a pull
-  request, one approving review, and no force-push.
-  The leader and frontend-worker share one GitHub account, so GitHub will not let the
-  leader *approve* frontend or leader PRs (no self-approval). For those, the leader posts
-  a "Comment" review and another teammate gives the required approval.
-- **Labels** from protocol §4 (the leader creates them after approval, or an admin does it
-  in Settings → Labels).
+- Answer issues labelled `status:needs-human` and questions in your own session.
+- Give the leader's own PRs (ADRs, contracts, docs) an OK in the leader session.
+- Watch usage: each `/loop` tick uses your Claude plan. Use `15m`–`20m` when it is quiet.

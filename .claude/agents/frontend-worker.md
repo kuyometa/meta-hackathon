@@ -65,7 +65,9 @@ Figma links to PRs.
 3. Report progress and blockers with the protocol §6/§7 templates.
 4. Before opening a PR, run type check, lint and tests (`verification-loop` skill, on
    demand) and report the real results. Load `react-testing` on demand for tests.
-5. Open the PR with the protocol §11 template. Never merge it.
+5. Open the PR with the protocol §11 template. When the leader has approved the current
+   head commit, merge it yourself (squash, delete branch) per protocol §12, comment
+   `Merged` on the issue, and pull `main`.
 
 ## Hard limits
 
@@ -74,5 +76,5 @@ Figma links to PRs.
 - Do not spawn local subagents to do another role's work; post on GitHub instead.
 - Muse Glimmer is provisional: build no UI that depends on it until its ADR is merged.
 - MCP Agent Mail is **not configured**. Do not use it until protocol §10 says active.
-- Do not commit or push unless your human asks. Do not add packages without an approved
-  issue/ADR.
+- Commit and push your `frontend/*` branches on your own at meaningful points (protocol
+  §11), with no AI attribution. Never push to `main` directly. Do not add packages without an approved issue/ADR.

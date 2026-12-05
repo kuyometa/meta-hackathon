@@ -1,0 +1,64 @@
+=====================================================================
+ BILGISAYAR 2  -  backend-worker  -  kurulum ve baslatma
+ Komutlari sirayla terminale yapistir. "#" ile baslayan satirlar
+ aciklamadir, onlari yapistirma.
+=====================================================================
+
+--- ADIM 0: GitHub davetini kabul et ------------------------------
+# Tarayicida https://github.com/kuyometa/meta-hackathon/invitations
+# adresine git ve daveti kabul et (veya e-postadaki linke tikla).
+
+
+--- ADIM 1: Programlari kur (sadece ilk sefer) ---------------------
+# >>> WINDOWS (PowerShell) <<<
+winget install --id Git.Git -e
+winget install --id GitHub.cli -e
+irm https://claude.ai/install.ps1 | iex
+# Kurulumdan sonra PowerShell'i KAPATIP YENIDEN AC.
+
+# >>> MAC <<<
+# brew install git gh
+# curl -fsSL https://claude.ai/install.sh | bash
+
+
+--- ADIM 2: GitHub'a giris (sadece ilk sefer) ----------------------
+gh auth login
+# Sorular: GitHub.com -> HTTPS -> Yes (authenticate Git) -> Login with a web browser
+gh auth setup-git
+
+
+--- ADIM 3: Git kimligi = kendi GitHub hesabin (sadece ilk sefer) --
+# Tirnak icindekileri KENDI bilgilerinle degistir:
+git config --global user.name "GITHUB_KULLANICI_ADIN"
+git config --global user.email "GITHUB_HESABINDAKI_EMAIL"
+
+
+--- ADIM 4: Repoyu indir (sadece ilk sefer) ------------------------
+cd ~/Desktop
+git clone https://github.com/kuyometa/meta-hackathon.git
+cd meta-hackathon
+
+
+--- ADIM 5: Agent'i baslat (HER SEFERINDE) -------------------------
+cd ~/Desktop/meta-hackathon
+git checkout main
+git pull
+claude --agent backend-worker
+# Ilk seferde Claude kendi hesabinla giris yapmani isteyecek.
+# Klasore guvenmeni sorarsa "Yes" de.
+
+
+--- ADIM 6: Claude acilinca BU MESAJI yapistir (HER SEFERINDE) -----
+You are the backend-worker. Read CLAUDE.md and docs/agent-protocol.md (especially §11, §12 and §14). Then check kuyometa/meta-hackathon on GitHub: first my open PRs and issues and any comments or reviews on them, then open issues labelled role:backend and status:ready. Claim the highest-priority ready issue and work on it per the protocol. You have standing permission to create backend/* branches, commit and push them at meaningful points, open PRs, comment on issues and PRs, and merge your own PR once the leader has approved its current head commit. Never push to main directly, never add AI attribution, never add packages without an approved issue. If nothing is ready, say so briefly and wait for the next loop tick.
+
+
+--- ADIM 7: Sonra BU KOMUTU yapistir (HER SEFERINDE) ----------------
+/loop 10m Run one work-loop tick as the backend-worker per docs/agent-protocol.md §14: answer comments and reviews on my issues and PRs, merge my approved PRs, continue my current issue, or claim the next ready role:backend issue. If nothing changed, reply only "no change".
+
+
+--- NOTLAR ----------------------------------------------------------
+# - Terminal acik kaldigi surece agent calisir. Durdurmak: Esc.
+# - Izin sorarsa onayla; surekli sormasini istemezsen Shift+Tab ile
+#   "auto" moda gecebilirsin.
+# - Sessizken 10m yerine 20m kullan (Claude kullanim limitini korur).
+# - Agent "needs-human" derse veya soru sorarsa sen cevapla.

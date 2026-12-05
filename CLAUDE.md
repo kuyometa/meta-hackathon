@@ -12,7 +12,7 @@ the full collaboration rules live in [`docs/agent-protocol.md`](docs/agent-proto
   application modules until the leader opens an issue that asks for it.
 - **Initial stack (accepted, pending final architecture approval):** React + TypeScript
   for `frontend/`, Python + FastAPI for `backend/`, Python for `simulation/`. The leader
-  records this as ADR-0001; it becomes final only when a human approves and merges it.
+  records this as ADR-0001; it becomes final once a human approves it and it is merged.
 - **Muse Glimmer is provisional.** Its API capabilities are not verified yet. Nothing may
   depend on it until a verification spike is done and an ADR is merged (protocol §9).
 
@@ -42,9 +42,14 @@ project agent as its main agent, in its **own Git working tree**:
 2. **The leader coordinates workers; it never replaces them.** No session may spawn a
    local subagent to do a worker role's task. Write an issue or comment instead. (ECC
    helper agents such as `code-reviewer` may still be used for your own work.)
-3. **Never merge into `main`.** Agents open pull requests; a human approves and merges.
-   Never push directly to `main`, never force-push shared branches.
-4. **No commit or push without the human in the current session asking for it.**
+3. **Everything reaches `main` through a pull request the leader approved.** The author
+   agent merges its own PR (squash) only after the leader's approval for the current head
+   commit (protocol §12). Never push directly to `main`, never force-push `main` or
+   another role's branch.
+4. **Agents commit, push and merge on their own** within rule 3 and their module, at
+   meaningful points (protocol §11), without asking each time. Commits look like the
+   human's own work: no Claude/AI attribution, co-author trailers or "Generated with"
+   lines in commits, PRs or comments' commit messages.
 5. **Work only in your own working tree and inside your module ownership.** Changes
    outside it need an issue and an approving review from the owner.
 6. **No new packages, MCP servers or global installs** without an approved issue/ADR.
