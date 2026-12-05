@@ -53,6 +53,9 @@ PRIORS: dict[str, CategoryPrior] = {
     "air_conditioner": CategoryPrior(0.85, 0.3, 0.22, "plastic_metal", 10.0, 0.3, "none"),
     "picture_frame": CategoryPrior(0.5, 0.7, 0.03, "wood_glass", 2.5, 0.5, "none"),
     "skateboard": CategoryPrior(0.8, 0.12, 0.21, "wood", 3.5, 0.3, "none"),
+    # Openings (ADR-0005): metric-scale anchors; they become openings[], not objects.
+    "door": CategoryPrior(0.9, 2.0, 0.05, "wood", 25.0, 0.4, "none"),
+    "window": CategoryPrior(1.2, 1.2, 0.1, "glass", 20.0, 0.5, "none"),
 }
 
 # Detection prompts and common synonyms -> table key.
@@ -96,3 +99,15 @@ def prior_for(label: str) -> tuple[CategoryPrior, bool]:
     key = ALIASES.get(key, key)
     prior = PRIORS.get(key)
     return (prior, True) if prior else (UNKNOWN_PRIOR, False)
+
+
+def size_priors() -> dict[str, tuple[float, float, float]]:
+    """``{label: (width, height, depth)}`` in metres for simulation's metric scale (#78).
+
+    Table keys plus every alias, so a twin label matches in either spelling.
+    """
+    sizes = {k: (p.width, p.height, p.depth) for k, p in PRIORS.items()}
+    for alias, key in ALIASES.items():
+        if key in sizes:
+            sizes.setdefault(alias.replace(" ", "_"), sizes[key])
+    return sizes
