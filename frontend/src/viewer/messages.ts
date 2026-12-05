@@ -56,6 +56,8 @@ export interface ViewerPoses {
 /** React Native → page. */
 export type ViewerCommand =
   | { type: 'loadRoom'; room: ViewerRoom; objects: ViewerObject[] }
+  /** Replace an object's box with this GLB (e.g. a bundled mesh as a data: URI). */
+  | { type: 'setMesh'; objectId: string; uri: string }
   | { type: 'play'; poses?: ViewerPoses }
   | { type: 'pause' }
   | { type: 'seek'; t: number };

@@ -1,6 +1,8 @@
 // Bundled copies of contracts/fixtures (scripts/sync-fixtures.mjs). Typed once here so
 // the rest of the app sees contract types, never raw JSON.
 
+import demo35RunJson from '../../assets/demo/demo35/earthquake.run.json';
+import demo35RoomJson from '../../assets/demo/demo35/room-session.json';
 import demoRoomJson from '../../assets/demo/demo-room.json';
 import analysisJson from '../../assets/demo/earthquake.analysis.json';
 import compareJson from '../../assets/demo/earthquake.compare.json';
@@ -48,6 +50,9 @@ export const fixtures = {
   analysis: analysisJson as unknown as SafetyAnalysis,
   scenePlayback: scenePlaybackJson as unknown as ScenePlayback,
   poses: posesJson as unknown as PosesDocument,
+  /** The real demo room from the one fal run (#35, #77): 9 SAM 3D objects. */
+  demo35Room: demo35RoomJson as unknown as RoomSession,
+  demo35Run: demo35RunJson as unknown as ModuleRunResult,
 } as const;
 
 export type Fixtures = typeof fixtures;

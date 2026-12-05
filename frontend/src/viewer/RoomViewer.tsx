@@ -19,6 +19,7 @@ import { isAllowedViewerNavigation, VIEWER_BASE_URL } from './navigation';
 
 export interface RoomViewerHandle {
   loadRoom(room: ViewerRoom, objects: ViewerObject[]): void;
+  setMesh(objectId: string, uri: string): void;
   play(poses?: ViewerPoses): void;
   pause(): void;
   seek(t: number): void;
@@ -50,6 +51,7 @@ export function RoomViewer({ ref, onEvent }: Props) {
     ref,
     () => ({
       loadRoom: (room, objects) => send({ type: 'loadRoom', room, objects }),
+      setMesh: (objectId, uri) => send({ type: 'setMesh', objectId, uri }),
       play: (poses) => send({ type: 'play', poses }),
       pause: () => send({ type: 'pause' }),
       seek: (t) => send({ type: 'seek', t }),

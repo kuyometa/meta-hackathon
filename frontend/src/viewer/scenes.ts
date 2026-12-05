@@ -4,9 +4,9 @@
 import { fixtures } from '../api/fixtures';
 import type { SafeTwinApi } from '../api/SafeTwinApi';
 import { SAMPLE_GLB_DATA_URI } from '../../viewer/dist/viewerBundle';
-import { viewerPosesFromDocument, viewerRoomFromAssets } from './fromContracts';
+import { roomAssetsFromSession, viewerPosesFromDocument, viewerRoomFromAssets } from './fromContracts';
 import type { ViewerObject, ViewerPoses, ViewerRoom } from './messages';
-import { spikePoseTracks, spikeViewerRoom } from './syntheticPoses';
+import { spikeGround, spikePoseTracks, spikeViewerRoom } from './syntheticPoses';
 
 export interface ViewerScene {
   title: string;
@@ -15,6 +15,37 @@ export interface ViewerScene {
   poses: ViewerPoses;
   /** Source labels shown as badges (never hidden). */
   badges: string[];
+  /** Meshes the app streams into the page after the boxes (bundled GLBs). */
+  meshStream?: { objectId: string; load: () => Promise<string> }[];
+}
+
+/**
+ * The real demo room from the one fal run (#35): 9 bundled SAM 3D meshes over boxes.
+ * Its recorded run is `physics_shake` without pose keyframes, so objects stay put and
+ * the room shakes with the labelled synthetic floor motion until simulation exports
+ * poses for this room.
+ */
+export function realDemoRoomScene(loaders: Record<string, () => Promise<string>>): ViewerScene {
+  const session = fixtures.demo35Room;
+  const run = fixtures.demo35Run;
+  const { room, objects } = viewerRoomFromAssets(roomAssetsFromSession(session), () => null);
+  const meshStream = objects
+    .filter((o) => loaders[o.id])
+    .map((o) => ({ objectId: o.id, load: loaders[o.id] }));
+  const frames = Math.round(spikeGround.durationSec * 60) + 1;
+  return {
+    title: 'Demo room (fal run)',
+    room,
+    objects,
+    poses: { fps: 60, durationSec: (frames - 1) / 60, ground: spikeGround, tracks: [] },
+    badges: [
+      'room: cached (fal SAM 3 + SAM 3D)',
+      `run: cached ${run.engine}`,
+      'shake: synthetic, no object motion yet',
+      `${meshStream.length} meshes`,
+    ],
+    meshStream,
+  };
 }
 
 /** Room assets + the baseline earthquake run + its poses.v2 document. */
@@ -32,7 +63,7 @@ export async function loadDemoRoomScene(api: SafeTwinApi): Promise<ViewerScene> 
   const { room, objects } = viewerRoomFromAssets(assets, (url) => api.assetUri(url));
   const meshes = objects.filter((o) => o.mesh).length;
   return {
-    title: 'Demo room',
+    title: 'Fixture room',
     room,
     objects,
     poses,

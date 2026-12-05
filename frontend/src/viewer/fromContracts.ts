@@ -1,7 +1,7 @@
 // Contract data → viewer messages (#36). Frame: contracts/README (y up, metres,
 // base-footprint origin, Euler XYZ radians, local +z front).
 
-import type { PosesDocument, RoomAssets, Vec3 } from '../api/types';
+import type { PosesDocument, RoomAssets, RoomSession, Vec3 } from '../api/types';
 import type { Quat, ViewerObject, ViewerPoses, ViewerRoom } from './messages';
 
 /** Same as three.js `Quaternion.setFromEuler(new Euler(x, y, z, 'XYZ'))`. */
@@ -18,6 +18,25 @@ export function eulerXYZToQuat([x, y, z]: Vec3): Quat {
     c1 * c2 * s3 + s1 * s2 * c3,
     c1 * c2 * c3 - s1 * s2 * s3,
   ];
+}
+
+/** The twin in the shape of `GET /rooms/{id}/assets` (same transform, size and asset). */
+export function roomAssetsFromSession(session: RoomSession): RoomAssets {
+  const { width, length, height } = session.room.dimensionsM;
+  return {
+    apiVersion: 'v1',
+    sessionId: session.sessionId,
+    source: session.provenance.pipelineSource === 'user' ? 'demo' : session.provenance.pipelineSource,
+    dimensionsM: { width, length, height },
+    openings: session.openings.map((o) => ({ ...o })),
+    objects: session.objects.map((o) => ({
+      objectId: o.id,
+      displayName: o.displayName,
+      transform: o.transform,
+      dimensionsM: o.dimensionsM,
+      asset: o.asset,
+    })),
+  };
 }
 
 /** Muted box colours (boxes are the labelled fallback; meshes bring their own). */

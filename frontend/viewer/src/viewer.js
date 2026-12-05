@@ -3,7 +3,8 @@
 // except GLBs the app points at (data: URIs offline, /api/v1/assets/{id} live).
 //
 // Bridge (typed on the RN side in src/viewer/messages.ts):
-//   RN → page: window.__stViewer.receive({ type: 'loadRoom' | 'play' | 'pause' | 'seek', ... })
+//   RN → page: window.__stViewer.receive({ type: 'loadRoom' | 'setMesh' | 'play' | 'pause' |
+//              'seek', ... })
 //   page → RN: ReactNativeWebView.postMessage(JSON) with type 'ready' | 'loaded' | 'mesh' |
 //              'meshesDone' | 'fps' | 'ended' | 'error'
 // Frame and units: contracts/scene (y up, metres, origin at the floor centre, +z front).
@@ -73,7 +74,7 @@ resize();
 const roomGroup = new THREE.Group();
 scene.add(roomGroup);
 
-/** objectId → { node: Object3D, body: Object3D, twin: [7] } */
+/** objectId → { node: Object3D, body: Object3D, twin: [7], size } */
 let objects = new Map();
 /** objectId → { positions, quaternions } */
 let tracks = new Map();
@@ -117,6 +118,16 @@ function addRoomShell(room) {
     m.position.set(x, y, z);
     roomGroup.add(m);
   }
+}
+
+/** Points the camera at the room from the open front, at a distance that fits its size. */
+function frameRoom(room) {
+  const span = Math.max(room.width, room.length, 2);
+  controls.target.set(0, Math.min(room.height, 2.7) * 0.3, 0);
+  camera.position.set(span * 0.1, span * 0.85, span * 1.35);
+  controls.minDistance = span * 0.4;
+  controls.maxDistance = span * 3;
+  controls.update();
 }
 
 function makeBox(o) {
@@ -201,6 +212,7 @@ function loadRoom(msg) {
   clock.setDuration(0);
 
   addRoomShell(msg.room);
+  frameRoom(msg.room);
 
   // Boxes first, so the room is complete at once; GLBs replace them as they arrive.
   for (const o of msg.objects) {
@@ -211,36 +223,65 @@ function loadRoom(msg) {
     node.position.fromArray(o.position);
     node.quaternion.fromArray(o.quaternion);
     roomGroup.add(node);
-    objects.set(o.id, { node, body, twin: [...o.position, ...o.quaternion] });
+    objects.set(o.id, { node, body, twin: [...o.position, ...o.quaternion], size: o.size });
   }
   const withMesh = msg.objects.filter((o) => o.mesh && o.mesh.uri);
+  meshQueue = [];
+  meshStats = { t0, count: 0, errors: [] };
   post({
     type: 'loaded',
     ms: Math.round(performance.now() - t0),
     objectCount: objects.size,
     meshPending: withMesh.length,
   });
+  for (const o of withMesh) enqueueMesh(o, generation);
+}
 
-  if (withMesh.length === 0) return;
-  // One at a time: keeps peak memory low on phones and lets boxes turn into meshes in order.
-  (async () => {
-    let meshCount = 0;
-    const meshErrors = [];
-    for (const o of withMesh) {
+// GLBs load one at a time (low peak memory on phones; boxes turn into meshes in order).
+// They come from loadRoom (URLs the page fetches) or from setMesh (bytes the app streams
+// in, e.g. bundled demo meshes as data: URIs).
+let meshQueue = [];
+let meshRunning = false;
+let meshStats = { t0: 0, count: 0, errors: [] };
+
+function enqueueMesh(o, generation) {
+  meshQueue.push({ o, generation });
+  if (!meshRunning) {
+    drainMeshes().catch((err) => postError('mesh loading failed', err && err.message));
+  }
+}
+
+async function drainMeshes() {
+  meshRunning = true;
+  try {
+    while (meshQueue.length > 0) {
+      const { o, generation } = meshQueue.shift();
+      if (generation !== roomGeneration) continue;
       const r = await loadMesh(o, generation);
-      if (generation !== roomGeneration) return;
-      if (r.ok) meshCount += 1;
-      else meshErrors.push(o.id);
+      if (generation !== roomGeneration || r.stale) continue;
+      if (r.ok) meshStats.count += 1;
+      else meshStats.errors.push(o.id);
     }
-    post({
-      type: 'meshesDone',
-      ms: Math.round(performance.now() - t0),
-      meshCount,
-      meshErrors,
-      triangles: countTriangles(roomGroup),
-      textures: renderer.info.memory.textures,
-    });
-  })().catch((err) => postError('mesh loading failed', err && err.message));
+  } finally {
+    meshRunning = false;
+  }
+  post({
+    type: 'meshesDone',
+    ms: Math.round(performance.now() - meshStats.t0),
+    meshCount: meshStats.count,
+    meshErrors: meshStats.errors,
+    triangles: countTriangles(roomGroup),
+    textures: renderer.info.memory.textures,
+  });
+}
+
+function setMesh(msg) {
+  const entry = objects.get(msg.objectId);
+  if (!entry) {
+    postError('setMesh for an object not in the room', msg.objectId);
+    return;
+  }
+  enqueueMesh({ id: msg.objectId, size: entry.size, mesh: { uri: msg.uri } }, roomGeneration);
 }
 
 // --- playback ---------------------------------------------------------------------------
@@ -286,6 +327,9 @@ function receive(msg) {
     switch (msg && msg.type) {
       case 'loadRoom':
         loadRoom(msg);
+        break;
+      case 'setMesh':
+        setMesh(msg);
         break;
       case 'play':
         if (msg.poses) setPoses(msg.poses);

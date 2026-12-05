@@ -19,9 +19,22 @@ import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { ViewerEvent } from './messages';
 import { RoomViewer, type RoomViewerHandle } from './RoomViewer';
-import { loadDemoRoomScene, spikeScene, type ViewerScene } from './scenes';
+import { bundledMeshLoaders } from './bundledMeshes';
+import { loadDemoRoomScene, realDemoRoomScene, spikeScene, type ViewerScene } from './scenes';
 
-type SceneId = 'demo' | 'spike';
+type SceneId = 'room' | 'fixtures' | 'spike';
+
+const SCENES: { id: SceneId; label: string }[] = [
+  { id: 'room', label: 'Demo room' },
+  { id: 'fixtures', label: 'Fixtures' },
+  { id: 'spike', label: 'Spike' },
+];
+
+function loadScene(id: SceneId, api: ReturnType<typeof createSafeTwinApi>): Promise<ViewerScene> {
+  if (id === 'room') return Promise.resolve(realDemoRoomScene(bundledMeshLoaders));
+  if (id === 'fixtures') return loadDemoRoomScene(api);
+  return Promise.resolve(spikeScene());
+}
 
 interface Stats {
   mountToReadyMs?: number;
@@ -62,7 +75,9 @@ export function RoomPlayback() {
   const mountedAt = useRef(0);
   const posesSent = useRef(false);
   const pageReady = useRef(false);
-  const [sceneId, setSceneId] = useState<SceneId>('demo');
+  const [sceneId, setSceneId] = useState<SceneId>('room');
+  /** Bumped per loadRoom, so a mesh stream for an old room stops. */
+  const streamToken = useRef(0);
   const [scene, setScene] = useState<ViewerScene | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [stats, setStats] = useState<Stats>(initialStats);
@@ -79,7 +94,7 @@ export function RoomPlayback() {
   // Load the chosen scene's data (async for the demo room, which goes through the API).
   useEffect(() => {
     let cancelled = false;
-    const load = sceneId === 'demo' ? loadDemoRoomScene(api) : Promise.resolve(spikeScene());
+    const load = loadScene(sceneId, api);
     load.then(
       (s) => !cancelled && setScene(s),
       (err: unknown) => !cancelled && setLoadError(String(err instanceof Error ? err.message : err)),
@@ -91,6 +106,7 @@ export function RoomPlayback() {
 
   const sendRoom = useCallback((s: ViewerScene) => {
     posesSent.current = false;
+    streamToken.current += 1; // stop streaming meshes into the previous room
     setStats((prev) => ({
       ...initialStats,
       mountToReadyMs: prev.mountToReadyMs,
@@ -120,9 +136,30 @@ export function RoomPlayback() {
             gpu: `${e.gpu} · WebGL${e.webgl2 ? '2' : '1'} · three r${e.threeRevision}`,
           }));
           break;
-        case 'loaded':
-          setStats((s) => ({ ...s, boxesMs: e.ms, meshPending: e.meshPending }));
+        case 'loaded': {
+          const stream = scene?.meshStream ?? [];
+          setStats((s) => ({ ...s, boxesMs: e.ms, meshPending: e.meshPending + stream.length }));
+          // Bundled GLBs: read one, hand it to the page, then the next (one in memory).
+          const token = ++streamToken.current;
+          (async () => {
+            for (const m of stream) {
+              if (token !== streamToken.current) return;
+              try {
+                const uri = await m.load();
+                if (token !== streamToken.current) return;
+                viewer.current?.setMesh(m.objectId, uri);
+              } catch (err) {
+                setStats((s) => ({
+                  ...s,
+                  meshFailed: s.meshFailed + 1,
+                  errors: s.errors + 1,
+                  lastError: `bundled mesh ${m.objectId}: ${String(err)}`,
+                }));
+              }
+            }
+          })();
           break;
+        }
         case 'mesh':
           setStats((s) => ({
             ...s,
@@ -200,7 +237,7 @@ export function RoomPlayback() {
       </View>
 
       <View style={[styles.scenes, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-        {(['demo', 'spike'] as const).map((id) => {
+        {SCENES.map(({ id, label }) => {
           const selected = id === sceneId;
           return (
             <Pressable
@@ -211,7 +248,7 @@ export function RoomPlayback() {
               style={[styles.sceneButton, selected && { backgroundColor: colors.primary }]}
             >
               <Text style={[typography.caption, { color: selected ? colors.onPrimary : colors.text }]}>
-                {id === 'demo' ? 'Demo room' : 'Spike'}
+                {label}
               </Text>
             </Pressable>
           );
