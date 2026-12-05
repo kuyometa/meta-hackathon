@@ -103,16 +103,17 @@ describe('Recommendations with the run from Simulate', () => {
 });
 
 describe('Compare replay (#91)', () => {
-  it('toggles the 3D replay between the baseline and the assumed fix', async () => {
+  it('opens on the assumed fix (the fix moment, #129) and toggles back to the baseline', async () => {
     const api = new MockSafeTwinApi();
-    const cmp = await api.compare('earthquake', {
-      ...fixtures.runRequestMujoco,
-      interventions: [{ type: 'anchor_assumed', objectId: 'obj_01' }],
-    });
-    await render(<Compare comparison={cmp} api={api} sessionId="sess_x" />);
-    expect(screen.getByTestId('player')).toHaveTextContent(`sess_x:${cmp.baseline.runId}`);
-    await fireEvent.press(screen.getByRole('radio', { name: 'After (assumed fix)' }));
-    expect(screen.getByTestId('player')).toHaveTextContent(`sess_x:${cmp.withInterventions.runId}`);
+    const cmp = await api.compare('earthquake', demoV2.requests.anchorBookshelf);
+    await render(<Compare comparison={cmp} api={api} sessionId={demoV2.sessionId} />);
+    expect(screen.getByRole('radio', { name: 'After (assumed fix)' })).toBeChecked();
+    expect(screen.getByTestId('player')).toHaveTextContent(`${demoV2.sessionId}:${cmp.withInterventions.runId}`);
+    // The strip: words, not colour only, and still an assumption.
+    expect(screen.getByLabelText('Door: blocked before, clear with the assumed fix')).toBeOnTheScreen();
+    expect(screen.getByText(/run again if the bookshelf were anchored\. This is an assumption/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Before' }));
+    expect(screen.getByTestId('player')).toHaveTextContent(`${demoV2.sessionId}:${cmp.baseline.runId}`);
   });
 
   it('has no replay without a session', async () => {

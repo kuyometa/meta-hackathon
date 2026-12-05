@@ -13,6 +13,8 @@ export interface Palette {
   onPrimary: string;
   riskMedium: string;
   riskHigh: string;
+  /** A clear exit (#129); same green as the viewer's clear door outline. */
+  safe: string;
 }
 
 export const palettes: Record<ColorScheme, Palette> = {
@@ -26,6 +28,7 @@ export const palettes: Record<ColorScheme, Palette> = {
     onPrimary: '#FFFFFF',
     riskMedium: '#B26A00',
     riskHigh: '#B3261E',
+    safe: '#2E7D32',
   },
   dark: {
     background: '#0E1A1D',
@@ -37,6 +40,7 @@ export const palettes: Record<ColorScheme, Palette> = {
     onPrimary: '#06282B',
     riskMedium: '#F0B45A',
     riskHigh: '#F2867E',
+    safe: '#7BC67E',
   },
 };
 
