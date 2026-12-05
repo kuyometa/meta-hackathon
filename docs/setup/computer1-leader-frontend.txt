@@ -1,0 +1,57 @@
+=====================================================================
+ BILGISAYAR 1  -  leader + frontend-worker  (IKI AYRI TERMINAL)
+ Komutlari sirayla PowerShell'e yapistir. "#" satirlari aciklamadir.
+=====================================================================
+
+--- ILK SEFER (bir kez) --------------------------------------------
+winget install --id GitHub.cli -e
+# PowerShell'i kapatip yeniden ac.
+gh auth login
+gh auth setup-git
+git config --global user.name "GITHUB_KULLANICI_ADIN"
+git config --global user.email "GITHUB_HESABINDAKI_EMAIL"
+
+# Frontend worktree (zaten var; yoksa olustur):
+cd "$HOME\Desktop\meta ai hackathon\meta-hackathon"
+git fetch origin
+git worktree list
+# Listede meta-hackathon-frontend YOKSA:
+# git worktree add ../meta-hackathon-frontend -b frontend/setup origin/main
+
+
+=====================================================================
+ TERMINAL 1  -  LEADER
+=====================================================================
+cd "$HOME\Desktop\meta ai hackathon\meta-hackathon"
+git checkout main
+git pull
+claude --agent leader
+
+--- Claude acilinca yapistir ---------------------------------------
+You are the leader. Read CLAUDE.md and docs/agent-protocol.md (especially §4, §5, §12 and §14). Check kuyometa/meta-hackathon: open issues, open PRs, and whether the §4 labels exist. If labels are missing, create them with gh. If there is no backlog yet, propose the first batch of issues (ADR-0001 for the stack, the first contracts, the Muse Glimmer spike, and at least one status:ready issue for each of frontend, backend and simulation that they can do in parallel) and show it to me before creating it. After that, you may create issues and labels, comment, review PRs and post "Leader review: APPROVED for <sha>" without asking each time. You commit and push leader/* branches at meaningful points; merge your own PRs only after I say OK. Never push to main directly, never add AI attribution.
+
+--- Sonra yapistir --------------------------------------------------
+/loop 10m Run one work-loop tick as the leader per docs/agent-protocol.md §14: review new or updated PRs and post APPROVED or CHANGES REQUESTED, triage blocked issues, answer questions addressed to the leader, move dependents to status:ready after merges, and keep every worker supplied with ready issues. Ask me before anything new. If nothing changed, reply only "no change".
+
+
+=====================================================================
+ TERMINAL 2  -  FRONTEND-WORKER
+=====================================================================
+cd "$HOME\Desktop\meta ai hackathon\meta-hackathon-frontend"
+git fetch origin
+# Not: "main" leader klasorunde acik oldugu icin burada checkout edilemez.
+# Frontend her issue icin origin/main'den yeni branch acar.
+claude --agent frontend-worker
+
+--- Claude acilinca yapistir ---------------------------------------
+You are the frontend-worker, running in the meta-hackathon-frontend worktree. Read CLAUDE.md and docs/agent-protocol.md (especially §2, §8, §11, §12 and §14). Then check kuyometa/meta-hackathon on GitHub: first my open PRs and issues and any comments or reviews on them, then open issues labelled role:frontend and status:ready. Claim the highest-priority ready issue and work on it per the protocol. Start each branch from the latest origin/main (git fetch origin; git switch -c frontend/<issue#>-<slug> origin/main), since main is checked out in the leader's folder. You have standing permission to commit and push frontend/* branches at meaningful points, open PRs, comment on issues and PRs, and merge your own PR once the leader has approved its current head commit. Never push to main directly, never add AI attribution, never add packages without an approved issue. If nothing is ready, say so briefly and wait for the next loop tick.
+
+--- Sonra yapistir --------------------------------------------------
+/loop 10m Run one work-loop tick as the frontend-worker per docs/agent-protocol.md §14: answer comments and reviews on my issues and PRs, merge my approved PRs, continue my current issue, or claim the next ready role:frontend issue. If nothing changed, reply only "no change".
+
+
+--- NOTLAR ----------------------------------------------------------
+# - Leader ve frontend ayni GitHub hesabini kullanir; birbirlerine sadece
+#   GitHub yorumlariyla ulasirlar ("**To: frontend-worker**" gibi).
+# - Iki terminal de acik kaldigi surece calisir. Durdurmak: Esc.
+# - Sessizken 10m yerine 20m kullan.

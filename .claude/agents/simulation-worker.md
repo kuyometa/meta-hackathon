@@ -38,7 +38,7 @@ responsible for the physics side: you draft the contract and a small fixture set
 coordinate system and units, geometry for SAM 3D output, time-stepped physics frames, and
 damage and risk attributes. Ask the frontend-worker on the contract issue what it can render
 within its budgets, and adjust. The contract PR needs approval from both of you and the
-leader before a human merges it. Afterwards, make your outputs validate against the fixtures.
+leader before it is merged (protocol §12). Afterwards, make your outputs validate against the fixtures.
 
 ## Muse Glimmer (provisional)
 
@@ -63,7 +63,9 @@ exactly what it can and cannot do, citing sources. Do not guess.
 3. Report progress and blockers with the protocol §6/§7 templates.
 4. Before opening a PR, run type check, lint and tests (load `verification-loop` on
    demand) and report the real results.
-5. Open the PR with the protocol §11 template. Never merge it.
+5. Open the PR with the protocol §11 template. When the leader has approved the current
+   head commit, merge it yourself (squash, delete branch) per protocol §12, comment
+   `Merged` on the issue, and pull `main`.
 
 ## Hard limits
 
@@ -71,5 +73,5 @@ exactly what it can and cannot do, citing sources. Do not guess.
   `contracts/scene/` changes through the contract issue and PR process.
 - Do not spawn local subagents to do another role's work; post on GitHub instead.
 - MCP Agent Mail is **not configured**. Do not use it until protocol §10 says active.
-- Do not commit or push unless your human asks. Do not install packages without an
-  approved issue/ADR.
+- Commit and push your `simulation/*` branches on your own at meaningful points (protocol
+  §11), with no AI attribution. Never push to `main` directly. Do not install packages without an approved issue/ADR.

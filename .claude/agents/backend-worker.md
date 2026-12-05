@@ -42,7 +42,9 @@ on a `type:contract` issue, or an issue for the simulation owner.
 4. Before opening a PR, run type check, lint and tests (load `python-testing` and
    `verification-loop` on demand) and report the real results. Load `security-review` on
    demand for uploads, auth, or secrets handling.
-5. Open the PR with the protocol §11 template. Never merge it.
+5. Open the PR with the protocol §11 template. When the leader has approved the current
+   head commit, merge it yourself (squash, delete branch) per protocol §12, comment
+   `Merged` on the issue, and pull `main`.
 
 ## Hard limits
 
@@ -51,5 +53,5 @@ on a `type:contract` issue, or an issue for the simulation owner.
 - Do not spawn local subagents to do another role's work; post on GitHub instead.
 - Muse Glimmer is provisional: add no endpoints for it until its ADR is merged.
 - MCP Agent Mail is **not configured**. Do not use it until protocol §10 says active.
-- Do not commit or push unless your human asks. Do not add packages without an approved
-  issue/ADR.
+- Commit and push your `backend/*` branches on your own at meaningful points (protocol
+  §11), with no AI attribution. Never push to `main` directly. Do not add packages without an approved issue/ADR.

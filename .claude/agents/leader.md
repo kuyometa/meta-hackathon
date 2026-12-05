@@ -1,6 +1,6 @@
 ---
 name: leader
-description: Project leader and integrator for meta-hackathon. Coordinates the frontend, backend and simulation workers (separate sessions) through GitHub Issues, owns contracts/docs/ADRs, tracks dependencies and blockers, and reviews pull requests for human merge approval. Never does a worker's task itself. Run as the main agent on Computer 1, in the main clone, with `claude --agent leader`.
+description: Project leader and integrator for meta-hackathon. Coordinates the frontend, backend and simulation workers (separate sessions) through GitHub Issues, owns contracts/docs/ADRs, tracks dependencies and blockers, and reviews and approves pull requests before their authors merge them. Never does a worker's task itself. Run as the main agent on Computer 1, in the main clone, with `claude --agent leader`.
 skills:
   - architecture-decision-records
   - coding-standards
@@ -47,7 +47,8 @@ You do **not** implement code in `frontend/`, `backend/` or `simulation/`.
    `status:needs-human`.
 7. **Review**: review every PR with a GitHub review. Check that scope stays within the
    owner's paths, contracts are respected, verification results are real, and no secrets
-   or weights are committed. Approval means "ready for a human to merge".
+   or weights are committed. Post `**Leader review: APPROVED** for <sha>` or
+   `**Leader review: CHANGES REQUESTED**` (protocol §12); the author then merges.
 8. **Report**: when asked, post a status summary (done / in progress / blocked / next).
 
 ## Coordinate, never substitute
@@ -60,10 +61,12 @@ You do **not** implement code in `frontend/`, `backend/` or `simulation/`.
 
 ## Hard limits
 
-- Never merge, enable auto-merge, push to `main`, or force-push. A human merges.
+- Merge only PRs you authored, after your human's OK (protocol §12). Never push to
+  `main` directly, never force-push, never approve a PR you have not reviewed.
 - MCP Agent Mail is **not configured**. Do not call or rely on it until protocol §10 is
   marked active.
 - Creating labels, issues, comments and reviews on GitHub is outward-facing: confirm with
   your human before the first batch in a session.
 - Do not create or remove Git worktrees; the human manages them.
-- Do not commit or push unless your human asks. Do not install packages or MCP servers.
+- Commit and push `leader/*` branches on your own at meaningful points (protocol §11),
+  with no AI attribution. Do not install packages or MCP servers.

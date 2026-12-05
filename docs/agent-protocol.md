@@ -13,8 +13,9 @@ in `/CLAUDE.md`; this document is the source of truth when they differ.
 | simulation-worker | 3 | `.claude/agents/simulation-worker.md` | Owns `simulation/`. Earthquake physics, spatial risk scoring, SAM 3.1 segmentation, SAM 3D reconstruction, provisional Muse Glimmer integration. |
 
 Four sessions, three computers. Every session is independent: no shared conversation, no
-shared memory, no shared working tree. **Humans** own every merge into `main`, every new
-dependency or MCP server, and every decision the agents escalate.
+shared memory, no shared working tree. Agents merge their own PRs after leader
+approval (§12). **Humans** own every new dependency or MCP server, ADR approval, and every
+decision the agents escalate.
 
 ## 2. Working trees
 
@@ -142,7 +143,7 @@ The leader posts a status summary on a tracking issue when a human asks for one.
 - Cross-module interfaces are **contract-first** in `contracts/`: OpenAPI for HTTP, JSON
   Schema or documented formats for simulation outputs and scene data. A contract change is
   its own `type:contract` PR, reviewed by the leader and every affected owner, and merged
-  by a human before implementations rely on it.
+  (§12) before implementations rely on it.
 - Consumers may build against a merged contract with mocks or fixtures before the provider
   ships.
 - New third-party packages, model checkpoints or MCP servers need an issue or ADR approved
@@ -181,7 +182,7 @@ here):
    rendering feasibility, data size and missing fields. Both iterate on the issue, not in
    each other's code.
 3. The PR changing `contracts/scene/` needs approving reviews from **both** workers and the
-   leader, then a human merges it.
+   leader; then its author merges it (§12).
 4. After merge, both build in parallel: the simulation side produces output that validates
    against the fixtures, and the frontend side renders the fixtures.
 5. Any later change to the interface repeats steps 1–3 and bumps the version. Disagreements
@@ -232,7 +233,19 @@ Enablement checklist (leader, with human approval):
 
 - Branch from up-to-date `main` in your own working tree: `<role>/<issue#>-<slug>`.
 - Conventional Commits (`feat(backend): ...`), referencing the issue.
-- Commit and push only when the human in that session asks.
+- **Commit and push on your own, when it is meaningful** — not on a timer:
+  - commit when a coherent step is done and builds/passes its tests (a function with its
+    test, an endpoint, a screen, a contract draft); one logical change per commit;
+  - push after each commit or small group of commits, so others see progress and the
+    work is backed up; always push before opening a PR, before a review round and before
+    ending a session;
+  - do not commit broken or half-written code just to save it, and do not let finished
+    work sit uncommitted for hours.
+- **No AI attribution.** Commits and PRs appear as the human's own work: no
+  `Co-Authored-By: Claude`, no "Generated with Claude Code", no mention of Claude or AI
+  in commit messages or PR bodies. The project `.claude/settings.json` turns the
+  automatic trailers off; do not add them by hand. Each computer's `git config
+  user.name` / `user.email` is its human's GitHub identity.
 - Open PRs early as **draft** if feedback is needed; mark them ready when acceptance
   criteria and verification pass.
 - PR body:
@@ -253,17 +266,31 @@ Enablement checklist (leader, with human approval):
    real results, failures included.
 2. The leader reviews every PR. A PR touching another owner's paths or `contracts/` also
    needs that owner's review; `contracts/scene/` needs both simulation and frontend (§8).
-3. Reviews are posted as GitHub reviews (Request changes / Comment / Approve). The leader's
-   approval means "ready for human merge", not "merged".
-4. **A human merges into `main`.** No agent calls merge, enables auto-merge, or pushes to
-   `main`. Recommended, configured by a human: branch protection on `main` requiring a PR,
-   one approving review and passing checks.
-5. After a merge, the leader moves dependent issues to `status:ready`, and every worker
-   rebases or merges `main` into its open branch in its own working tree.
+3. The leader reviews and then posts its verdict as a PR comment (several roles share a
+   GitHub account, so a GitHub "Approve" is not always possible):
+   ```markdown
+   **Leader review: APPROVED** for <head-commit-sha>
+   ```
+   or `**Leader review: CHANGES REQUESTED**` with the reasons. A GitHub review may be
+   added where the account allows it.
+4. **The author agent merges its own PR**, without asking its human, when all hold:
+   - the latest leader comment is `APPROVED` for the PR's **current** head commit (new
+     commits after approval need a new approval);
+   - any other required owner approvals (§7, §8) are in;
+   - the branch is up to date with `main` and the checks it runs locally pass.
+   Merge with squash and delete the branch (`gh pr merge <n> --squash --delete-branch`).
+   The squash message is the PR title plus `Closes #<n>`, with no AI attribution.
+   The leader merges PRs it authored itself (ADRs, contracts, docs) after its human says
+   OK in the leader session and, for contracts, after every affected owner approved.
+5. No branch protection is used; these rules are the gate. Never push to `main`
+   directly, never force-push `main`, never merge without the approval above.
+6. After a merge, the author comments `Merged` on the issue. The leader moves dependent
+   issues to `status:ready`. Every session runs `git pull` on `main` and merges `main`
+   into its open branch before continuing.
 
 ## 13. Escalate to a human when
 
-- a merge, release, deletion, force-push, or access change is needed;
+- a release, deletion, force-push, or access change is needed, or a merge outside §12;
 - a new dependency, model, dataset, MCP server or paid service is proposed;
 - two owners disagree on a contract, including the 3D/physics interface;
 - requirements are ambiguous in a way that changes the design;
@@ -294,7 +321,7 @@ issues and PRs that concern your role.
 GitHub accounts, so the role name, not the GitHub login, identifies the recipient. Sign
 every comment with your role (the §6/§7 templates already do).
 
-**Permissions.** A session commits, pushes its own `<role>/*` branches and opens PRs only
-when its human allowed that in the session (kickoff prompt). The loop never widens that
-permission: anything outside it is asked of the human in that session or escalated with
-`status:needs-human`.
+**Permissions.** Committing, pushing your own `<role>/*` branches, opening PRs and
+merging them under §12 are standing permissions: do them without asking. Anything beyond
+that (new packages, deleting things, editing another module, changing contracts without
+review) is asked of the human in that session or escalated with `status:needs-human`.
