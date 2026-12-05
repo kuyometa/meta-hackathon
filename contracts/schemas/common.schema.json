@@ -70,12 +70,14 @@
     },
     "engine": {
       "enum": [
+        "physics_mujoco",
         "physics_shake",
         "static_rules",
         "reach_and_path",
         "smoke_visibility",
         "water_level"
-      ]
+      ],
+      "description": "physics_mujoco is the v3 engine (ADR-0004); physics_shake is its labelled fallback."
     },
     "eventType": {
       "enum": [
@@ -83,7 +85,9 @@
         "slide",
         "tip",
         "fall",
-        "path_obstructed"
+        "path_obstructed",
+        "collide",
+        "on_bed"
       ]
     },
     "interventionType": {
@@ -195,6 +199,9 @@
         },
         "groundMotion": {
           "$ref": "#/$defs/groundMotion"
+        },
+        "motion": {
+          "$ref": "#/$defs/floorMotion"
         }
       },
       "additionalProperties": false,
@@ -202,7 +209,8 @@
         "id",
         "label",
         "durationSec"
-      ]
+      ],
+      "description": "groundMotion drives physics_shake (scene.v1); motion drives physics_mujoco. A request may carry both so the fallback engine can run the same scenario."
     },
     "scenarioRef": {
       "type": "object",
@@ -258,6 +266,91 @@
         "status",
         "latencyMs"
       ]
+    },
+    "floorMotion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "synthetic_floor",
+            "recorded_ground"
+          ]
+        },
+        "peakFloorAccelG": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2,
+          "description": "Peak horizontal floor acceleration in g. Training levels: Light 0.2, Moderate 0.5, Strong 0.8. Not an earthquake magnitude."
+        },
+        "frequencyHz": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10
+        },
+        "azimuthDeg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "Horizontal shaking direction in the room frame, measured from +x toward +z."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "record": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "const": "afad_tadas"
+                },
+                "eventId": {
+                  "type": "string"
+                },
+                "station": {
+                  "type": "string"
+                },
+                "component": {
+                  "type": "string"
+                },
+                "scale": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "provider",
+                "eventId",
+                "station"
+              ]
+            }
+          ],
+          "description": "Required for recorded_ground (P1): the strong-motion record used. Labelled as ground motion, not the user's floor motion."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "peakFloorAccelG",
+        "frequencyHz",
+        "azimuthDeg",
+        "seed",
+        "record"
+      ],
+      "description": "Scenario motion for physics_mujoco (spec §7.5, §10). Same scene + motion + seed gives the same result."
+    },
+    "verificationStatus": {
+      "enum": [
+        "agree",
+        "uncertain",
+        "not_checked"
+      ],
+      "description": "Independent verifier result (spec §10). It can only lower confidence; not_checked = object not eligible (e.g. not tall) or verifier not run."
     }
   }
 }
