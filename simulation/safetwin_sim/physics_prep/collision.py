@@ -85,7 +85,7 @@ def coacd_collision(
     key = f"{mesh_hash(mesh)}-{_params_hash(params)}"
     cache_file = Path(cache_dir) / f"{key}.json" if cache_dir else None
     if cache_file and cache_file.is_file():
-        data = json.loads(cache_file.read_text())
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
         return Collision(
             method="coacd", hulls=[(h["v"], h["f"]) for h in data["hulls"]], cached=True
         )
@@ -105,7 +105,7 @@ def coacd_collision(
             "params": params,
             "hulls": [{"v": v, "f": f} for v, f in hulls],
         }
-        cache_file.write_text(json.dumps(payload, separators=(",", ":")))
+        cache_file.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     return Collision(method="coacd", hulls=hulls)
 
 

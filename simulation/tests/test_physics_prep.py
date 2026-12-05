@@ -41,7 +41,7 @@ MASSES = {
 
 
 def demo_room():
-    room = json.loads((CONTRACTS / "fixtures" / "demo-room.json").read_text())
+    room = json.loads((CONTRACTS / "fixtures" / "demo-room.json").read_text(encoding="utf-8"))
     for obj in room["objects"]:
         if obj["physics"].get("massKg") is None:
             obj["physics"]["massKg"] = MASSES[obj["id"]]
