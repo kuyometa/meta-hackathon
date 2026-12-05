@@ -20,7 +20,7 @@ from app.api.v1 import router as v1_router
 from app.assets import AssetStore
 from app.attributes import AttributeModel
 from app.config import Settings, get_settings
-from app.contracts import DEMO_SESSION_ID, SCANNED_ROOM, fixture, scanned_glbs
+from app.contracts import DEMO_RUNS, DEMO_SESSION_ID, SCANNED_ROOM, fixture, scanned_glbs
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
 from app.jobs import JobStore, default_executor
 from app.jobs.reconstruct import FalFactory, Reconstructor
@@ -101,7 +101,7 @@ def create_app(
     app.state.store.put_twin(DEMO_SESSION_ID, fixture("demo-room"))
     # Same twin + request -> same result (seeded engines): served as source cached_run.
     app.state.run_cache = RunCache()
-    _seed_scanned_runs(app.state.run_cache, settings)
+    _seed_scanned_runs(app.state.run_cache)
     # poses.v2 keyframes of MuJoCo runs (#89): local store, library cache, fixtures.
     app.state.poses = PoseStore(settings.data_dir / "poses")
 
@@ -124,27 +124,23 @@ def create_app(
     return app
 
 
-def _seed_scanned_runs(cache: RunCache, settings: Settings) -> None:
-    """#98's engine results for the scanned demo room, served as ``cached_run`` (#89).
+def _seed_scanned_runs(cache: RunCache) -> None:
+    """The demo room's pre-computed runs (demo-v2, #127), served as ``cached_run``.
 
-    Keyed exactly as a live run would be: the scanned twin (sessionId and provenance are
-    not part of the key), the canonical earthquake request, and the engine setting. A
-    request that differs simply runs the engine.
+    Keyed exactly as a live run would be: the demo twin (sessionId and provenance are not
+    part of the key), the run's own request (Strong; baseline, anchor-bookshelf, fixed)
+    and ``physics_mujoco``, the engine that made them. ``/compare`` builds its result from
+    these runs, so both comparisons are cached too. Any other request runs the engine.
+    Another engine setting never gets them: a "Try this fix" comparison must not mix a
+    MuJoCo baseline with a live run on another engine.
     """
     try:
         twin = fixture(SCANNED_ROOM)
-        request = fixture("earthquake.run-request")
+        pairs = [(fixture(req), fixture(res)) for req, res in DEMO_RUNS]
     except FileNotFoundError:
         return
-    shake = [None, "physics_shake"] if settings.safetwin_engine != "physics_mujoco" else []
-    for engine, engines in (("shake", shake), ("mujoco", ["physics_mujoco"])):
-        try:
-            compare = fixture(f"scanned-room/earthquake.compare.{engine}")
-        except FileNotFoundError:
-            continue
-        for result in (compare["baseline"], compare["withInterventions"]):
-            body = {**request, "interventions": result.get("interventions", [])}
-            runs.seed(cache, "earthquake", twin, body, result, engines)
+    for request, result in pairs:
+        runs.seed(cache, "earthquake", twin, request, result, [result["engine"]])
 
 
 def _fal_factory(settings: Settings) -> FalFactory:

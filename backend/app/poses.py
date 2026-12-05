@@ -5,8 +5,9 @@ Where a run's poses come from, in order:
 1. the local store (``DATA_DIR/poses/<runId>.json``): written after every MuJoCo run, so a
    cached run still has its poses after a restart;
 2. the simulation library's in-process cache (``safetwin_sim.get_poses``);
-3. the shared fixtures (``contracts/scene/fixtures/**/*.poses.json``), indexed by their
-   ``runId``, for the cached demo runs.
+3. the shared fixtures (``contracts/scene/fixtures/**/*.poses.json`` and the demo room's
+   ``contracts/fixtures/demo-v2/*.poses.json``), indexed by their ``runId``, for the
+   cached demo runs.
 
 Files hold only simulation output (transforms per object), never photos or keys.
 """
@@ -20,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from app import simulation
-from app.contracts import CONTRACTS_DIR
+from app.contracts import CONTRACTS_DIR, DEMO_ROOM_DIR
 
 logger = logging.getLogger("safetwin.poses")
 
@@ -31,7 +32,8 @@ SCENE_FIXTURES = CONTRACTS_DIR / "scene" / "fixtures"
 class PoseStore:
     def __init__(self, directory: Path) -> None:
         self._dir = directory
-        self._fixtures = _index(SCENE_FIXTURES)
+        # The demo room's runs keep their poses next to them (demo-v2, #127).
+        self._fixtures = {**_index(SCENE_FIXTURES), **_index(DEMO_ROOM_DIR)}
 
     def put(self, poses: dict[str, Any]) -> None:
         run_id = str(poses.get("runId") or "")

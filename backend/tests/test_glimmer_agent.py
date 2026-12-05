@@ -305,8 +305,8 @@ def test_reasoning_is_turned_off_in_every_request() -> None:
     server = FakeServer("{}")
     server.client().chat("sys", "user", timeout_s=5)
     assert server.requests[0]["chat_template_kwargs"] == {
+        "reasoning_strength": "minimal",  # the one Glimmer's template reads (#28)
         "enable_thinking": False,
-        "reasoning_effort": "none",
     }
 
 
