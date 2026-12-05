@@ -51,13 +51,15 @@ Expo scaffold (#23). The frontend has no 3D library yet.
    the new events, `scenario.motion`, `GET /rooms/{sessionId}/assets`, and the scene
    contract for 60 fps poses. Existing v1 / scene.v1 contracts stay valid until those PRs
    merge.
-7. **Role mapping for v3 work** (replaces the A/B/C split for agents):
+7. **Role mapping for v3 work** (replaces the A/B/C split for agents). Since 2026-12-05 10:00
+   there is one backend-worker, on Computer 1; the leader and frontend-worker run on
+   Computer 2 (topology change tracked by the leader):
 
    | v3 work | Role | Folder |
    |---|---|---|
-   | fal.ai SAM 3 / SAM 3D adapter (calls, key, cache, jobs) | backend-worker (C1) | `backend/` |
-   | Glimmer attribute estimator, agent runtime and tools | backend-worker (C1) | `backend/` |
-   | API v1 additions (assets, verification in runs, compare, caching), module loader, prompts and copy, source library | backend-worker (C2) | `backend/` |
+   | fal.ai SAM 3 / SAM 3D adapter (calls, key, cache, jobs) | backend-worker | `backend/` |
+   | Glimmer attribute estimator, agent runtime and tools | backend-worker | `backend/` |
+   | API v1 additions (assets, verification in runs, compare, caching), module loader, prompts and copy, source library | backend-worker | `backend/` |
    | SAM pipeline, GLB normalization, layout fix (ADR-0003) | simulation-worker | `simulation/` |
    | Physics prep, MuJoCo engine, scenarios, interventions (anchor = weld), pose export, verifier | simulation-worker | `simulation/` |
    | `child_safety` module on `static_rules` | simulation-worker | `simulation/modules/child_safety/` |
