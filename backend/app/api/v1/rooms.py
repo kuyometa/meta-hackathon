@@ -30,10 +30,14 @@ async def analyze_room(request: Request, store: Store) -> dict[str, Any]:
     A photo, if sent, is held in memory for this session's reconstruction only.
     """
     form = await read_analyze_form(request)
-    session_id = form.session_id
-    if not (session_id and re.match(SESSION_ID, session_id) and store.get(session_id)):
-        session_id = new_session_id()
     scanned = form.use_demo and form.photo is None
+    session_id = form.session_id
+    if scanned:
+        # The demo room keeps its own sessionId (#127): the app recognises it and sends the
+        # exact requests its runs were recorded with, so they are served cached.
+        session_id = fixture(SCANNED_ROOM)["sessionId"]
+    elif not (session_id and re.match(SESSION_ID, session_id) and store.get(session_id)):
+        session_id = new_session_id()
     if store.twin(session_id) is None or scanned:
         twin = _scanned_room(request) if scanned else fixture("demo-room")
         twin["sessionId"] = session_id

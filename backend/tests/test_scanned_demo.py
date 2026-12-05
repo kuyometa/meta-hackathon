@@ -59,3 +59,17 @@ def test_a_photo_still_starts_from_the_boxes_room(client: TestClient) -> None:
     ).json()
     twin = client.get(f"{API}/rooms/{analysis['sessionId']}").json()
     assert twin == {**contracts.fixture("demo-room"), "sessionId": analysis["sessionId"]}
+
+
+def test_the_demo_room_keeps_its_own_session_id(client: TestClient) -> None:
+    """The app knows demo-v2's sessionId and then sends the recorded requests (#127)."""
+    demo_id = contracts.fixture(contracts.SCANNED_ROOM)["sessionId"]
+    first = use_demo(client)
+    assert first["sessionId"] == demo_id
+    again = client.post(
+        f"{API}/rooms/analyze",
+        files={"useDemo": (None, "true"), "sessionId": (None, "sess_someone_else")},
+    ).json()
+    assert again["sessionId"] == demo_id
+    twin = client.get(f"{API}/rooms/{demo_id}").json()
+    assert twin["sessionId"] == demo_id
