@@ -31,3 +31,30 @@ source of truth. Never edit the copies.
 - `npm run check:fixtures` exits 1 if a copy is stale. The test
   `src/api/__tests__/fixturesInSync.test.ts` fails too.
 - A new fixture also needs an import in `src/api/fixtures.ts` (and a pair in that test).
+
+## Standalone iPhone app (#120)
+
+Needs full Xcode, CocoaPods (`brew install cocoapods`) and an iPhone with **Developer Mode**
+on (Settings → Privacy & Security). The JS bundle is embedded, so the app runs with no Mac,
+no Metro and no network (demo fixtures and meshes are bundled).
+
+1. `npx expo prebuild --platform ios` (`ios/` is generated and never committed), then
+   `cd ios && pod install`. The first run downloads React Native's prebuilt core (~100 MB).
+2. Once per Mac: add your Apple ID in Xcode → Settings → Accounts, then open
+   `ios/SafeTwin.xcworkspace` and pick your **Personal Team** under the SafeTwin target →
+   Signing & Capabilities (bundle id `ai.safetwin.app`; change it if Xcode says it is taken).
+3. Build and install from the command line (iPhone plugged in and unlocked):
+
+   ```sh
+   cd ios
+   xcodebuild -workspace SafeTwin.xcworkspace -scheme SafeTwin -configuration Release \
+     -destination 'id=<iPhone UDID>' -allowProvisioningUpdates -derivedDataPath build build
+   xcrun devicectl device install app --device <iPhone UDID> \
+     build/Build/Products/Release-iphoneos/SafeTwin.app
+   ```
+
+   `xcrun devicectl list devices` shows the UDID. The first signing asks for keychain
+   access to the "Apple Development" key: allow it with the Mac password (Always Allow).
+4. First launch: Settings → General → VPN & Device Management → trust the developer.
+5. **Free signing expires after 7 days**: rebuild the day before the demo. Expo Go stays
+   the backup.
