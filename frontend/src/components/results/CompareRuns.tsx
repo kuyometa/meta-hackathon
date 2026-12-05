@@ -6,6 +6,8 @@ import { useTheme } from '../../theme/useTheme';
 import { VerificationBadge } from '../badges';
 import { idName, type NameOf } from './resultCopy';
 import { RunResults } from './RunResults';
+import { CreditLine } from '../text/Credits';
+import { plainDashes } from '../text/plainDashes';
 
 /** Before / after: both runs with their own verification, plus what changed. */
 export function CompareRuns({
@@ -21,8 +23,8 @@ export function CompareRuns({
   const cleared = diff.blockedRoutesBefore.filter((r) => !diff.blockedRoutesAfter.includes(r));
   return (
     <View style={styles.block}>
-      <RunResults run={comparison.baseline} nameOf={nameOf} title="Before" />
-      <RunResults run={comparison.withInterventions} nameOf={nameOf} title="After" />
+      <RunResults run={comparison.baseline} nameOf={nameOf} title="Before" showBadges={false} />
+      <RunResults run={comparison.withInterventions} nameOf={nameOf} title="After" showBadges={false} />
       <Text style={[typography.headline, { color: colors.text }]} accessibilityRole="header">
         What changed
       </Text>
@@ -46,9 +48,10 @@ export function CompareRuns({
       ))}
       {comparison.assumptions.map((a) => (
         <Text key={a} style={[typography.caption, { color: colors.textMuted }]}>
-          Assumption: {a}
+          Assumption: {plainDashes(a)}
         </Text>
       ))}
+      <CreditLine />
     </View>
   );
 }

@@ -29,7 +29,7 @@ describe('estimate display', () => {
 
   it('shows the mass range from its uncertainty, and unknown mass as unknown', () => {
     const o = room().objects[0]; // 45 kg ± 20%
-    expect(massText(o)).toBe('45 kg (about 36–54 kg)');
+    expect(massText(o)).toBe('45 kg (about 36 to 54 kg)');
     expect(massText({ ...o, physics: { ...o.physics, massKg: null } })).toBe('Mass unknown');
     expect(sizeText(o)).toBe('0.8 × 0.3 m, 1.9 m tall');
   });

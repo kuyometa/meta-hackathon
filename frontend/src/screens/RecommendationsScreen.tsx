@@ -15,14 +15,13 @@ import type {
 import { AskAgent } from '../components/agent/AskAgent';
 import { RecommendationCard } from '../components/agent/RecommendationCard';
 import {
-  agentBadges,
   errorText,
   assumptionText,
   interventionFor,
   nameOfTwin,
   verificationOf,
 } from '../components/agent/agentCopy';
-import { EngineBadge, SourceBadge, VerificationBadge } from '../components/badges';
+import { VerificationBadge } from '../components/badges';
 import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -30,6 +29,8 @@ import { useSession } from '../state/session';
 import { useTwin } from '../state/useTwin';
 import { demoV2 } from '../api/demoV2';
 import { isDemoSession } from '../api/demo';
+import { plainDashes } from '../components/text/plainDashes';
+import { CreditLine, RuleBasedNote } from '../components/text/Credits';
 
 export const recCopy = {
   title: 'What to fix first',
@@ -159,21 +160,15 @@ export function Recommendations({
       <Text accessibilityRole="header" style={[typography.title, { color: colors.text }]}>
         {recCopy.title}
       </Text>
-      <View style={styles.row} testID="agent-badges">
-        {agentBadges(analysis.source, analysis.modelRun).map((s) => (
-          <SourceBadge key={s} source={s} />
-        ))}
-        <EngineBadge engine={run.engine} />
-        <SourceBadge source={run.source} />
-      </View>
-      <Text style={[typography.headline, { color: colors.text }]}>{analysis.headline}</Text>
+      <Text style={[typography.headline, { color: colors.text }]}>{plainDashes(analysis.headline)}</Text>
+      <RuleBasedNote source={analysis.source} />
 
       <Text accessibilityRole="header" style={[typography.caption, { color: colors.textMuted, fontWeight: '600' }]}>
         {recCopy.observations.toUpperCase()}
       </Text>
       {analysis.observations.map((o, i) => (
         <View key={`${o.objectId}-${i}`} style={styles.obs}>
-          <Text style={[typography.body, styles.grow, { color: colors.text }]}>{o.text}</Text>
+          <Text style={[typography.body, styles.grow, { color: colors.text }]}>{plainDashes(o.text)}</Text>
           <VerificationBadge status={verificationOf(o.objectId, run, analysis)} />
         </View>
       ))}
@@ -187,7 +182,7 @@ export function Recommendations({
           detail={run.verification?.find((v) => v.objectId === rec.targetObjectId)}
           nameOf={nameOf}
           busy={busyRec === rec.id}
-          error={recError?.id === rec.id ? recError.text : null}
+          error={recError?.id === rec.id ? plainDashes(recError.text) : null}
           onTryFix={() => tryFix(rec.id)}
           done={storedRun?.runId === run.runId && done.includes(rec.id)}
           onToggleDone={(d) => setDone(rec.id, run.runId, d)}
@@ -213,7 +208,7 @@ export function Recommendations({
           </Text>
           {recError?.id === ALL ? (
             <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
-              {recError.text}
+              {plainDashes(recError.text)}
             </Text>
           ) : null}
         </View>
@@ -223,7 +218,8 @@ export function Recommendations({
         <Text style={[typography.body, { color: colors.textMuted }]}>{analysis.followUpQuestion}</Text>
       ) : null}
       <AskAgent api={api} sessionId={request.sessionId} />
-      <Text style={[typography.caption, styles.disclaimer, { color: colors.textMuted }]}>{analysis.disclaimer}</Text>
+      <CreditLine />
+      <Text style={[typography.caption, styles.disclaimer, { color: colors.textMuted }]}>{plainDashes(analysis.disclaimer)}</Text>
     </ScrollView>
   );
 }

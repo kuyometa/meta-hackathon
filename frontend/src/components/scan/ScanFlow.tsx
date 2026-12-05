@@ -6,11 +6,11 @@ import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ReconstructionJob, RoomAnalysis, RoomSession, TwinObject } from '../../api/types';
 import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
-import { SourceBadge } from '../badges';
 import { Chip } from '../confirm/Chip';
 import { pickerCopy, pickPhoto, type PhotoSource } from './photoPicker';
 import { ScanReveal } from './ScanReveal';
 import { PRIVACY_LINE, scanErrorKind, scanErrorText, stepViews, type ScanErrorKind } from './scanSteps';
+import { plainDashes } from '../text/plainDashes';
 
 export const scanCopy = {
   title: 'Scan a room',
@@ -150,7 +150,6 @@ export function ScanFlow({
               <Text style={[typography.body, { color: s.state === 'waiting' ? colors.textMuted : colors.text }]}>
                 {GLYPH[s.state]} {s.label}
               </Text>
-              {s.source ? <SourceBadge source={s.source} /> : null}
             </View>
           ))}
           <View style={[styles.bar, { backgroundColor: colors.surfaceMuted }]}>
@@ -175,7 +174,7 @@ export function ScanFlow({
           </View>
           {analysis?.warnings.map((w) => (
             <Text key={w} style={[typography.caption, { color: colors.textMuted }]}>
-              {w}
+              {plainDashes(w)}
             </Text>
           ))}
           {busy && !twin ? <ActivityIndicator color={colors.primary} /> : null}
@@ -185,7 +184,7 @@ export function ScanFlow({
       {error ? (
         <View style={[styles.error, { borderColor: colors.riskHigh }]}>
           <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
-            {error.text}
+            {plainDashes(error.text)}
           </Text>
           <View style={styles.objects}>
             {error.kind === 'no_photo' ? (

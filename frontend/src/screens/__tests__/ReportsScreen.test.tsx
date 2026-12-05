@@ -71,11 +71,12 @@ describe('Reports (mock API)', () => {
 
     // Sources
     expect(within(screen.getByTestId('report-source-detect')).getByText('Objects: demo values')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('report-source-detect')).getByText('◇ Demo')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('report-source-meshes')).getByText('↺ Fallback')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('report-source-engine')).getByText('⚙ MuJoCo')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('report-source-engine')).getByText('◐ Cached run')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('report-source-agent')).getByText('◇ Demo')).toBeOnTheScreen();
+    // No "Cached" or "Demo" labels (the human, #141); the engine is named in the label and
+    // demo advice is marked "Rule-based", since it is not from Muse Glimmer.
+    expect(within(screen.getByTestId('report-source-detect')).queryByText('◇ Demo')).toBeNull();
+    expect(within(screen.getByTestId('report-source-engine')).getByText('Physics: MuJoCo')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('report-source-engine')).queryByText('◐ Cached run')).toBeNull();
+    expect(within(screen.getByTestId('report-source-agent')).getByText('Rule-based')).toBeOnTheScreen();
     expect(screen.getByText(reportCopy.training)).toBeOnTheScreen();
   });
 

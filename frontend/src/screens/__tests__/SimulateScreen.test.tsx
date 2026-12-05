@@ -5,7 +5,7 @@ import { ApiError } from '../../api/errors';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
 import { simulateCopy } from '../../components/simulate/SimulateFlow';
-import { Simulate } from '../SimulateScreen';
+import { Simulate, simulateScreenCopy } from '../SimulateScreen';
 
 // The 3D replay is a WebView; here it is a marker that shows which run it would play.
 jest.mock('../../components/simulate/LazyPlayer', () => {
@@ -32,13 +32,11 @@ describe('Simulate (mock API)', () => {
     expect(screen.getByText(/Not an earthquake prediction/)).toBeOnTheScreen();
   });
 
-  it('the demo room pre-selects Strong, runs it and shows results with badges, then hands the run on', async () => {
+  it('the demo room pre-selects Strong, runs it and shows the results, then hands the run on', async () => {
     const { handed } = await setup();
     expect(screen.getByRole('radio', { name: 'Strong · 0.8 g' })).toBeChecked();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
     const result = within(await screen.findByTestId('run-result'));
-    expect(result.getByText('⚙ MuJoCo')).toBeOnTheScreen();
-    expect(result.getByText('◐ Cached run')).toBeOnTheScreen();
     expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     expect(result.getByText(/^Bookshelf tipped over/)).toBeOnTheScreen();
     expect(result.getAllByText(/^Skateboard fell/).length).toBeGreaterThan(0);
@@ -60,7 +58,6 @@ describe('Simulate (mock API)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.useDemo }));
     expect(await screen.findByText(simulateCopy.demoNote)).toBeOnTheScreen();
-    expect(screen.getByText('◐ Cached run')).toBeOnTheScreen();
   });
 
   it('a retryable error offers Try again, and the retry succeeds', async () => {
@@ -79,5 +76,34 @@ describe('Simulate (mock API)', () => {
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.retry }));
     await waitFor(() => expect(screen.getByTestId('run-result')).toBeOnTheScreen());
     expect(screen.queryByText(simulateCopy.demoNote)).toBeNull();
+  });
+
+  describe('demo-clean Simulate (#141)', () => {
+    const debugToggle = () => screen.queryByRole('button', { name: new RegExp(simulateScreenCopy.debug.replace(/[()]/g, '\\$&')) });
+    const dev = (globalThis as unknown as { __DEV__: boolean }).__DEV__;
+    afterEach(() => {
+      (globalThis as unknown as { __DEV__: boolean }).__DEV__ = dev;
+    });
+
+    it('a release build (__DEV__ false) has no debug toggle and no source labels under the replay', async () => {
+      (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
+      await setup();
+      expect(debugToggle()).toBeNull();
+      expect(screen.queryByText('WebView viewer')).toBeNull();
+      await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+      const result = within(await screen.findByTestId('run-result'));
+      expect(result.getByTestId('player')).toBeOnTheScreen();
+      expect(result.queryByText('◐ Cached run')).toBeNull();
+      expect(result.queryByText('⚙ MuJoCo')).toBeNull();
+      expect(result.getByTestId('credit-line')).toHaveTextContent('Muse Glimmer · SAM 3D · MuJoCo');
+      // Verification badges on the outcomes stay.
+      expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
+    });
+
+    it('a development build keeps the debug toggle and opens the 3D debug panel', async () => {
+      await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} showDevTools />);
+      await screen.findByRole('radio', { name: 'Earthquake' });
+      expect(debugToggle()).toBeOnTheScreen();
+    });
   });
 });

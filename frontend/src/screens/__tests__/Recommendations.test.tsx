@@ -25,22 +25,31 @@ async function setup(api = new MockSafeTwinApi()) {
 }
 
 describe('Recommendations (mock API)', () => {
-  it('shows the analysis with source, engine and verification badges', async () => {
+  it('shows the analysis with verification badges and no source or engine labels', async () => {
     await setup();
-    const badges = within(screen.getByTestId('agent-badges'));
-    expect(badges.getByText('◇ Demo')).toBeOnTheScreen();
-    expect(badges.getByText('⚙ MuJoCo')).toBeOnTheScreen();
+    expect(screen.queryByTestId('agent-badges')).toBeNull();
+    expect(screen.queryByText('⚙ MuJoCo')).toBeNull();
     expect(screen.getByText('Anchor the bookshelf next to the door')).toBeOnTheScreen();
+    // Demo advice is not from Glimmer: marked Rule-based; the quiet credit line is there.
+    expect(screen.getByTestId('rule-based')).toHaveTextContent('Rule-based');
+    expect(screen.getByTestId('credit-line')).toHaveTextContent('Muse Glimmer · SAM 3D · MuJoCo');
+    // The disclaimer from the data renders without an em dash.
+    const disclaimer = screen.getAllByText(/^Prevention awareness tool/).at(-1)!;
+    expect(disclaimer).toHaveTextContent(/^Prevention awareness tool, not a professional/);
+    expect(screen.queryByText(/[—–]/)).toBeNull();
+    // The source line, from the server fixture's placeholder title (#144).
+    expect(screen.getAllByText('Source: AFAD home earthquake preparedness guidance').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/placeholder/i)).toBeNull();
 
     const shelf = within(screen.getByTestId('rec-rec_01'));
     expect(shelf.getByText('Consider anchoring the bookshelf to the wall')).toBeOnTheScreen();
     expect(shelf.getByText('✓ Verified')).toBeOnTheScreen();
     expect(shelf.getByText(/Wall type and existing anchoring/)).toBeOnTheScreen();
-    expect(shelf.getByText(/AFAD home earthquake preparedness.*link not verified yet/)).toBeOnTheScreen();
+    expect(shelf.getByText('Source: AFAD home earthquake preparedness guidance')).toBeOnTheScreen();
     expect(shelf.getByText(/Runs the same shake again if the bookshelf were anchored\./)).toBeOnTheScreen();
 
     // The TV has no verifier entry: never shown as verified.
-    expect(within(screen.getByTestId('rec-rec_02')).getByText('– Not checked')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('rec-rec_02')).getByText('○ Not checked')).toBeOnTheScreen();
     expect(screen.getByText(/not a professional safety or structural assessment/)).toBeOnTheScreen();
   });
 
@@ -68,12 +77,13 @@ describe('Recommendations (mock API)', () => {
     expect(compared).toHaveLength(0);
   });
 
-  it('asks the agent and shows the demo answer with its badge and disclaimer', async () => {
+  it('asks the agent and shows the demo answer, marked Rule-based, with its disclaimer', async () => {
     await setup();
     await fireEvent.changeText(screen.getByLabelText('Your question for the safety agent'), 'Is the bed safe?');
     await fireEvent.press(screen.getByRole('button', { name: 'Ask' }));
     const answer = within(await screen.findByTestId('agent-answer'));
-    expect(answer.getByText('◇ Demo')).toBeOnTheScreen();
+    expect(answer.queryByText('◇ Demo')).toBeNull();
+    expect(answer.getByText('Rule-based')).toBeOnTheScreen();
     expect(answer.getByText(/Demo mode: the safety agent is offline/)).toBeOnTheScreen();
     expect(answer.getByText(/not a professional safety/)).toBeOnTheScreen();
   });
@@ -132,10 +142,12 @@ describe('Recommendations on the demo-v2 room (#128)', () => {
 
   it('defaults to the demo room: demo-labelled advice on the Strong run, three fixes', async () => {
     await demoSetup();
-    const badges = within(screen.getByTestId('agent-badges'));
-    expect(badges.getByText('◇ Demo')).toBeOnTheScreen();
-    expect(badges.getByText('⚙ MuJoCo')).toBeOnTheScreen();
-    expect(badges.getByText('◐ Cached run')).toBeOnTheScreen();
+    // No source or engine labels on Agent (the human, #141); verification stays.
+    expect(screen.queryByTestId('agent-badges')).toBeNull();
+    expect(screen.queryByText('◐ Cached run')).toBeNull();
+    // Offline source line (#144).
+    expect(screen.getAllByText('Source: AFAD home earthquake preparedness guidance').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/placeholder/i)).toBeNull();
     expect(screen.getByText('Consider anchoring the bookshelf to the wall')).toBeOnTheScreen();
     expect(screen.getByText('Consider keeping the skateboard on the floor')).toBeOnTheScreen();
     expect(within(screen.getByTestId('rec-rec_01')).getByText('✓ Verified')).toBeOnTheScreen();

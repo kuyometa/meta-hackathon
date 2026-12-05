@@ -12,6 +12,7 @@ import {
   verificationFor,
   type NameOf,
 } from './resultCopy';
+import { plainDashes } from '../text/plainDashes';
 
 function Row({
   text,
@@ -24,12 +25,12 @@ function Row({
   const depends = verification ? dependsOnText(verification) : null;
   return (
     <View style={[styles.row, { borderColor: colors.border }]}>
-      <Text style={[typography.body, { color: colors.text }]}>{text}</Text>
+      <Text style={[typography.body, { color: colors.text }]}>{plainDashes(text)}</Text>
       <View style={styles.badges}>
         <VerificationBadge status={verification?.status ?? 'not_checked'} />
       </View>
       {depends ? (
-        <Text style={[typography.caption, { color: colors.textMuted }]}>{depends}</Text>
+        <Text style={[typography.caption, { color: colors.textMuted }]}>{plainDashes(depends)}</Text>
       ) : null}
     </View>
   );
@@ -40,10 +41,16 @@ export function RunResults({
   run,
   nameOf = idName,
   title,
+  showBadges = true,
 }: {
   run: ModuleRunResult;
   nameOf?: NameOf;
   title?: string;
+  /**
+   * false on Simulate and Compare: the human asked for no source labels there (#141,
+   * 2026-12-05; spec change pending with the leader).
+   */
+  showBadges?: boolean;
 }) {
   const { colors } = useTheme();
   const quiet = quietVerifications(run);
@@ -54,10 +61,12 @@ export function RunResults({
           {title}
         </Text>
       ) : null}
-      <View style={styles.badges}>
-        <EngineBadge engine={run.engine} />
-        <SourceBadge source={run.source} />
-      </View>
+      {showBadges ? (
+        <View style={styles.badges}>
+          <EngineBadge engine={run.engine} />
+          <SourceBadge source={run.source} />
+        </View>
+      ) : null}
       {run.events.length === 0 && quiet.length === 0 ? (
         <Text style={[typography.body, { color: colors.textMuted }]}>
           Nothing moved in this scenario.
@@ -78,7 +87,7 @@ export function RunResults({
       ))}
       {run.summary.limitations.map((l) => (
         <Text key={l} style={[typography.caption, { color: colors.textMuted }]}>
-          {l}
+          {plainDashes(l)}
         </Text>
       ))}
     </View>

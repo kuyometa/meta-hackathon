@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
   measure: { alignItems: 'center', alignSelf: 'stretch' },
   room: { borderWidth: 3, borderRadius: radius.sm },
-  object: { position: 'absolute', borderWidth: 1, borderRadius: 2 },
+  object: { position: 'absolute', borderWidth: 1, borderRadius: radius.sm },
   opening: { position: 'absolute', borderRadius: radius.sm / 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

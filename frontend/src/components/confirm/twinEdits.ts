@@ -58,7 +58,7 @@ export function massText(o: TwinObject): string {
   if (m === null) return 'Mass unknown';
   const u = o.physics.massUncertainty;
   if (!u || o.physics.massSource === 'user_confirmed') return `${r1(m)} kg`;
-  return `${r1(m)} kg (about ${r1(m * (1 - u))}–${r1(m * (1 + u))} kg)`;
+  return `${r1(m)} kg (about ${r1(m * (1 - u))} to ${r1(m * (1 + u))} kg)`;
 }
 
 export function contentsText(o: TwinObject): string {

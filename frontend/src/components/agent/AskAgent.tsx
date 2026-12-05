@@ -5,10 +5,11 @@ import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { AgentAnswer } from '../../api/types';
 import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
-import { SourceBadge } from '../badges';
-import { agentBadges, errorText } from './agentCopy';
+import { errorText } from './agentCopy';
+import { plainDashes } from '../text/plainDashes';
+import { RuleBasedNote } from '../text/Credits';
 
-/** "Ask the agent": one question, one answer with its source badge and disclaimer. */
+/** "Ask the agent": one question, one answer (marked "Rule-based" when not from Glimmer) and its disclaimer. */
 export function AskAgent({ api, sessionId }: { api: SafeTwinApi; sessionId: string }) {
   const { colors } = useTheme();
   const [question, setQuestion] = useState('');
@@ -59,18 +60,14 @@ export function AskAgent({ api, sessionId }: { api: SafeTwinApi; sessionId: stri
       </Pressable>
       {error ? (
         <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
-          {error}
+          {plainDashes(error)}
         </Text>
       ) : null}
       {answer ? (
         <View style={styles.answer} testID="agent-answer">
-          <View style={styles.row}>
-            {agentBadges(answer.source, answer.modelRun).map((s) => (
-              <SourceBadge key={s} source={s} />
-            ))}
-          </View>
-          <Text style={[typography.body, { color: colors.text }]}>{answer.answer}</Text>
-          <Text style={[typography.caption, { color: colors.textMuted }]}>{answer.disclaimer}</Text>
+          <RuleBasedNote source={answer.source} />
+          <Text style={[typography.body, { color: colors.text }]}>{plainDashes(answer.answer)}</Text>
+          <Text style={[typography.caption, { color: colors.textMuted }]}>{plainDashes(answer.disclaimer)}</Text>
         </View>
       ) : null}
     </View>
@@ -82,5 +79,4 @@ const styles = StyleSheet.create({
   input: { minHeight: minTouchTarget, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm },
   button: { minHeight: minTouchTarget, borderWidth: 1, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   answer: { gap: spacing.xs },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

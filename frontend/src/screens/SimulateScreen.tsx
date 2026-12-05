@@ -71,10 +71,16 @@ export function Simulate({
   api,
   sessionId = DEMO_SESSION_ID,
   onSeeWhatHelps,
+  showDevTools = __DEV__,
 }: {
   api: SafeTwinApi;
   sessionId?: string;
   onSeeWhatHelps: (request: ModuleRunRequest, run: ModuleRunResult) => void;
+  /**
+   * The 3D debug panel (renderer and scene switchers, FPS and load stats). Development
+   * builds only: the release app (#120) shows the clean flow (#141).
+   */
+  showDevTools?: boolean;
 }) {
   const { colors } = useTheme();
   const [show3d, setShow3d] = useState(false);
@@ -84,18 +90,20 @@ export function Simulate({
         {simulateScreenCopy.title}
       </Text>
       <SimulateFlow api={api} sessionId={sessionId} onSeeWhatHelps={onSeeWhatHelps} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: show3d }}
-        onPress={() => setShow3d((v) => !v)}
-        style={[styles.debugToggle, { borderColor: colors.border }]}
-      >
-        <Text style={[typography.caption, { color: colors.textMuted }]}>
-          {show3d ? 'Hide ' : 'Show '}
-          {simulateScreenCopy.debug}
-        </Text>
-      </Pressable>
-      {show3d ? <Debug3D /> : null}
+      {showDevTools ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: show3d }}
+          onPress={() => setShow3d((v) => !v)}
+          style={[styles.debugToggle, { borderColor: colors.border }]}
+        >
+          <Text style={[typography.caption, { color: colors.textMuted }]}>
+            {show3d ? 'Hide ' : 'Show '}
+            {simulateScreenCopy.debug}
+          </Text>
+        </Pressable>
+      ) : null}
+      {showDevTools && show3d ? <Debug3D /> : null}
     </ScrollView>
   );
 }

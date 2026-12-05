@@ -59,8 +59,11 @@ export const palettes: Record<ColorScheme, Palette> = {
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
-/** lg: cards and chips; md: buttons, inputs, frames; sm: small marks (bars, boxes, checkboxes). */
-export const radius = { sm: 6, md: 12, lg: 16 } as const;
+/**
+ * Square corners everywhere (the human, 2026-12-05: rounded boxes read as generated UI).
+ * Kept as tokens so the coming restyle can set them in one place.
+ */
+export const radius = { sm: 0, md: 0, lg: 0 } as const;
 
 /** One look for every button and chip: pressed dims a little, disabled a lot. */
 export const states = { pressedOpacity: 0.8, disabledOpacity: 0.5 } as const;
