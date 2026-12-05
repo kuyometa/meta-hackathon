@@ -1,0 +1,79 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+
+import { ApiError } from '../../api/errors';
+import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
+import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
+import { simulateCopy } from '../../components/simulate/SimulateFlow';
+import { Simulate } from '../SimulateScreen';
+
+// The 3D replay is a WebView; here it is a marker that shows which run it would play.
+jest.mock('../../components/simulate/LazyPlayer', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    LazyPlayer: ({ run, sessionId }: { run: { runId: string }; sessionId: string }) => (
+      <Text testID="player">{`${sessionId}:${run.runId}`}</Text>
+    ),
+  };
+});
+
+async function setup(api = new MockSafeTwinApi()) {
+  const handed: { request: ModuleRunRequest; run: ModuleRunResult }[] = [];
+  await render(<Simulate api={api} onSeeWhatHelps={(request, run) => handed.push({ request, run })} />);
+  await screen.findByRole('radio', { name: 'Earthquake' });
+  return { api, handed };
+}
+
+describe('Simulate (mock API)', () => {
+  it('lists modules: earthquake available, the others coming soon', async () => {
+    await setup();
+    expect(screen.getByLabelText('Fire, coming soon')).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Moderate · 0.5 g' })).toBeOnTheScreen();
+    expect(screen.getByText(/Not an earthquake prediction/)).toBeOnTheScreen();
+  });
+
+  it('runs the moderate shake and shows results with badges, then hands the run on', async () => {
+    const { handed } = await setup();
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+    const result = within(await screen.findByTestId('run-result'));
+    expect(result.getByText('⚙ MuJoCo')).toBeOnTheScreen();
+    expect(result.getByText('◐ Cached run')).toBeOnTheScreen();
+    expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
+    expect(result.getByText(/^Bookshelf tipped over/)).toBeOnTheScreen();
+    expect(result.getByTestId('player')).toHaveTextContent(/:run_demo_eq_mujoco_baseline$/);
+
+    await fireEvent.press(result.getByRole('button', { name: simulateCopy.seeWhatHelps }));
+    expect(handed).toHaveLength(1);
+    expect(handed[0].request.scenario?.id).toBe('shake_training_medium_v1');
+    expect(handed[0].run.engine).toBe('physics_mujoco');
+  });
+
+  it('an unrecorded level offers the labelled demo run instead of a relabelled one', async () => {
+    await setup();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Strong · 0.8 g' }));
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+    expect(await screen.findByText(/no recorded run in demo mode/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('run-result')).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.useDemo }));
+    expect(await screen.findByText(simulateCopy.demoNote)).toBeOnTheScreen();
+    expect(screen.getByText('◐ Cached run')).toBeOnTheScreen();
+  });
+
+  it('a retryable error offers Try again, and the retry succeeds', async () => {
+    const api = new MockSafeTwinApi();
+    const real = api.runModule.bind(api);
+    let fail = true;
+    api.runModule = (id, req) =>
+      fail
+        ? Promise.reject(new ApiError({ code: 'timeout', message: 'The server took too long.', retryable: true, fallbackAvailable: true }, null))
+        : real(id, req);
+    await setup(api);
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+    expect(await screen.findByText('The server took too long. Please try again.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: simulateCopy.useDemo })).toBeOnTheScreen();
+    fail = false;
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.retry }));
+    await waitFor(() => expect(screen.getByTestId('run-result')).toBeOnTheScreen());
+    expect(screen.queryByText(simulateCopy.demoNote)).toBeNull();
+  });
+});

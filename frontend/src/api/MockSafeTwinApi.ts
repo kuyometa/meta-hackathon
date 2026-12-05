@@ -47,9 +47,14 @@ function sameInterventions(a: Intervention[], b: Intervention[]): boolean {
   return ka.length === kb.length && ka.every((k, i) => k === kb[i]);
 }
 
-function mockError(code: string, message: string, status: number): ApiError {
+function mockError(
+  code: string,
+  message: string,
+  status: number,
+  fallbackAvailable = false,
+): ApiError {
   return new ApiError(
-    { code, message, retryable: false, fallbackAvailable: false, requestId: 'mock' },
+    { code, message, retryable: false, fallbackAvailable, requestId: 'mock' },
     status,
   );
 }
@@ -121,14 +126,24 @@ export class MockSafeTwinApi implements SafeTwinApi {
    */
   private runSet(input: ModuleRunRequest) {
     const shake = input.scenario !== undefined && input.scenario.motion === undefined;
-    if (this.isScanned(input.sessionId)) {
-      return shake
+    const set = this.isScanned(input.sessionId)
+      ? shake
         ? { run: this.fx.scannedRunShake, compare: this.fx.scannedCompareShake }
-        : { run: this.fx.scannedRunMujoco, compare: this.fx.scannedCompareMujoco };
-    }
-    return shake
+        : { run: this.fx.scannedRunMujoco, compare: this.fx.scannedCompareMujoco }
+      : shake
       ? { run: this.fx.run, compare: this.fx.compare }
       : { run: this.fx.runMujoco, compare: this.fx.compareMujoco };
+    // Only the recorded scenario has a run; never relabel it as another level.
+    const recorded = set.run.scenario?.id;
+    if (input.scenario && recorded && input.scenario.id !== recorded) {
+      throw mockError(
+        'demo_run_unavailable',
+        `Demo mode has a recorded run only for "${recorded}".`,
+        422,
+        true,
+      );
+    }
+    return set;
   }
 
   private checkModule(moduleId: ModuleId) {

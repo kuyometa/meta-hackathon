@@ -1,9 +1,19 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
+import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ComparisonResult } from '../../api/types';
 import { Compare } from '../CompareScreen';
 import { Recommendations, recCopy } from '../RecommendationsScreen';
+
+jest.mock('../../components/simulate/LazyPlayer', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    LazyPlayer: ({ run, sessionId }: { run: { runId: string }; sessionId: string }) => (
+      <Text testID="player">{`${sessionId}:${run.runId}`}</Text>
+    ),
+  };
+});
 
 async function setup(api = new MockSafeTwinApi()) {
   const compared: ComparisonResult[] = [];
@@ -76,5 +86,35 @@ describe('Recommendations (mock API)', () => {
     fail = false;
     await fireEvent.press(screen.getByRole('button', { name: recCopy.retry }));
     expect(await screen.findByText(recCopy.title)).toBeOnTheScreen();
+  });
+});
+
+describe('Recommendations with the run from Simulate', () => {
+  it('explains the given run without re-running it', async () => {
+    const api = new MockSafeTwinApi();
+    const run = await api.runModule('earthquake', fixtures.runRequestMujoco);
+    const spy = jest.spyOn(api, 'runModule');
+    await render(<Recommendations api={api} run={run} onCompare={() => {}} />);
+    expect(await screen.findByText(recCopy.title)).toBeOnTheScreen();
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('Compare replay (#91)', () => {
+  it('toggles the 3D replay between the baseline and the assumed fix', async () => {
+    const api = new MockSafeTwinApi();
+    const cmp = await api.compare('earthquake', {
+      ...fixtures.runRequestMujoco,
+      interventions: [{ type: 'anchor_assumed', objectId: 'obj_01' }],
+    });
+    await render(<Compare comparison={cmp} api={api} sessionId="sess_x" />);
+    expect(screen.getByTestId('player')).toHaveTextContent(`sess_x:${cmp.baseline.runId}`);
+    await fireEvent.press(screen.getByRole('radio', { name: 'After (assumed fix)' }));
+    expect(screen.getByTestId('player')).toHaveTextContent(`sess_x:${cmp.withInterventions.runId}`);
+  });
+
+  it('has no replay without a session', async () => {
+    await render(<Compare comparison={fixtures.compareMujoco} />);
+    expect(screen.queryByTestId('player')).toBeNull();
   });
 });

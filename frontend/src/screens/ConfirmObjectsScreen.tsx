@@ -153,7 +153,7 @@ export function ConfirmObjectsScreen({ navigation }: RootTabScreenProps<'Confirm
   const api = useMemo(() => createSafeTwinApi(), []);
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
-      <ConfirmObjects api={api} onConfirmed={() => navigation.navigate('Simulate')} />
+      <ConfirmObjects api={api} onConfirmed={(t) => navigation.navigate('Simulate', { sessionId: t.sessionId })} />
     </SafeAreaView>
   );
 }

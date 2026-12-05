@@ -67,6 +67,12 @@ export function viewerPosesFromDocument(doc: PosesDocument): ViewerPoses {
       positions: t.positions,
       quaternions: t.quaternions,
     })),
+    markers: (doc.markers ?? []).map((m) => ({
+      objectId: m.objectId,
+      timeSec: m.timeSec,
+      severity: m.severity,
+      event: m.event,
+    })),
   };
 }
 

@@ -51,6 +51,15 @@ export interface ViewerPoses {
   /** Parametric scene.v1 shake, used only when `floor` is absent. */
   ground?: GroundShake;
   tracks: PoseTrack[];
+  /** Hazard markers (poses.v2 `markers`); high / medium are drawn from `timeSec` on. */
+  markers?: ViewerMarker[];
+}
+
+export interface ViewerMarker {
+  objectId: string;
+  timeSec: number;
+  severity: 'high' | 'medium' | 'low';
+  event?: string;
 }
 
 /** React Native → page. */
