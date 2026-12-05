@@ -10,6 +10,16 @@ export interface ViewerRoom {
   width: number;
   length: number;
   height: number;
+  /** Doors, drawn as outlines that turn red when blocked (#129). */
+  openings?: ViewerOpening[];
+}
+
+export interface ViewerOpening {
+  id: string;
+  /** Centre of the opening's bottom edge, room frame. */
+  position: Vec3;
+  widthM: number;
+  heightM?: number;
 }
 
 export interface ViewerObject {
@@ -60,6 +70,8 @@ export interface ViewerMarker {
   timeSec: number;
   severity: 'high' | 'medium' | 'low';
   event?: string;
+  /** For path_obstructed: the opening (door) it blocks. */
+  targetId?: string;
 }
 
 /** React Native → page. */
@@ -69,7 +81,9 @@ export type ViewerCommand =
   | { type: 'setMesh'; objectId: string; uri: string }
   | { type: 'play'; poses?: ViewerPoses }
   | { type: 'pause' }
-  | { type: 'seek'; t: number };
+  | { type: 'seek'; t: number }
+  /** iOS Reduce Motion: no camera follow, no marker pulses (#129). */
+  | { type: 'settings'; reduceMotion: boolean };
 
 /** Page → React Native. */
 export type ViewerEvent =

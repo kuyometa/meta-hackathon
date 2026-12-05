@@ -4,7 +4,7 @@
 //
 // Bridge (typed on the RN side in src/viewer/messages.ts):
 //   RN → page: window.__stViewer.receive({ type: 'loadRoom' | 'setMesh' | 'play' | 'pause' |
-//              'seek', ... })
+//              'seek' | 'settings', ... })
 //   page → RN: ReactNativeWebView.postMessage(JSON) with type 'ready' | 'loaded' | 'mesh' |
 //              'meshesDone' | 'fps' | 'ended' | 'error'
 // Frame and units: contracts/scene (y up, metres, origin at the floor centre, +z front).
@@ -13,7 +13,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { createClock, groundDisplacement, sampleQuat, sampleVec3 } from './playback.js';
+import {
+  DOOR_COLOR,
+  cameraShake,
+  createClock,
+  doorState,
+  groundDisplacement,
+  pulseScale,
+  sampleQuat,
+  sampleVec3,
+} from './playback.js';
 
 const FPS_WINDOW_MS = 500;
 /** Below this a GLB extent is treated as flat: that axis is not stretched to the box. */
@@ -89,6 +98,15 @@ const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00' };
 const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
 const markerBox = new THREE.Box3();
 /** Bumped by every loadRoom, so late GLBs from an old room are dropped. */
+/** Doors drawn as outlines: green while clear, red once a fallen object blocks them. */
+let doors = [];
+/** The pose set's raw markers (doors read their path_obstructed events). */
+let rawMarkers = [];
+/** iOS Reduce Motion (the app sends it): no camera follow, no pulses. */
+let reduceMotion = false;
+const camShake = [0, 0, 0];
+const lastShake = new THREE.Vector3();
+
 let roomGeneration = 0;
 const clock = createClock(0);
 
@@ -123,6 +141,60 @@ function addRoomShell(room) {
     m.position.set(x, y, z);
     roomGroup.add(m);
   }
+}
+
+const DOOR_BAR_M = 0.025;
+
+/** A door frame of 3 bars (sides and top) on its wall, slightly in front of it. */
+function addDoors(room) {
+  doors = [];
+  for (const d of room.openings || []) {
+    const h = d.heightM || 2.0;
+    const onSide = Math.abs(Math.abs(d.position[0]) - room.width / 2) < Math.abs(Math.abs(d.position[2]) - room.length / 2);
+    // Thin and slightly see-through: the door is often on the open front, nearest the camera.
+    const material = new THREE.MeshBasicMaterial({ color: DOOR_COLOR.clear, transparent: true, opacity: 0.8 });
+    const group = new THREE.Group();
+    group.name = `door:${d.id}`;
+    const bars = [
+      [DOOR_BAR_M, h, -d.widthM / 2, h / 2],
+      [DOOR_BAR_M, h, d.widthM / 2, h / 2],
+      [d.widthM + DOOR_BAR_M, DOOR_BAR_M, 0, h],
+    ];
+    for (const [bw, bh, along, y] of bars) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, DOOR_BAR_M), material);
+      bar.position.set(along, y, 0);
+      group.add(bar);
+    }
+    // Local x runs along the wall; pull it 3 cm into the room.
+    const inset = 0.03;
+    if (onSide) {
+      group.rotation.y = Math.PI / 2;
+      group.position.set(Math.sign(d.position[0]) * (room.width / 2 - inset), 0, d.position[2]);
+    } else {
+      group.position.set(d.position[0], 0, Math.sign(d.position[2]) * (room.length / 2 - inset));
+    }
+    roomGroup.add(group);
+    doors.push({ id: d.id, material, state: 'clear' });
+  }
+}
+
+function applyDoors(t) {
+  for (const d of doors) {
+    const state = doorState(rawMarkers, d.id, t);
+    if (state !== d.state) {
+      d.material.color.set(DOOR_COLOR[state]);
+      d.state = state;
+    }
+  }
+}
+
+/** The camera follows the floor gently (#129); the user's orbit is kept. */
+function applyCameraShake() {
+  cameraShake([roomGroup.position.x, roomGroup.position.y, roomGroup.position.z], reduceMotion, camShake);
+  const delta = new THREE.Vector3(camShake[0], camShake[1], camShake[2]).sub(lastShake);
+  camera.position.add(delta);
+  controls.target.add(delta);
+  lastShake.set(camShake[0], camShake[1], camShake[2]);
 }
 
 /** Points the camera at the room from the open front, at a distance that fits its size. */
@@ -218,6 +290,9 @@ function loadRoom(msg) {
   clock.setDuration(0);
 
   addRoomShell(msg.room);
+  addDoors(msg.room);
+  rawMarkers = [];
+  lastShake.set(0, 0, 0);
   frameRoom(msg.room);
 
   // Boxes first, so the room is complete at once; GLBs replace them as they arrive.
@@ -342,7 +417,7 @@ function setMarkers(list) {
     mesh.name = `marker:${objectId}`;
     mesh.visible = false;
     roomGroup.add(mesh);
-    markers.push({ objectId, events, mesh, shown: null });
+    markers.push({ objectId, events, mesh, shown: null, pulseAt: null });
   }
 }
 
@@ -352,9 +427,13 @@ const RANK = { medium: 1, high: 2 };
 function applyMarkers(t) {
   for (const m of markers) {
     let worst = null;
+    let worstAt = null;
     for (const e of m.events) {
       if (e.timeSec > t) break;
-      if (!worst || RANK[e.severity] > RANK[worst]) worst = e.severity;
+      if (!worst || RANK[e.severity] > RANK[worst]) {
+        worst = e.severity;
+        worstAt = e.timeSec;
+      }
     }
     const entry = objects.get(m.objectId);
     if (!worst || !entry) {
@@ -366,6 +445,8 @@ function applyMarkers(t) {
       m.mesh.material.emissive.set(MARKER_COLOR[worst]);
       m.shown = worst;
     }
+    // One pulse when it appears or turns red; static with reduced motion.
+    m.mesh.scale.setScalar(pulseScale(t, worstAt, reduceMotion));
     m.mesh.visible = false; // keep the marker out of its own bounding box
     markerBox.setFromObject(entry.node, true);
     m.mesh.visible = true;
@@ -385,6 +466,7 @@ function setPoses(set) {
     set.tracks.map((tr) => [tr.objectId, { positions: tr.positions, quaternions: tr.quaternions }]),
   );
   setMarkers(set.markers);
+  rawMarkers = set.markers || [];
   const unknown = set.tracks.filter((tr) => !objects.has(tr.objectId)).map((tr) => tr.objectId);
   if (unknown.length) postError('tracks for objects not in the room', unknown.join(', '));
   clock.setDuration(set.durationSec);
@@ -410,6 +492,9 @@ function receive(msg) {
       case 'seek':
         clock.seek(msg.t);
         break;
+      case 'settings':
+        reduceMotion = !!msg.reduceMotion;
+        break;
       default:
         postError('unknown message type', msg && msg.type);
     }
@@ -429,6 +514,8 @@ function frame(now) {
   if (clock.tick(now)) post({ type: 'ended', t: clock.t });
   applyPoses(clock.t);
   applyMarkers(clock.t);
+  applyDoors(clock.t);
+  applyCameraShake();
   controls.update();
   renderer.render(scene, camera);
 

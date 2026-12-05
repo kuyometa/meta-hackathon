@@ -1,8 +1,8 @@
 // React Native wrapper around the bundled three.js viewer page (#58, ADR-0004 §4).
 // The page is an inline HTML string (viewer/build.mjs), so it needs no network.
 
-import { useCallback, useImperativeHandle, useRef, type Ref } from 'react';
-import { StyleSheet } from 'react-native';
+import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { VIEWER_HTML } from '../../viewer/dist/viewerBundle';
@@ -46,6 +46,22 @@ export function RoomViewer({ ref, onEvent }: Props) {
     }
     webview.current.injectJavaScript(commandScript(command));
   }, []);
+
+  // iOS Reduce Motion → the page skips the camera follow and marker pulses (#129).
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(
+      (reduceMotion) => live && send({ type: 'settings', reduceMotion }),
+      () => {},
+    );
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (reduceMotion) =>
+      send({ type: 'settings', reduceMotion }),
+    );
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [send]);
 
   useImperativeHandle(
     ref,

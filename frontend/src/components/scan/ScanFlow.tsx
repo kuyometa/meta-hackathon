@@ -9,6 +9,7 @@ import { useTheme } from '../../theme/useTheme';
 import { SourceBadge } from '../badges';
 import { Chip } from '../confirm/Chip';
 import { pickerCopy, pickPhoto, type PhotoSource } from './photoPicker';
+import { ScanReveal } from './ScanReveal';
 import { PRIVACY_LINE, scanErrorKind, scanErrorText, stepViews, type ScanErrorKind } from './scanSteps';
 
 export const scanCopy = {
@@ -42,6 +43,8 @@ export function ScanFlow({
   const [error, setError] = useState<{ kind: ScanErrorKind; text: string } | null>(null);
   const [photo, setPhoto] = useState<{ uri: string; width: number; height: number } | null>(null);
   const [denied, setDenied] = useState(false);
+  /** The twin whose reveal (#129) has played or been skipped. */
+  const [revealed, setRevealed] = useState<RoomSession | null>(null);
 
   /** With `imageUri` the photo is analysed; without it, the demo room. */
   const start = async (client: SafeTwinApi = api, imageUri?: string) => {
@@ -203,6 +206,15 @@ export function ScanFlow({
             )}
           </View>
         </View>
+      ) : null}
+
+      {twin && revealed !== twin ? (
+        <ScanReveal
+          photoUri={photo?.uri}
+          aspect={photo && photo.height > 0 ? photo.width / photo.height : undefined}
+          objects={twin.objects}
+          onDone={() => setRevealed(twin)}
+        />
       ) : null}
 
       {twin ? (

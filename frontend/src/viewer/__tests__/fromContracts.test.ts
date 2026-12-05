@@ -40,7 +40,8 @@ describe('contract → viewer', () => {
       seen.push(id);
       return url.endsWith('ast_a') ? `http://host${url}` : null;
     });
-    expect(room).toEqual({ width: 4, length: 5, height: 2.7 });
+    expect(room).toMatchObject({ width: 4, length: 5, height: 2.7 });
+    expect(room.openings?.map((o) => o.id)).toEqual(['door_01']); // doors only, no window
     expect(seen).toEqual([assets.objects[0].objectId, assets.objects[1].objectId]);
     expect(objects[0].mesh).toEqual({ uri: 'http://host/api/v1/assets/ast_a' });
     expect(objects[1].mesh).toBeUndefined();

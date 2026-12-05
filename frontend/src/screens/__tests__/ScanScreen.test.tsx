@@ -8,6 +8,7 @@ import type { RoomSession } from '../../api/types';
 import { ScanFlow, scanCopy } from '../../components/scan/ScanFlow';
 import { pickerCopy, pickPhoto } from '../../components/scan/photoPicker';
 import { PRIVACY_LINE } from '../../components/scan/scanSteps';
+import { revealCopy } from '../../components/scan/ScanReveal';
 
 jest.mock('../../components/scan/photoPicker', () => ({
   ...jest.requireActual('../../components/scan/photoPicker'),
@@ -93,6 +94,17 @@ describe('Scan (mock API)', () => {
     expect(done).toHaveLength(1);
     expect(done[0].sessionId).toBe(demoV2.sessionId);
     expect(done[0].objects).toHaveLength(10);
+  });
+
+  it('the scan reveal (#129) shows the detected objects and a tap skips it', async () => {
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    const reveal = await screen.findByTestId('scan-reveal');
+    expect(within(reveal).getByText(revealCopy.noPhoto)).toBeOnTheScreen();
+    expect(within(reveal).getAllByText(demoV2.room.objects[0].displayName).length).toBeGreaterThan(0);
+    await fireEvent.press(reveal);
+    expect(screen.queryByTestId('scan-reveal')).toBeNull();
+    expect(screen.getByRole('button', { name: scanCopy.check })).toBeOnTheScreen();
   });
 
   it('shows boxes as soon as the twin exists, before the meshes', async () => {
