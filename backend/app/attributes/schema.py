@@ -37,7 +37,8 @@ class ObjectEstimate(_Strict):
     material: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9 _-]+$")
     massKg: float = Field(gt=0.0, le=MAX_MASS_KG)
     massUncertainty: float = Field(ge=0.0, le=1.0)
-    contents: str = Field(min_length=1, max_length=80)
+    # Shown to the user: words, numbers and plain punctuation only (no markup or braces).
+    contents: str = Field(min_length=1, max_length=80, pattern=r"^[\w ,.;:%'()/+-]+$")
     anchored: Literal["yes", "no", "unknown"]
 
     @model_validator(mode="after")
