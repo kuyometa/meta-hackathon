@@ -10,6 +10,7 @@ import { minTouchTarget, radius, spacing, typography } from '../../theme/tokens'
 import { useTheme } from '../../theme/useTheme';
 import { errorText, nameOfTwin } from '../agent/agentCopy';
 import { Chip } from '../confirm/Chip';
+import { useSession } from '../../state/session';
 import { LazyPlayer } from './LazyPlayer';
 import { RunResults } from '../results/RunResults';
 import {
@@ -71,8 +72,10 @@ export function SimulateFlow({
 
   const earthquake = modules?.find((m) => m.id === 'earthquake' && m.status !== 'coming_soon');
 
+  const { recordRun } = useSession();
   const show = (request: ModuleRunRequest, run: ModuleRunResult, demo: boolean) => {
     setResult({ request, run, demo });
+    recordRun(request, run);
     onResult?.(run);
   };
 
