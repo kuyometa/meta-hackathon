@@ -1,0 +1,285 @@
+openapi: 3.1.0
+info:
+  title: SafeTwin AI API
+  version: 1.0.0
+  description: |
+    API v1 between the SafeTwin AI mobile app and the backend (spec §7.3).
+    Bodies are defined by the JSON Schemas in `contracts/schemas/` (contracts/README.md).
+    Every non-2xx response uses the error envelope. No stack traces, keys or internals in
+    responses. Every model-derived response carries `source` and `modelRun.status`.
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:8000
+    description: Local backend (phone on the same Wi-Fi uses the machine's LAN IP)
+tags:
+  - name: system
+  - name: rooms
+  - name: modules
+  - name: agent
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness check
+      responses:
+        "200":
+          description: Backend is up
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status, apiVersion]
+                properties:
+                  status: { const: ok }
+                  apiVersion: { const: v1 }
+
+  /api/v1/rooms/analyze:
+    post:
+      tags: [rooms]
+      operationId: analyzeRoom
+      summary: Room photo → detected objects (SAM 3.1 live, cached, or demo fixture)
+      description: |
+        Send either an image (multipart) or `useDemo=true` to get the bundled demo room
+        analysis. Photos are processed for analysis only and not stored (spec §11).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  contentMediaType: image/jpeg
+                  description: JPEG or PNG, max 10 MB. File name is untrusted.
+                sessionId:
+                  type: string
+                  description: Optional; a new session is created if omitted.
+                useDemo:
+                  type: boolean
+                  default: false
+      responses:
+        "200":
+          description: Detected objects (candidates for the user to confirm)
+          content:
+            application/json:
+              schema: { $ref: "schemas/room-analysis.schema.json" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "502": { $ref: "#/components/responses/ProviderError" }
+        "504": { $ref: "#/components/responses/ProviderTimeout" }
+
+  /api/v1/rooms/{sessionId}:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
+    put:
+      tags: [rooms]
+      operationId: saveTwin
+      summary: Save the user-confirmed twin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/room-session.schema.json" }
+      responses:
+        "200":
+          description: Saved twin (as stored)
+          content:
+            application/json:
+              schema: { $ref: "schemas/room-session.schema.json" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    get:
+      tags: [rooms]
+      operationId: getTwin
+      summary: Read the current twin of a session
+      responses:
+        "200":
+          description: Current twin
+          content:
+            application/json:
+              schema: { $ref: "schemas/room-session.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/objects/{objectId}/asset:
+    parameters:
+      - name: objectId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^obj_[A-Za-z0-9_-]+$" }
+    post:
+      tags: [rooms]
+      operationId: createObjectAsset
+      summary: SAM 3D mesh for a hero object, or primitive fallback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [apiVersion, sessionId]
+              properties:
+                apiVersion: { const: v1 }
+                sessionId: { type: string, pattern: "^sess_[A-Za-z0-9_-]+$" }
+      responses:
+        "200":
+          description: Asset reference with source label
+          content:
+            application/json:
+              schema: { $ref: "schemas/object-asset.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "502": { $ref: "#/components/responses/ProviderError" }
+        "504": { $ref: "#/components/responses/ProviderTimeout" }
+
+  /api/v1/modules:
+    get:
+      tags: [modules]
+      operationId: listModules
+      summary: Modules for the hub, with status, profile inputs and scenarios
+      responses:
+        "200":
+          description: Module summaries
+          content:
+            application/json:
+              schema: { $ref: "schemas/module-list.schema.json" }
+
+  /api/v1/modules/{moduleId}/run:
+    parameters:
+      - $ref: "#/components/parameters/ModuleId"
+    post:
+      tags: [modules]
+      operationId: runModule
+      summary: Run a module on the saved twin with a profile/scenario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/module-run-request.schema.json" }
+      responses:
+        "200":
+          description: Deterministic run result (same input + seed → same result)
+          content:
+            application/json:
+              schema: { $ref: "schemas/module-run-result.schema.json" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /api/v1/modules/{moduleId}/compare:
+    parameters:
+      - $ref: "#/components/parameters/ModuleId"
+    post:
+      tags: [modules]
+      operationId: compareRuns
+      summary: Baseline (no interventions) vs. the given interventions, same scenario and seed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/module-run-request.schema.json" }
+      responses:
+        "200":
+          description: Both runs and their diff
+          content:
+            application/json:
+              schema: { $ref: "schemas/comparison-result.schema.json" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /api/v1/agent/analyze:
+    post:
+      tags: [agent]
+      operationId: analyzeRun
+      summary: Glimmer analysis and recommendations for a run (rule fallback if unavailable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/agent-analyze-request.schema.json" }
+      responses:
+        "200":
+          description: Schema-validated SafetyAnalysis.v1
+          content:
+            application/json:
+              schema: { $ref: "schemas/safety-analysis.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/agent/ask:
+    post:
+      tags: [agent]
+      operationId: askAgent
+      summary: Natural-language question → allowed module/scenario/intervention
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schemas/agent-ask-request.schema.json" }
+      responses:
+        "200":
+          description: Answer and optional intent (only allowed modules, scenarios, interventions)
+          content:
+            application/json:
+              schema: { $ref: "schemas/agent-answer.schema.json" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+components:
+  parameters:
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^sess_[A-Za-z0-9_-]+$" }
+    ModuleId:
+      name: moduleId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+  responses:
+    BadRequest:
+      description: Invalid input (INVALID_INPUT)
+      content:
+        application/json:
+          schema: { $ref: "schemas/error.schema.json" }
+    NotFound:
+      description: Unknown session, object, module or run (NOT_FOUND)
+      content:
+        application/json:
+          schema: { $ref: "schemas/error.schema.json" }
+    TooLarge:
+      description: Upload too large (PAYLOAD_TOO_LARGE)
+      content:
+        application/json:
+          schema: { $ref: "schemas/error.schema.json" }
+    Unprocessable:
+      description: Valid shape but cannot be processed (UNPROCESSABLE)
+      content:
+        application/json:
+          schema: { $ref: "schemas/error.schema.json" }
+    RateLimited:
+      description: Provider or API rate limit (RATE_LIMITED); fallbackAvailable tells the app to offer the demo room
+      content:
+        application/json:
+          schema: { $ref: "schemas/error.schema.json" }
+    ProviderError:
+      description: Model provider error (MODEL_ERROR)
+      content:
+        application/json:
+          schema: { $ref: "schemas/error.schema.json" }
+    ProviderTimeout:
+      description: Model provider timeout (MODEL_TIMEOUT)
+      content:
+        application/json:
+          schema: { $ref: "schemas/error.schema.json" }
