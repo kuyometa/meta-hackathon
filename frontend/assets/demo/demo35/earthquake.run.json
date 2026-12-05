@@ -1,0 +1,49 @@
+{
+  "runId": "run_earthquake_473c698cafb3",
+  "moduleId": "earthquake",
+  "engine": "physics_shake",
+  "source": "engine",
+  "scenario": {
+    "id": "shake_training_medium_v1",
+    "seed": 42
+  },
+  "interventions": [],
+  "events": [
+    {
+      "objectId": "obj_08",
+      "event": "tip",
+      "timeSec": 0.7,
+      "severity": "medium",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_09",
+      "event": "fall",
+      "timeSec": 1.39,
+      "severity": "high",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_01",
+      "event": "wobble",
+      "timeSec": 2.39,
+      "severity": "low",
+      "evidence": "engine_observed"
+    }
+  ],
+  "findings": [],
+  "playback": {
+    "keyframesUrl": null
+  },
+  "summary": {
+    "eventCount": 3,
+    "findingCount": 0,
+    "blockedRoutes": [],
+    "limitations": [
+      "Simplified model for prevention awareness.",
+      "Synthetic training shake; does not represent a real earthquake magnitude.",
+      "Mass, friction and anchoring are assumptions where not confirmed.",
+      "Objects are treated as rigid uniform blocks checked in their least stable direction."
+    ]
+  }
+}

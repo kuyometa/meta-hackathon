@@ -6,10 +6,10 @@ import { radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
 // Both 3D stacks load on first use, so they stay out of app start-up (and Home tests).
-// ADR-0004: the WebView viewer (#58) is the v3 path; the R3F spike (#38) stays the
-// labelled fallback until the viewer passes its device test.
-const ViewerSpike = lazy(() =>
-  import('../viewer/ViewerSpike').then((m) => ({ default: m.ViewerSpike })),
+// ADR-0004: the WebView viewer (#58, #36) is the primary path; the R3F spike (#38) stays
+// the labelled fallback until #36 passes on the device.
+const RoomPlayback = lazy(() =>
+  import('../viewer/RoomPlayback').then((m) => ({ default: m.RoomPlayback })),
 );
 const RoomScene = lazy(() =>
   import('../scene/RoomScene').then((m) => ({ default: m.RoomScene })),
@@ -57,7 +57,7 @@ export function SimulateScreen() {
           </View>
         }
       >
-        {renderer === 'webview' ? <ViewerSpike /> : <RoomScene />}
+        {renderer === 'webview' ? <RoomPlayback /> : <RoomScene />}
       </Suspense>
     </SafeAreaView>
   );

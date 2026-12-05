@@ -34,19 +34,21 @@ export interface GroundShake {
   durationSec: number;
 }
 
-/** Number of values per frame in `PoseTrack.poses`: px, py, pz, qx, qy, qz, qw. */
-export const POSE_STRIDE = 7;
-
+/** One object's motion, poses.v2 layout (#66): 3 / 4 numbers per frame, t = i / fps. */
 export interface PoseTrack {
   objectId: string;
-  /** Flat array, POSE_STRIDE values per frame, frame i at t = i / fps. */
-  poses: number[];
+  positions: number[];
+  /** [x, y, z, w] per frame. */
+  quaternions: number[];
 }
 
-export interface PoseTrackSet {
+/** What the viewer plays: a poses.v2 document, or synthetic tracks in the same layout. */
+export interface ViewerPoses {
   fps: number;
   durationSec: number;
-  /** Displaces the whole room; tracks are relative to the shaking room (scene.v1). */
+  /** Floor offset per frame (3 per frame); moves the whole room group. */
+  floor?: number[];
+  /** Parametric scene.v1 shake, used only when `floor` is absent. */
   ground?: GroundShake;
   tracks: PoseTrack[];
 }
@@ -54,19 +56,31 @@ export interface PoseTrackSet {
 /** React Native → page. */
 export type ViewerCommand =
   | { type: 'loadRoom'; room: ViewerRoom; objects: ViewerObject[] }
-  | { type: 'play'; poses?: PoseTrackSet }
+  /** Replace an object's box with this GLB (e.g. a bundled mesh as a data: URI). */
+  | { type: 'setMesh'; objectId: string; uri: string }
+  | { type: 'play'; poses?: ViewerPoses }
   | { type: 'pause' }
   | { type: 'seek'; t: number };
 
 /** Page → React Native. */
 export type ViewerEvent =
   | { type: 'ready'; threeRevision: string; bootMs: number; webgl2: boolean; gpu: string }
-  | { type: 'loaded'; ms: number; objectCount: number; meshCount: number; meshErrors: string[] }
+  /** Boxes are placed; `meshPending` GLBs load next, one at a time. */
+  | { type: 'loaded'; ms: number; objectCount: number; meshPending: number }
+  | { type: 'mesh'; objectId: string; ok: boolean; ms: number; triangles?: number }
+  | {
+      type: 'meshesDone';
+      ms: number;
+      meshCount: number;
+      meshErrors: string[];
+      triangles: number;
+      textures: number;
+    }
   | { type: 'fps'; fps: number; t: number; playing: boolean }
   | { type: 'ended'; t: number }
   | { type: 'error'; message: string; detail?: string };
 
-const EVENT_TYPES = new Set(['ready', 'loaded', 'fps', 'ended', 'error']);
+const EVENT_TYPES = new Set(['ready', 'loaded', 'mesh', 'meshesDone', 'fps', 'ended', 'error']);
 
 /** Parses a WebView message; anything that is not a known event becomes an `error`. */
 export function parseViewerEvent(data: string): ViewerEvent {
