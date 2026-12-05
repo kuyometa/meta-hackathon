@@ -21,7 +21,9 @@ ActionType = Literal[
     "guard_edge", "remove_trip_hazard", "learn_source",
 ]  # fmt: skip
 _TEXT = r"^[^<>{}`]*$"  # shown to the user: no markup, braces or code
-MAX_RECOMMENDATIONS = 4
+MAX_RECOMMENDATIONS = 3  # one analysis must fit a ~10-minute window at ~3.7 tok/s
+MAX_OBSERVATIONS = 6
+_SHORT = 160
 
 
 class _Strict(BaseModel):
@@ -30,24 +32,24 @@ class _Strict(BaseModel):
 
 class Observation(_Strict):
     objectId: str | None = Field(pattern=r"^obj_[A-Za-z0-9_-]+$")
-    text: str = Field(min_length=1, max_length=240, pattern=_TEXT)
+    text: str = Field(min_length=1, max_length=_SHORT, pattern=_TEXT)
     basis: Literal["simulation_event", "rule_finding", "user_confirmed"]
     confidence: Level
 
 
 class Recommendation(_Strict):
     title: str = Field(min_length=1, max_length=90, pattern=_TEXT)
-    why: str = Field(min_length=1, max_length=240, pattern=_TEXT)
+    why: str = Field(min_length=1, max_length=_SHORT, pattern=_TEXT)
     actionType: ActionType
     targetObjectId: str | None = Field(pattern=r"^obj_[A-Za-z0-9_-]+$")
     priority: Level
-    uncertainty: str = Field(min_length=1, max_length=240, pattern=_TEXT)
-    sourceRefs: list[str] = Field(min_length=1, max_length=3)
+    uncertainty: str = Field(min_length=1, max_length=_SHORT, pattern=_TEXT)
+    sourceRefs: list[str] = Field(min_length=1, max_length=2)
 
 
 class AgentOutput(_Strict):
     headline: str = Field(min_length=1, max_length=90, pattern=_TEXT)
-    observations: list[Observation] = Field(max_length=12)
+    observations: list[Observation] = Field(max_length=MAX_OBSERVATIONS)
     recommendations: list[Recommendation] = Field(max_length=MAX_RECOMMENDATIONS)
     followUpQuestion: str | None = Field(default=None, max_length=160, pattern=_TEXT)
 

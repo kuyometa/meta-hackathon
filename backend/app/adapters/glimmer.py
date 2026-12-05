@@ -62,6 +62,9 @@ class GlimmerClient:
             "temperature": 0.2,
             "max_tokens": max_tokens or self.max_tokens,
             "stream": False,
+            # No hidden reasoning: at ~3.7 tok/s every thinking token costs window time.
+            # llama.cpp passes this to the chat template; templates without it ignore it.
+            "chat_template_kwargs": {"enable_thinking": False, "reasoning_effort": "none"},
         }
         if schema is not None:
             body["response_format"] = {

@@ -12,9 +12,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.adapters.glimmer import GlimmerAttributeModel, GlimmerClient, GlimmerError
-from app.agent import record, recordings
+from app.agent import output, record, recordings
 from app.agent.rules import source_library
-from app.agent.runtime import AgentUnavailable, glimmer_analysis
+from app.agent.runtime import AgentUnavailable, context, glimmer_analysis
 from app.attributes import estimate
 from app.config import Settings
 from app.contracts import DEMO_SESSION_ID, fixture
@@ -296,3 +296,35 @@ def test_run_key_ignores_run_id_but_not_results() -> None:
     run = fixture("earthquake.run")
     assert recordings.run_key(run) == recordings.run_key({**run, "runId": "run_other"})
     assert recordings.run_key(run) != recordings.run_key({**run, "events": run["events"][1:]})
+
+
+# --- window budget (leader on #84: one analysis per ~10-minute window) -------------------
+
+
+def test_reasoning_is_turned_off_in_every_request() -> None:
+    server = FakeServer("{}")
+    server.client().chat("sys", "user", timeout_s=5)
+    assert server.requests[0]["chat_template_kwargs"] == {
+        "enable_thinking": False,
+        "reasoning_effort": "none",
+    }
+
+
+def test_more_than_three_recommendations_are_rejected() -> None:
+    rec = reply()["recommendations"][0]
+    ctx = context(*demo())
+    with pytest.raises(ValueError):
+        output.parse(json.dumps(reply(recommendations=[rec] * 4)), ctx)
+    assert output.parse(json.dumps(reply(recommendations=[rec] * 3)), ctx)
+
+
+def test_long_texts_are_rejected() -> None:
+    rec = {**reply()["recommendations"][0], "why": "word " * 40}
+    with pytest.raises(ValueError):
+        output.parse(json.dumps(reply(recommendations=[rec])), context(*demo()))
+
+
+def test_dry_run_prints_the_request_size_without_a_server(capsys, clean_env) -> None:
+    assert record.main(["analysis", "--dry-run"]) == 0
+    line = capsys.readouterr().out
+    assert "prompt chars=" in line and "max_tokens=2000" in line
