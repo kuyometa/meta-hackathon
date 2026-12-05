@@ -47,9 +47,12 @@ def glb_with_bounds(bounds: dict) -> bytes:
 class FakeFal:
     """Replays the recorded run; counts calls (the cost guard is checked on these)."""
 
-    def __init__(self, *, fail: str | None = None, reverse_output: bool = False) -> None:
+    def __init__(
+        self, *, fail: str | None = None, reverse_output: bool = False, nested: bool = False
+    ) -> None:
         self.fail = fail
         self.reverse_output = reverse_output
+        self.nested = nested
         self.detect_calls: list[str] = []
         self.reconstruct_calls: list[list[str]] = []
         self.downloads: list[str] = []
@@ -70,6 +73,11 @@ class FakeFal:
         meta = [{"object_index": i, **o["sam3d"]} for i, o in enumerate(objs)]
         if self.reverse_output:  # metadata[k] still describes individual_glbs[k]
             glbs, meta = glbs[::-1], meta[::-1]
+        if self.nested:  # the live #35 run: one extra batch row per vector
+            meta = [
+                {k: [v] if k in ("translation", "scale", "rotation") else v for k, v in m.items()}
+                for m in meta
+            ]
         return {
             "individual_glbs": glbs,
             "metadata": meta,
@@ -298,3 +306,19 @@ def test_key_never_appears_in_responses(prompt_settings) -> None:
     client = make_client(settings, FakeFal())
     job = reconstruct(client, scan(client))
     assert "fal-secret-xyz" not in job.text
+
+
+def test_nested_sam3d_metadata_gives_the_same_room(settings, tmp_path) -> None:
+    """fal returned translation/scale/rotation as [[x, y, z]] in the live #35 run."""
+
+    def run(fal: FakeFal, data_dir: Path) -> dict:
+        s = settings.model_copy(update={"reconstruct_prompts": PROMPTS, "data_dir": data_dir})
+        client = make_client(s, fal)
+        response = reconstruct(client, scan(client))
+        job = client.get(f"{API}/jobs/{response.json()['jobId']}").json()
+        assert job["status"] == "done", job.get("error")
+        return job["result"]
+
+    flat = run(FakeFal(), tmp_path / "flat")
+    nested = run(FakeFal(nested=True), tmp_path / "nested")
+    assert [o["transform"] for o in nested["objects"]] == [o["transform"] for o in flat["objects"]]
