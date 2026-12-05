@@ -76,3 +76,24 @@ describe('roomPalette (#136)', () => {
     expect(lum(ROOM_PALETTES.light.grid)).toBeLessThan(lum(ROOM_PALETTES.light.floor));
   });
 });
+
+describe('the demo room keeps its real wall and floor colours (#155)', () => {
+  const shell = { wall: '#D5D3CD', floor: '#AF9171' };
+
+  it('in light and dark: same walls, floor and lighting; only the background follows the theme', () => {
+    const light = roomPalette('light', shell);
+    const dark = roomPalette('dark', shell);
+    for (const p of [light, dark]) {
+      expect(p.wall).toBe('#D5D3CD');
+      expect(p.floor).toBe('#AF9171');
+    }
+    expect({ ...dark, background: '' }).toEqual({ ...light, background: '' });
+    expect(light.background).toBe(ROOM_PALETTES.light.background);
+    expect(dark.background).toBe(ROOM_PALETTES.dark.background);
+  });
+
+  it('rooms without a shell keep the #136 grey palettes', () => {
+    expect(roomPalette('dark', null)).toBe(ROOM_PALETTES.dark);
+    expect(roomPalette('light', undefined)).toBe(ROOM_PALETTES.light);
+  });
+});

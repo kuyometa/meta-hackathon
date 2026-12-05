@@ -43,7 +43,7 @@ describe('Simulate (mock API)', () => {
     expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     expect(result.getByText(/^Bookshelf tipped over/)).toBeOnTheScreen();
     expect(result.getAllByText(/^Skateboard fell/).length).toBeGreaterThan(0);
-    expect(result.getByTestId('player')).toHaveTextContent(/:run_earthquake_mj_fc4a8a79e3f9$/);
+    expect(result.getByTestId('player')).toHaveTextContent(/:run_earthquake_mj_467a2d4d31fd$/);
 
     await fireEvent.press(result.getByRole('button', { name: simulateCopy.seeWhatHelps }));
     expect(handed).toHaveLength(1);

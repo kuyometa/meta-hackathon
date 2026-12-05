@@ -180,12 +180,12 @@ describe('MockSafeTwinApi: the demo-v3 room at every slider stop (#155)', () => 
 
   it('Violent: baseline, anchored bookshelf and all fixes replay their recorded runs as cached_run', async () => {
     const base = await api.runModule('earthquake', req.baseline);
-    expect(base.runId).toBe('run_earthquake_mj_fc4a8a79e3f9');
+    expect(base.runId).toBe('run_earthquake_mj_467a2d4d31fd');
     expect(base.source).toBe('cached_run');
     expect(base.engine).toBe('physics_mujoco');
     expect(base.summary.blockedRoutes).toEqual(['door_01']);
     expect((await api.runModule('earthquake', req.anchorBookshelf)).summary.blockedRoutes).toEqual([]);
-    expect((await api.runModule('earthquake', req.fixed)).runId).toBe('run_earthquake_mj_355fb32eb151');
+    expect((await api.runModule('earthquake', req.fixed)).runId).toBe('run_earthquake_mj_6c0c44c436d4');
   });
 
   it('every stop has its own recorded baseline, both fixes and both comparisons', async () => {

@@ -251,7 +251,20 @@ export const ROOM_PALETTES = {
   },
 };
 
-/** Palette for an app colour scheme; anything but 'dark' is light. */
-export function roomPalette(colorScheme) {
-  return colorScheme === 'dark' ? ROOM_PALETTES.dark : ROOM_PALETTES.light;
+/**
+ * Palette for an app colour scheme; anything but 'dark' is light. A room with its own
+ * shell colours (the demo room's real walls and floor, #155) keeps them, and the light
+ * lighting, in both themes: only the background follows the theme.
+ */
+export function roomPalette(colorScheme, shell) {
+  const base = colorScheme === 'dark' ? ROOM_PALETTES.dark : ROOM_PALETTES.light;
+  if (!shell) return base;
+  return {
+    ...ROOM_PALETTES.light,
+    background: base.background,
+    wall: shell.wall,
+    floor: shell.floor,
+    grid: '#5C4A36',
+    gridOpacity: 0.25,
+  };
 }
