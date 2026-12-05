@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/errors';
-import { demoV2 } from '../../api/demoV2';
+import { demoV3 } from '../../api/demoV3';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult, RoomSession, SafetyModuleSummary } from '../../api/types';
@@ -12,11 +12,11 @@ import { errorText, nameOfTwin } from '../agent/agentCopy';
 import { Chip } from '../confirm/Chip';
 import { useSession } from '../../state/session';
 import { useTwin } from '../../state/useTwin';
+import { IntensitySlider } from './IntensitySlider';
 import { LazyPlayer } from './LazyPlayer';
 import { RunResults } from '../results/RunResults';
 import {
   defaultLevel,
-  LEVELS,
   buildRunRequest,
   sortModules,
   trainingNote,
@@ -36,7 +36,7 @@ export const simulateCopy = {
 
 /** The recorded demo run, with its own labels (never relabelled as the user's run). */
 function demoRun(): Promise<ModuleRunResult> {
-  return new MockSafeTwinApi({ latencyMs: 0 }).runModule('earthquake', demoV2.requests.baseline);
+  return new MockSafeTwinApi({ latencyMs: 0 }).runModule('earthquake', demoV3.requests.baseline);
 }
 
 /** Module + scenario → run → results (spec §5 steps 5–6, #91). */
@@ -103,7 +103,7 @@ export function SimulateFlow({
 
   const useDemo = async () => {
     setError(null);
-    show(demoV2.requests.baseline, await demoRun(), true);
+    show(demoV3.requests.baseline, await demoRun(), true);
   };
 
   return (
@@ -137,11 +137,7 @@ export function SimulateFlow({
       <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
         TRAINING SHAKE
       </Text>
-      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Shake strength">
-        {LEVELS.map((l) => (
-          <Chip key={l.key} label={`${l.label} · ${l.g} g`} selected={level === l.key} onPress={() => setLevel(l.key)} />
-        ))}
-      </View>
+      <IntensitySlider value={level} onChange={setLevel} disabled={busy} />
       <Text style={[typography.caption, { color: colors.textMuted }]}>{trainingNote(level)}</Text>
 
       <Pressable

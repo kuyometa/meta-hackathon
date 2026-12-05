@@ -1,33 +1,61 @@
 import { fixtures } from '../../../api/fixtures';
 import { MockSafeTwinApi } from '../../../api/MockSafeTwinApi';
-import { ApiError } from '../../../api/errors';
-import { LEVELS, buildRunRequest, sortModules, trainingNote } from '../scenarios';
+import { demoV3 } from '../../../api/demoV3';
+import { FLOOR_MOTION, LEVELS, buildRunRequest, defaultLevel, levelOf, sortModules, trainingNote } from '../scenarios';
 
 const quake = fixtures.modules.modules.find((m) => m.id === 'earthquake')!;
 
 describe('scenarios', () => {
-  it('labels levels in g and never as a prediction', () => {
-    expect(LEVELS.map((l) => l.g)).toEqual([0.2, 0.5, 0.8]);
-    expect(trainingNote('strong')).toBe(
-      'Training scenario: 0.8 g peak floor acceleration. Not an earthquake prediction.',
+  it('maps the five stops: words, g and scenario id (#155, #153)', () => {
+    expect(LEVELS.map((l) => [l.key, l.words, l.g])).toEqual([
+      ['moderate', 'Moderate', 0.06],
+      ['strong', 'Strong', 0.13],
+      ['very_strong', 'Very strong', 0.25],
+      ['severe', 'Severe', 0.36],
+      ['violent', 'Violent', 0.8],
+    ]);
+    // Violent is the demo room's recorded Strong shake (0.8 g).
+    expect(levelOf('violent').scenarioId).toBe('shake_training_strong_v1');
+    expect(new Set(LEVELS.map((l) => l.scenarioId)).size).toBe(5);
+    expect(defaultLevel('any')).toBe('violent');
+  });
+
+  it('describes a level in words and g: no numerals, magnitude or dashes, never a prediction', () => {
+    expect(trainingNote('violent')).toBe(
+      'Violent shaking, about 0.8 g at floor level. Training scenario, not an earthquake prediction.',
     );
+    for (const l of LEVELS) {
+      expect(trainingNote(l.key)).not.toMatch(/magnitude|[—–]|\b[IVX]+\b/i);
+      expect(l.words).not.toMatch(/\b[IVX]+\b/);
+    }
   });
 
-  it('builds the moderate request equal to the contract fixture', () => {
-    const r = buildRunRequest(quake, 'moderate', fixtures.runRequestMujoco.sessionId);
-    expect(r.scenario?.id).toBe('shake_training_medium_v1');
-    expect(r.scenario?.motion).toEqual(fixtures.runRequestMujoco.scenario?.motion);
-    expect(r.scenario?.groundMotion).toEqual(fixtures.runRequestMujoco.scenario?.groundMotion);
-    expect(r.interventions).toEqual([]);
+  it('Violent sends the demo room\'s recorded request exactly', () => {
+    const base = demoV3.requests.baseline;
+    const r = buildRunRequest(quake, 'violent', base.sessionId, base);
+    expect(r).toEqual({ ...base, interventions: [] });
   });
 
-  it('scales only the floor acceleration per level, same seed', () => {
-    const r = buildRunRequest(quake, 'strong', 'sess_x');
+  it('sets the floor acceleration per level (physics_mujoco motion), same seed, 0.75 Hz, 40°', () => {
+    const r = buildRunRequest(quake, 'very_strong', 'sess_x');
     expect(r.sessionId).toBe('sess_x');
-    expect(r.scenario?.id).toBe('shake_training_strong_v1');
-    expect(r.scenario?.motion?.peakFloorAccelG).toBe(0.8);
-    expect(r.scenario?.motion?.seed).toBe(42);
-    expect(r.scenario?.groundMotion?.amplitudeM).toBe(0.04);
+    expect(r.scenario?.id).toBe('shake_training_mmi7_v1');
+    expect(r.scenario?.label).toBe('Very strong training shake');
+    expect(r.scenario?.motion).toEqual({ ...FLOOR_MOTION, peakFloorAccelG: 0.25 });
+    // The demo room's recorded request has no motion; new levels still get the full floor motion.
+    const demo = buildRunRequest(undefined, 'moderate', demoV3.requests.baseline.sessionId, demoV3.requests.baseline);
+    expect(demo.scenario?.motion).toEqual({ ...FLOOR_MOTION, peakFloorAccelG: 0.06 });
+  });
+
+  it('the demo room sends each stop\'s recorded request exactly, matching levels.json (#155)', () => {
+    const sid = demoV3.sessionId;
+    expect(LEVELS.map((l) => l.scenarioId)).toEqual(demoV3.levels.map((l) => l.scenarioId));
+    for (const l of LEVELS) {
+      const recorded = demoV3.levelFor(l.scenarioId)!.requests.baseline;
+      expect(buildRunRequest(quake, l.key, sid)).toEqual(recorded);
+      // The floor acceleration the recording used is the one the slider shows.
+      expect(recorded.scenario?.motion?.peakFloorAccelG ?? 0.8).toBe(l.g);
+    }
   });
 
   it('puts available modules first', () => {
@@ -35,14 +63,10 @@ describe('scenarios', () => {
     expect(sorted[0].id).toBe('earthquake');
   });
 
-  it('mock: only the recorded scenario has a run; others offer the demo run', async () => {
+  it('mock: the demo room plays its recorded Violent run', async () => {
     const api = new MockSafeTwinApi();
-    const moderate = await api.runModule('earthquake', buildRunRequest(quake, 'moderate', 'sess'));
-    expect(moderate.engine).toBe('physics_mujoco');
-    await expect(api.runModule('earthquake', buildRunRequest(quake, 'light', 'sess'))).rejects.toMatchObject({
-      code: 'demo_run_unavailable',
-      fallbackAvailable: true,
-    });
-    await expect(api.runModule('earthquake', buildRunRequest(quake, 'light', 'sess'))).rejects.toBeInstanceOf(ApiError);
+    const base = demoV3.requests.baseline;
+    const run = await api.runModule('earthquake', buildRunRequest(quake, 'violent', base.sessionId, base));
+    expect(run.engine).toBe('physics_mujoco');
   });
 });

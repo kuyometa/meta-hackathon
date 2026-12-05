@@ -1,8 +1,9 @@
+import { demoV3 } from '../../api/demoV3';
 import { fixtures } from '../../api/fixtures';
 import { HttpSafeTwinApi } from '../../api/HttpSafeTwinApi';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { PosesDocument, RoomAssets } from '../../api/types';
-import { eulerXYZToQuat, viewerPosesFromDocument, viewerRoomFromAssets } from '../fromContracts';
+import { DEMO_ROOM_SHELL, eulerXYZToQuat, viewerPosesFromDocument, viewerRoomFromAssets } from '../fromContracts';
 import { isAllowedViewerNavigation } from '../navigation';
 import { loadDemoRoomScene, spikeScene } from '../scenes';
 
@@ -96,5 +97,15 @@ describe('contract → viewer', () => {
     expect(isAllowedViewerNavigation('blob:http://localhost/123')).toBe(true);
     expect(isAllowedViewerNavigation('https://evil.example/')).toBe(false);
     expect(isAllowedViewerNavigation('http://localhost/other')).toBe(false);
+  });
+});
+
+describe('room shell colours (#155)', () => {
+  it('only the demo room carries its real wall and floor colours', async () => {
+    const build = viewerRoomFromAssets;
+    const demo = build(await new MockSafeTwinApi().getRoomAssets(demoV3.sessionId), () => null);
+    expect(demo.room.shell).toEqual({ wall: '#D5D3CD', floor: '#AF9171' });
+    expect(DEMO_ROOM_SHELL).toEqual(demo.room.shell);
+    expect(build(fixtures.roomAssets, () => null).room.shell).toBeUndefined();
   });
 });

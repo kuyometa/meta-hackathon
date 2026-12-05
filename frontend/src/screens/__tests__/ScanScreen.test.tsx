@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ApiError } from '../../api/errors';
-import { demoV2 } from '../../api/demoV2';
+import { demoV3 } from '../../api/demoV3';
 import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { RoomSession } from '../../api/types';
@@ -77,7 +77,7 @@ describe('Scan (mock API)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('demo room (demo-v2) → steps (no source labels) → boxes become 3D → Check the objects', async () => {
+  it('demo room (demo-v3) → steps (no source labels) → boxes become 3D → Check the objects', async () => {
     const { done } = await setup();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
     const progress = within(await screen.findByTestId('scan-progress'));
@@ -87,14 +87,14 @@ describe('Scan (mock API)', () => {
     // No "Cached" or "Demo" labels in the app (the human, #141).
     expect(progress.queryByText('◐ Cached')).toBeNull();
     expect(progress.queryByText('● Live')).toBeNull();
-    expect(progress.getByText('10 of 10 objects have a 3D model')).toBeOnTheScreen();
+    expect(progress.getByText('9 of 9 objects have a 3D model')).toBeOnTheScreen();
     expect(progress.getByText('◆ Bookshelf')).toBeOnTheScreen();
     expect(progress.getByText('◆ Skateboard')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.check }));
     expect(done).toHaveLength(1);
-    expect(done[0].sessionId).toBe(demoV2.sessionId);
-    expect(done[0].objects).toHaveLength(10);
+    expect(done[0].sessionId).toBe(demoV3.sessionId);
+    expect(done[0].objects).toHaveLength(9);
   });
 
   it('the scan reveal (#129) shows the detected objects and a tap skips it', async () => {
@@ -102,7 +102,7 @@ describe('Scan (mock API)', () => {
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
     const reveal = await screen.findByTestId('scan-reveal');
     expect(within(reveal).getByText(revealCopy.noPhoto)).toBeOnTheScreen();
-    expect(within(reveal).getAllByText(demoV2.room.objects[0].displayName).length).toBeGreaterThan(0);
+    expect(within(reveal).getAllByText(demoV3.room.objects[0].displayName).length).toBeGreaterThan(0);
     await fireEvent.press(reveal);
     expect(screen.queryByTestId('scan-reveal')).toBeNull();
     expect(screen.getByRole('button', { name: scanCopy.check })).toBeOnTheScreen();

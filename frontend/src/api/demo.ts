@@ -1,19 +1,19 @@
-// Which demo room the app uses (#128): demo-v2 everywhere. The older fixtures stay for
+// Which demo room the app uses (#155): demo-v3 everywhere. The older fixtures stay for
 // tests and for sessions that name them explicitly.
 
-import { demoV2 } from './demoV2';
+import { demoV3 } from './demoV3';
 import { fixtures } from './fixtures';
 import type { RoomSession } from './types';
 
-export const DEMO_SESSION_ID = demoV2.sessionId;
+export const DEMO_SESSION_ID = demoV3.sessionId;
 
 export function isDemoSession(sessionId: string | null | undefined): boolean {
   return !sessionId || sessionId === DEMO_SESSION_ID;
 }
 
-/** demo-v2 as the app bundles it: recorded once, so `cached`, never `live`. */
+/** demo-v3 as the app bundles it: recorded once, so `cached`, never `live`. */
 export function demoTwin(): RoomSession {
-  const t = JSON.parse(JSON.stringify(demoV2.room)) as RoomSession;
+  const t = JSON.parse(JSON.stringify(demoV3.room)) as RoomSession;
   t.provenance.pipelineSource = 'cached';
   return t;
 }

@@ -186,9 +186,14 @@ const GRID_CELL_M = 0.5;
 /** The current room's shell materials, recoloured when the theme changes. */
 const roomMaterials = { floor: null, wall: null, grid: null };
 
+/** The app theme and the current room's own shell colours, if any (#155). */
+let colorSchemeNow = 'light';
+let shellNow = null;
+
 /** Applies the light or dark palette to the background, lights and the room shell. */
-function applyPalette(colorScheme) {
-  palette = roomPalette(colorScheme);
+function applyPalette(colorScheme = colorSchemeNow) {
+  colorSchemeNow = colorScheme;
+  palette = roomPalette(colorScheme, shellNow);
   scene.background.set(palette.background);
   scene.environmentIntensity = palette.environment;
   hemisphere.intensity = palette.hemisphere;
@@ -403,6 +408,8 @@ function loadRoom(msg) {
   objects = new Map();
   tracks = new Map();
   markers = [];
+  shellNow = msg.room.shell ?? null;
+  applyPalette();
   floorPositions = null;
   ground = null;
   clock.pause();

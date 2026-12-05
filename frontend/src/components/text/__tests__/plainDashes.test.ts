@@ -1,4 +1,4 @@
-import { demoV2 } from '../../../api/demoV2';
+import { demoV3 } from '../../../api/demoV3';
 import { fixtures } from '../../../api/fixtures';
 import { plainDashes, sourceLine, sourceTitle } from '../plainDashes';
 
@@ -25,7 +25,7 @@ describe('plainDashes (#141)', () => {
   });
 
   it('drops a trailing placeholder note from source titles, offline and from the server fixture', () => {
-    const offline = demoV2.analysis.sources[0];
+    const offline = demoV3.analysisFor(undefined).sources[0];
     const server = fixtures.analysis.sources[0];
     expect(server.title).toMatch(/placeholder/i);
     for (const s of [offline, server]) {

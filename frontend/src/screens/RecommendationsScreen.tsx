@@ -27,7 +27,7 @@ import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../th
 import { useTheme } from '../theme/useTheme';
 import { useSession } from '../state/session';
 import { useTwin } from '../state/useTwin';
-import { demoV2 } from '../api/demoV2';
+import { demoV3 } from '../api/demoV3';
 import { isDemoSession } from '../api/demo';
 import { plainDashes } from '../components/text/plainDashes';
 import { CreditLine, RuleBasedNote } from '../components/text/Credits';
@@ -49,7 +49,7 @@ const MAX_RECS = 3;
 export function Recommendations({
   api,
   twin: givenTwin,
-  request = demoV2.requests.baseline,
+  request = demoV3.requests.baseline,
   run: givenRun,
   onCompare,
 }: {
@@ -129,8 +129,15 @@ export function Recommendations({
   // All fixes at once (#128). The demo room uses its recorded set (the skateboard's new
   // spot included); elsewhere each recommendation's own assumption.
   const allFixes: Intervention[] = isDemoSession(request.sessionId)
-    ? demoV2.requests.fixed.interventions
+    ? demoV3.requests.fixed.interventions
     : shown.map(interventionFor).filter((i): i is Intervention => !!i);
+
+  // In the demo room only the recorded fixes can be compared (#155): the anchored bookshelf,
+  // and all fixes together. Other recommendations offer no "Try this fix".
+  const canTry = (rec: SafetyAnalysis['recommendations'][number]) => {
+    const i = interventionFor(rec);
+    return !!i && (!isDemoSession(request.sessionId) || demoV3.fixOf([i]) !== null);
+  };
 
   const tryFix = async (recId: string) => {
     let interventions: Intervention[];
@@ -183,7 +190,7 @@ export function Recommendations({
           nameOf={nameOf}
           busy={busyRec === rec.id}
           error={recError?.id === rec.id ? plainDashes(recError.text) : null}
-          onTryFix={() => tryFix(rec.id)}
+          onTryFix={canTry(rec) ? () => tryFix(rec.id) : undefined}
           done={storedRun?.runId === run.runId && done.includes(rec.id)}
           onToggleDone={(d) => setDone(rec.id, run.runId, d)}
         />

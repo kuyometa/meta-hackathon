@@ -1,4 +1,4 @@
-// The demo room the app bundles (#128) must equal contracts/fixtures/demo-v2 byte for
+// The demo room the app bundles (#128, #155) must equal contracts/fixtures/demo-v3 byte for
 // byte (`npm run sync:fixtures`), and match its SHA256SUMS. Skipped without contracts/.
 type Fs = {
   existsSync(path: string): boolean;
@@ -11,14 +11,14 @@ const crypto = jest.requireActual<{
 }>('crypto');
 
 const frontend = process.cwd();
-const contracts = `${frontend}/../contracts/fixtures/demo-v2`;
+const contracts = `${frontend}/../contracts/fixtures/demo-v3`;
 const pairs: [string, string, string][] = [
   [`${contracts}/glb`, `${frontend}/assets/demo/meshes`, '.glb'],
-  [contracts, `${frontend}/assets/demo/demo-v2`, '.json'],
+  [contracts, `${frontend}/assets/demo/demo-v3`, '.json'],
 ];
 const sha = (b: Uint8Array) => crypto.createHash('sha256').update(b).digest('hex');
 
-describe('bundled demo room matches contracts/fixtures/demo-v2', () => {
+describe('bundled demo room matches contracts/fixtures/demo-v3', () => {
   const available = fs.existsSync(contracts);
 
   (available ? it : it.skip)('meshes and JSON are byte-identical (report.json not bundled)', () => {
@@ -39,18 +39,19 @@ describe('bundled demo room matches contracts/fixtures/demo-v2', () => {
       const file = name.trim();
       const copy = file.startsWith('glb/')
         ? `${frontend}/assets/demo/meshes/${file.slice(4)}`
-        : `${frontend}/assets/demo/demo-v2/${file}`;
+        : `${frontend}/assets/demo/demo-v3/${file}`;
       if (!fs.existsSync(copy)) continue; // README / report.json are not bundled
       expect(sha(fs.readFileSync(copy))).toBe(hash);
       checked += 1;
     }
-    expect(checked).toBe(22); // 12 JSON + 10 GLB
+    // 57 JSON (twin, levels.json, 15 requests, 15 runs, 10 compares, 15 poses) + 9 GLB.
+    expect(checked).toBe(66);
   });
 
-  it('bundles exactly the 10 demo-v2 GLBs (demo35 dropped), each glTF and ≤ 2 MB', () => {
+  it('bundles exactly the 9 demo-v3 GLBs (no obj_08: the duplicate rug was dropped), each glTF and ≤ 2 MB', () => {
     const dir = `${frontend}/assets/demo/meshes`;
     const glbs = fs.readdirSync(dir).filter((f) => f.endsWith('.glb'));
-    expect(glbs.sort()).toEqual(Array.from({ length: 10 }, (_, i) => `obj_${String(i + 1).padStart(2, '0')}.glb`));
+    expect(glbs.sort()).toEqual(['01', '02', '03', '04', '05', '06', '07', '09', '10'].map((n) => `obj_${n}.glb`));
     for (const f of glbs) {
       const b = fs.readFileSync(`${dir}/${f}`);
       expect(String.fromCharCode(b[0], b[1], b[2], b[3])).toBe('glTF');

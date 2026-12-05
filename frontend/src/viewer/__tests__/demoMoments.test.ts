@@ -1,4 +1,4 @@
-import { demoV2 } from '../../api/demoV2';
+import { demoV3 } from '../../api/demoV3';
 import {
   CAMERA_FOLLOW,
   DOOR_COLOR,
@@ -25,12 +25,12 @@ describe('demo moments: the shake (#129)', () => {
     expect(CAMERA_FOLLOW).toBeLessThan(0.5);
   });
 
-  it('the door turns red at the first path_obstructed on it, from the demo-v2 baseline poses', () => {
-    const poses = viewerPosesFromDocument(demoV2.posesByUrl[demoV2.runs.baseline.playback.keyframesUrl!]);
+  it('the door turns red at the first path_obstructed on it, from the demo-v3 Violent baseline poses', () => {
+    const poses = viewerPosesFromDocument(demoV3.posesByUrl[demoV3.runs.baseline.playback.keyframesUrl!]);
     const first = Math.min(
       ...poses.markers!.filter((m) => m.event === 'path_obstructed' && m.targetId === 'door_01').map((m) => m.timeSec),
     );
-    expect(first).toBeCloseTo(3.584);
+    expect(first).toBeCloseTo(3.64); // the desk slides into the way (#156)
     expect(doorState(poses.markers, 'door_01', first - 0.01)).toBe('clear');
     expect(doorState(poses.markers, 'door_01', first)).toBe('blocked');
     expect(doorState(poses.markers, 'door_02', 5)).toBe('clear');
@@ -38,12 +38,12 @@ describe('demo moments: the shake (#129)', () => {
   });
 
   it('with the bookshelf anchored the door stays green the whole run', () => {
-    const poses = viewerPosesFromDocument(demoV2.posesByUrl[demoV2.runs.anchorBookshelf.playback.keyframesUrl!]);
+    const poses = viewerPosesFromDocument(demoV3.posesByUrl[demoV3.runs.anchorBookshelf.playback.keyframesUrl!]);
     expect(doorState(poses.markers, 'door_01', poses.durationSec)).toBe('clear');
   });
 
   it('the viewer room carries the twin’s doors', () => {
-    const { room } = viewerRoomFromAssets(roomAssetsFromSession(demoV2.room), () => null);
-    expect(room.openings).toEqual([{ id: 'door_01', position: [0.775, 0, 1.2952], widthM: 0.9, heightM: 2 }]);
+    const { room } = viewerRoomFromAssets(roomAssetsFromSession(demoV3.room), () => null);
+    expect(room.openings).toEqual([{ id: 'door_01', position: [1.4987, 0, 1.5038], widthM: 0.9, heightM: 2 }]);
   });
 });

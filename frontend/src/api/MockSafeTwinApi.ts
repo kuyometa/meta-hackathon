@@ -2,7 +2,7 @@
 // Results keep the fixtures' own labels (`demo`, `deterministic_demo`, `cached_run`,
 // `cached`), so every screen shows honest badges in mock mode.
 
-import { demoV2 } from './demoV2';
+import { demoV3 } from './demoV3';
 import { ApiError } from './errors';
 import { fixtures as defaultFixtures, type Fixtures } from './fixtures';
 import { roomAssetsFromSession } from './roomAssets';
@@ -88,15 +88,15 @@ export class MockSafeTwinApi implements SafeTwinApi {
     return clone(value);
   }
 
-  /** The canonical demo room (demo-v2, #128): recorded once, so labelled `cached` here. */
+  /** The demo room (demo-v3, #155): recorded once, so labelled `cached` here. */
   private demoTwin(): RoomSession {
-    const t = clone(demoV2.room);
+    const t = clone(demoV3.room);
     t.provenance.pipelineSource = 'cached';
     return t;
   }
 
   private isDemo(sessionId: SessionId): boolean {
-    return sessionId === demoV2.sessionId;
+    return sessionId === demoV3.sessionId;
   }
 
   async analyzeRoom(input: AnalyzeRoomInput): Promise<RoomAnalysis> {
@@ -208,31 +208,25 @@ export class MockSafeTwinApi implements SafeTwinApi {
     }
   }
 
-  /** demo-v2 has the Strong runs only: baseline, the anchored bookshelf, all fixes. */
-  private demoCheckScenario(input: ModuleRunRequest) {
-    if (input.scenario && input.scenario.id !== demoV2.scenarioId) {
-      throw mockError(
-        'demo_run_unavailable',
-        'The demo room has a recorded run only for the Strong training shake.',
-        422,
-        true,
-      );
+  /**
+   * The demo room is recorded at every slider stop (#155): the level is the request's
+   * scenario id (no scenario: Violent, where the slider opens).
+   */
+  private demoLevel(input: ModuleRunRequest) {
+    const level = demoV3.levelFor(input.scenario?.id ?? demoV3.requests.baseline.scenario!.id);
+    if (!level) {
+      throw mockError('demo_run_unavailable', 'The demo room is recorded at the five slider stops only.', 422, true);
     }
-  }
-
-  private demoFix(interventions: Intervention[]): 'anchorBookshelf' | 'fixed' | null {
-    if (sameInterventions(interventions, demoV2.requests.anchorBookshelf.interventions)) return 'anchorBookshelf';
-    if (sameInterventions(interventions, demoV2.requests.fixed.interventions)) return 'fixed';
-    return null;
+    return level;
   }
 
   async runModule(moduleId: ModuleId, input: ModuleRunRequest): Promise<ModuleRunResult> {
     this.checkModule(moduleId);
     if (this.isDemo(input.sessionId)) {
-      this.demoCheckScenario(input);
-      if (input.interventions.length === 0) return this.respond(replayed(demoV2.runs.baseline));
-      const fix = this.demoFix(input.interventions);
-      if (fix) return this.respond(replayed(demoV2.runs[fix]));
+      const level = this.demoLevel(input);
+      if (input.interventions.length === 0) return this.respond(replayed(level.runs.baseline));
+      const fix = demoV3.fixOf(input.interventions);
+      if (fix) return this.respond(replayed(level.runs[fix]));
       throw mockError(
         'demo_run_unavailable',
         'Demo mode has recorded runs only for the baseline, the anchored bookshelf and all fixes together.',
@@ -254,9 +248,9 @@ export class MockSafeTwinApi implements SafeTwinApi {
   async compare(moduleId: ModuleId, input: ModuleRunRequest): Promise<ComparisonResult> {
     this.checkModule(moduleId);
     if (this.isDemo(input.sessionId)) {
-      this.demoCheckScenario(input);
-      const fix = this.demoFix(input.interventions);
-      if (fix) return this.respond(replayedCompare(demoV2.compares[fix]));
+      const level = this.demoLevel(input);
+      const fix = demoV3.fixOf(input.interventions);
+      if (fix) return this.respond(replayedCompare(level.compares[fix]));
       throw mockError(
         'demo_run_unavailable',
         'Demo mode can compare only the anchored bookshelf, or all fixes together, with the baseline.',
@@ -275,7 +269,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
   }
 
   async getPoses(keyframesUrl: string): Promise<PosesDocument> {
-    const demo = demoV2.posesByUrl[keyframesUrl];
+    const demo = demoV3.posesByUrl[keyframesUrl];
     if (demo) return this.respond(demo);
     // The scanned room's runs have their own engine poses (#98).
     const scanned = this.fx.scannedCompareMujoco;
@@ -303,8 +297,9 @@ export class MockSafeTwinApi implements SafeTwinApi {
   async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {
     this.checkModule(input.moduleId);
     if (this.isDemo(input.sessionId)) {
-      // Labelled demo advice for the demo room until #127's recorded Glimmer analysis.
-      return this.respond({ ...demoV2.analysis, runId: input.runId ?? demoV2.analysis.runId });
+      // Labelled demo advice for the level of the run it explains (#155).
+      const run = demoV3.runById(input.runId) ?? demoV3.runs.baseline;
+      return this.respond({ ...clone(demoV3.analysisFor(run.scenario?.id)), runId: run.runId });
     }
     // The bundled analysis describes the synthetic demo room (TV, dresser); never pair it
     // with the scanned room. Its analysis comes from Glimmer window 4 / the backend (#80).

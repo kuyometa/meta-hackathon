@@ -85,4 +85,9 @@ export interface RoomPalette {
   environment: number;
 }
 export declare const ROOM_PALETTES: { light: RoomPalette; dark: RoomPalette };
-export declare function roomPalette(colorScheme: string | undefined): RoomPalette;
+/** A room's own wall and floor colours (hex), kept in both themes. */
+export interface RoomShell {
+  wall: string;
+  floor: string;
+}
+export declare function roomPalette(colorScheme: string | undefined, shell?: RoomShell | null): RoomPalette;

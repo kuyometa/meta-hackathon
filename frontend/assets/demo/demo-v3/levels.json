@@ -1,0 +1,165 @@
+{
+  "note": "Intensity slider stops for demo-v3 (#153), in order. physics_mujoco drives each with its request's scenario.motion (synthetic_floor, 0.75 Hz, azimuth 40 deg, seed 42). Match runs by scenarioId, not label: the Violent stop is the Strong set (#156), whose request uses the module preset shake_training_strong_v1 with the stored label 'Strong training shake' (the same words as stop VI); show 'Violent' for it.",
+  "levels": [
+    {
+      "stop": 1,
+      "words": "Moderate",
+      "mmi": "V",
+      "peakFloorAccelG": 0.06,
+      "scenarioId": "shake_training_mmi5_v1",
+      "scenarioLabel": "Moderate training shake",
+      "runs": {
+        "baseline": {
+          "request": "earthquake.run-request.mmi5.baseline.json",
+          "run": "earthquake.run.mmi5.baseline.json",
+          "runId": "run_earthquake_mj_2394e5d05b58",
+          "poses": "run_earthquake_mj_2394e5d05b58.poses.json"
+        },
+        "anchor-bookshelf": {
+          "request": "earthquake.run-request.mmi5.anchor-bookshelf.json",
+          "run": "earthquake.run.mmi5.anchor-bookshelf.json",
+          "runId": "run_earthquake_mj_73c123878625",
+          "poses": "run_earthquake_mj_73c123878625.poses.json"
+        },
+        "fixed": {
+          "request": "earthquake.run-request.mmi5.fixed.json",
+          "run": "earthquake.run.mmi5.fixed.json",
+          "runId": "run_earthquake_mj_02d9ce238973",
+          "poses": "run_earthquake_mj_02d9ce238973.poses.json"
+        }
+      },
+      "comparisons": {
+        "anchor-bookshelf": "earthquake.compare.mmi5.anchor-bookshelf.json",
+        "fixed": "earthquake.compare.mmi5.fixed.json"
+      }
+    },
+    {
+      "stop": 2,
+      "words": "Strong",
+      "mmi": "VI",
+      "peakFloorAccelG": 0.13,
+      "scenarioId": "shake_training_mmi6_v1",
+      "scenarioLabel": "Strong training shake",
+      "runs": {
+        "baseline": {
+          "request": "earthquake.run-request.mmi6.baseline.json",
+          "run": "earthquake.run.mmi6.baseline.json",
+          "runId": "run_earthquake_mj_5715a4ab6957",
+          "poses": "run_earthquake_mj_5715a4ab6957.poses.json"
+        },
+        "anchor-bookshelf": {
+          "request": "earthquake.run-request.mmi6.anchor-bookshelf.json",
+          "run": "earthquake.run.mmi6.anchor-bookshelf.json",
+          "runId": "run_earthquake_mj_a9f03611e48f",
+          "poses": "run_earthquake_mj_a9f03611e48f.poses.json"
+        },
+        "fixed": {
+          "request": "earthquake.run-request.mmi6.fixed.json",
+          "run": "earthquake.run.mmi6.fixed.json",
+          "runId": "run_earthquake_mj_56ebd3d65d98",
+          "poses": "run_earthquake_mj_56ebd3d65d98.poses.json"
+        }
+      },
+      "comparisons": {
+        "anchor-bookshelf": "earthquake.compare.mmi6.anchor-bookshelf.json",
+        "fixed": "earthquake.compare.mmi6.fixed.json"
+      }
+    },
+    {
+      "stop": 3,
+      "words": "Very strong",
+      "mmi": "VII",
+      "peakFloorAccelG": 0.25,
+      "scenarioId": "shake_training_mmi7_v1",
+      "scenarioLabel": "Very strong training shake",
+      "runs": {
+        "baseline": {
+          "request": "earthquake.run-request.mmi7.baseline.json",
+          "run": "earthquake.run.mmi7.baseline.json",
+          "runId": "run_earthquake_mj_691427f27668",
+          "poses": "run_earthquake_mj_691427f27668.poses.json"
+        },
+        "anchor-bookshelf": {
+          "request": "earthquake.run-request.mmi7.anchor-bookshelf.json",
+          "run": "earthquake.run.mmi7.anchor-bookshelf.json",
+          "runId": "run_earthquake_mj_8a1caf9a568c",
+          "poses": "run_earthquake_mj_8a1caf9a568c.poses.json"
+        },
+        "fixed": {
+          "request": "earthquake.run-request.mmi7.fixed.json",
+          "run": "earthquake.run.mmi7.fixed.json",
+          "runId": "run_earthquake_mj_5d76d397a833",
+          "poses": "run_earthquake_mj_5d76d397a833.poses.json"
+        }
+      },
+      "comparisons": {
+        "anchor-bookshelf": "earthquake.compare.mmi7.anchor-bookshelf.json",
+        "fixed": "earthquake.compare.mmi7.fixed.json"
+      }
+    },
+    {
+      "stop": 4,
+      "words": "Severe",
+      "mmi": "VIII",
+      "peakFloorAccelG": 0.36,
+      "scenarioId": "shake_training_mmi8_v1",
+      "scenarioLabel": "Severe training shake",
+      "runs": {
+        "baseline": {
+          "request": "earthquake.run-request.mmi8.baseline.json",
+          "run": "earthquake.run.mmi8.baseline.json",
+          "runId": "run_earthquake_mj_6cd5451158ce",
+          "poses": "run_earthquake_mj_6cd5451158ce.poses.json"
+        },
+        "anchor-bookshelf": {
+          "request": "earthquake.run-request.mmi8.anchor-bookshelf.json",
+          "run": "earthquake.run.mmi8.anchor-bookshelf.json",
+          "runId": "run_earthquake_mj_d4d2079e281c",
+          "poses": "run_earthquake_mj_d4d2079e281c.poses.json"
+        },
+        "fixed": {
+          "request": "earthquake.run-request.mmi8.fixed.json",
+          "run": "earthquake.run.mmi8.fixed.json",
+          "runId": "run_earthquake_mj_6154b8528050",
+          "poses": "run_earthquake_mj_6154b8528050.poses.json"
+        }
+      },
+      "comparisons": {
+        "anchor-bookshelf": "earthquake.compare.mmi8.anchor-bookshelf.json",
+        "fixed": "earthquake.compare.mmi8.fixed.json"
+      }
+    },
+    {
+      "stop": 5,
+      "words": "Violent",
+      "mmi": "IX",
+      "peakFloorAccelG": 0.8,
+      "scenarioId": "shake_training_strong_v1",
+      "scenarioLabel": "Strong training shake",
+      "runs": {
+        "baseline": {
+          "request": "earthquake.run-request.strong.baseline.json",
+          "run": "earthquake.run.strong.baseline.json",
+          "runId": "run_earthquake_mj_467a2d4d31fd",
+          "poses": "run_earthquake_mj_467a2d4d31fd.poses.json"
+        },
+        "anchor-bookshelf": {
+          "request": "earthquake.run-request.strong.anchor-bookshelf.json",
+          "run": "earthquake.run.strong.anchor-bookshelf.json",
+          "runId": "run_earthquake_mj_f856fa22d9ea",
+          "poses": "run_earthquake_mj_f856fa22d9ea.poses.json"
+        },
+        "fixed": {
+          "request": "earthquake.run-request.strong.fixed.json",
+          "run": "earthquake.run.strong.fixed.json",
+          "runId": "run_earthquake_mj_6c0c44c436d4",
+          "poses": "run_earthquake_mj_6c0c44c436d4.poses.json"
+        }
+      },
+      "comparisons": {
+        "anchor-bookshelf": "earthquake.compare.strong.anchor-bookshelf.json",
+        "fixed": "earthquake.compare.strong.fixed.json"
+      }
+    }
+  ]
+}

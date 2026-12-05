@@ -12,6 +12,8 @@ export interface ViewerRoom {
   height: number;
   /** Doors, drawn as outlines that turn red when blocked (#129). */
   openings?: ViewerOpening[];
+  /** The room's own wall and floor colours, kept in both themes (the demo room, #155). */
+  shell?: { wall: string; floor: string };
 }
 
 export interface ViewerOpening {
