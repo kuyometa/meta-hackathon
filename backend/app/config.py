@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -80,6 +81,10 @@ class Settings(BaseSettings):
     reconstruct_prompts: list[str] = DEFAULT_RECONSTRUCT_PROMPTS
     # Local GLB store and the reconstruction cache (never committed).
     data_dir: Path = DEFAULT_DATA_DIR
+
+    # The 20:00 fallback rule (ADR-0004): physics_mujoco | physics_shake. Unset -> the
+    # module's own engine. An unavailable engine falls back to physics_shake, labelled.
+    safetwin_engine: Literal["physics_mujoco", "physics_shake"] | None = None
 
     cors_origins: list[str] = DEFAULT_CORS_ORIGINS
     cors_origin_regex: str | None = DEFAULT_CORS_ORIGIN_REGEX

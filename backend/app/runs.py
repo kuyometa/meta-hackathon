@@ -35,11 +35,17 @@ class RunCache:
         self._lock = threading.Lock()
 
     @staticmethod
-    def key(module_id: str, twin: dict[str, Any], request: dict[str, Any]) -> str:
+    def key(
+        module_id: str, twin: dict[str, Any], request: dict[str, Any], engine: str | None = None
+    ) -> str:
         # sessionId and apiVersion do not change the physics; everything else does.
         relevant = {k: v for k, v in request.items() if k not in ("sessionId", "apiVersion")}
         room = {k: v for k, v in twin.items() if k not in ("sessionId", "provenance")}
-        blob = json.dumps([module_id, room, relevant], sort_keys=True, separators=(",", ":"))
+        # The engine is not in the request (SAFETWIN_ENGINE), so it is part of the key: a
+        # physics_shake result is never served for a physics_mujoco run or vice versa.
+        blob = json.dumps(
+            [module_id, engine, room, relevant], sort_keys=True, separators=(",", ":")
+        )
         return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
     def get(self, key: str) -> dict[str, Any] | None:
@@ -59,15 +65,19 @@ class RunCache:
 
 
 def run(
-    cache: RunCache, module_id: str, twin: dict[str, Any], request: dict[str, Any]
+    cache: RunCache,
+    module_id: str,
+    twin: dict[str, Any],
+    request: dict[str, Any],
+    engine: str | None = None,
 ) -> dict[str, Any]:
-    key = RunCache.key(module_id, twin, request)
+    key = RunCache.key(module_id, twin, request, engine)
     hit = cache.get(key)
     if hit is not None:
         if hit.get("source") == "engine":
             hit["source"] = CACHED
         return hit
-    result = simulation.run_module(module_id, twin, request)
+    result = simulation.run_module(module_id, twin, request, engine)
     if result.get("source") == "engine":  # fixtures stay deterministic_demo
         cache.put(key, result)
     return result
@@ -79,14 +89,15 @@ def compare(
     twin: dict[str, Any],
     request: dict[str, Any],
     names: dict[str, str] | None = None,
+    engine: str | None = None,
 ) -> dict[str, Any]:
     if not request.get("interventions"):
         raise ApiError(422, "UNPROCESSABLE", "Choose at least one fix to compare.")
     if not simulation.available():
         return _fixture_compare(module_id, request)
 
-    baseline = run(cache, module_id, twin, {**request, "interventions": []})
-    after = run(cache, module_id, twin, request)
+    baseline = run(cache, module_id, twin, {**request, "interventions": []}, engine)
+    after = run(cache, module_id, twin, request, engine)
     return {
         "apiVersion": "v1",
         "moduleId": module_id,
