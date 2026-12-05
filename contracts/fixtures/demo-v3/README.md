@@ -76,9 +76,9 @@ displacement; checked in the poses' floor track). That is about MMI IX.
 
 | run | interventions | result |
 |---|---|---|
-| `earthquake.run.strong.baseline.json` (`run_earthquake_mj_fc4a8a79e3f9`) | none | **the bookshelf tips (high, verifier agrees)** onto the desk; the skateboard falls from its top (medium); the desk and the office chair (which tips) end up in the exit route (both high). **Blocked: `door_01`** |
-| `earthquake.run.strong.anchor-bookshelf.json` (`run_earthquake_mj_cdec3cdd7666`) | anchor `obj_01` bookshelf | the bookshelf stays up, **door clear**; the skateboard still falls, the wooden and office chairs still tip (medium) |
-| `earthquake.run.strong.fixed.json` (`run_earthquake_mj_355fb32eb151`) | anchor `obj_01` bookshelf; move `obj_10` skateboard to the floor at the foot of the bed; anchor `obj_06` office chair ("lock the castors / put it away") | **door clear**; low events only, **except the wooden chair, which still tips (medium)** |
+| `earthquake.run.strong.baseline.json` (`run_earthquake_mj_467a2d4d31fd`) | none | **the bookshelf tips (high, verifier agrees)** onto the desk; the skateboard falls from its top (medium); the desk and the office chair (which tips) end up in the exit route (both high). **Blocked: `door_01`** |
+| `earthquake.run.strong.anchor-bookshelf.json` (`run_earthquake_mj_f856fa22d9ea`) | anchor `obj_01` bookshelf | the bookshelf stays up, **door clear**; the skateboard still falls, the wooden and office chairs still tip (medium) |
+| `earthquake.run.strong.fixed.json` (`run_earthquake_mj_6c0c44c436d4`) | anchor `obj_01` bookshelf; move `obj_10` skateboard to the floor at the foot of the bed; anchor `obj_06` office chair ("lock the castors / put it away") | **door clear**; low events only, **except the wooden chair, which still tips (medium)** |
 
 - **Verifier (rocking block):** `obj_01` bookshelf **agrees** in all three runs.
 - **Comparisons** (`comparison-result`, built like `POST /modules/earthquake/compare`):

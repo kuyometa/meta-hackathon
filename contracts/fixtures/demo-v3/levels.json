@@ -12,20 +12,20 @@
         "baseline": {
           "request": "earthquake.run-request.mmi5.baseline.json",
           "run": "earthquake.run.mmi5.baseline.json",
-          "runId": "run_earthquake_mj_05b25f1430a9",
-          "poses": "run_earthquake_mj_05b25f1430a9.poses.json"
+          "runId": "run_earthquake_mj_2394e5d05b58",
+          "poses": "run_earthquake_mj_2394e5d05b58.poses.json"
         },
         "anchor-bookshelf": {
           "request": "earthquake.run-request.mmi5.anchor-bookshelf.json",
           "run": "earthquake.run.mmi5.anchor-bookshelf.json",
-          "runId": "run_earthquake_mj_d7175782c2da",
-          "poses": "run_earthquake_mj_d7175782c2da.poses.json"
+          "runId": "run_earthquake_mj_73c123878625",
+          "poses": "run_earthquake_mj_73c123878625.poses.json"
         },
         "fixed": {
           "request": "earthquake.run-request.mmi5.fixed.json",
           "run": "earthquake.run.mmi5.fixed.json",
-          "runId": "run_earthquake_mj_ab7ff18f1f60",
-          "poses": "run_earthquake_mj_ab7ff18f1f60.poses.json"
+          "runId": "run_earthquake_mj_02d9ce238973",
+          "poses": "run_earthquake_mj_02d9ce238973.poses.json"
         }
       },
       "comparisons": {
@@ -44,20 +44,20 @@
         "baseline": {
           "request": "earthquake.run-request.mmi6.baseline.json",
           "run": "earthquake.run.mmi6.baseline.json",
-          "runId": "run_earthquake_mj_2498ac5bdae1",
-          "poses": "run_earthquake_mj_2498ac5bdae1.poses.json"
+          "runId": "run_earthquake_mj_5715a4ab6957",
+          "poses": "run_earthquake_mj_5715a4ab6957.poses.json"
         },
         "anchor-bookshelf": {
           "request": "earthquake.run-request.mmi6.anchor-bookshelf.json",
           "run": "earthquake.run.mmi6.anchor-bookshelf.json",
-          "runId": "run_earthquake_mj_cc99fd9c6c61",
-          "poses": "run_earthquake_mj_cc99fd9c6c61.poses.json"
+          "runId": "run_earthquake_mj_a9f03611e48f",
+          "poses": "run_earthquake_mj_a9f03611e48f.poses.json"
         },
         "fixed": {
           "request": "earthquake.run-request.mmi6.fixed.json",
           "run": "earthquake.run.mmi6.fixed.json",
-          "runId": "run_earthquake_mj_39910c0f9d8c",
-          "poses": "run_earthquake_mj_39910c0f9d8c.poses.json"
+          "runId": "run_earthquake_mj_56ebd3d65d98",
+          "poses": "run_earthquake_mj_56ebd3d65d98.poses.json"
         }
       },
       "comparisons": {
@@ -76,20 +76,20 @@
         "baseline": {
           "request": "earthquake.run-request.mmi7.baseline.json",
           "run": "earthquake.run.mmi7.baseline.json",
-          "runId": "run_earthquake_mj_dc594ab14ed4",
-          "poses": "run_earthquake_mj_dc594ab14ed4.poses.json"
+          "runId": "run_earthquake_mj_691427f27668",
+          "poses": "run_earthquake_mj_691427f27668.poses.json"
         },
         "anchor-bookshelf": {
           "request": "earthquake.run-request.mmi7.anchor-bookshelf.json",
           "run": "earthquake.run.mmi7.anchor-bookshelf.json",
-          "runId": "run_earthquake_mj_2ebe866e01b6",
-          "poses": "run_earthquake_mj_2ebe866e01b6.poses.json"
+          "runId": "run_earthquake_mj_8a1caf9a568c",
+          "poses": "run_earthquake_mj_8a1caf9a568c.poses.json"
         },
         "fixed": {
           "request": "earthquake.run-request.mmi7.fixed.json",
           "run": "earthquake.run.mmi7.fixed.json",
-          "runId": "run_earthquake_mj_19679ec52bea",
-          "poses": "run_earthquake_mj_19679ec52bea.poses.json"
+          "runId": "run_earthquake_mj_5d76d397a833",
+          "poses": "run_earthquake_mj_5d76d397a833.poses.json"
         }
       },
       "comparisons": {
@@ -108,20 +108,20 @@
         "baseline": {
           "request": "earthquake.run-request.mmi8.baseline.json",
           "run": "earthquake.run.mmi8.baseline.json",
-          "runId": "run_earthquake_mj_851731b23ff4",
-          "poses": "run_earthquake_mj_851731b23ff4.poses.json"
+          "runId": "run_earthquake_mj_6cd5451158ce",
+          "poses": "run_earthquake_mj_6cd5451158ce.poses.json"
         },
         "anchor-bookshelf": {
           "request": "earthquake.run-request.mmi8.anchor-bookshelf.json",
           "run": "earthquake.run.mmi8.anchor-bookshelf.json",
-          "runId": "run_earthquake_mj_50e630cc6a6e",
-          "poses": "run_earthquake_mj_50e630cc6a6e.poses.json"
+          "runId": "run_earthquake_mj_d4d2079e281c",
+          "poses": "run_earthquake_mj_d4d2079e281c.poses.json"
         },
         "fixed": {
           "request": "earthquake.run-request.mmi8.fixed.json",
           "run": "earthquake.run.mmi8.fixed.json",
-          "runId": "run_earthquake_mj_64beb358fb2a",
-          "poses": "run_earthquake_mj_64beb358fb2a.poses.json"
+          "runId": "run_earthquake_mj_6154b8528050",
+          "poses": "run_earthquake_mj_6154b8528050.poses.json"
         }
       },
       "comparisons": {
@@ -140,20 +140,20 @@
         "baseline": {
           "request": "earthquake.run-request.strong.baseline.json",
           "run": "earthquake.run.strong.baseline.json",
-          "runId": "run_earthquake_mj_fc4a8a79e3f9",
-          "poses": "run_earthquake_mj_fc4a8a79e3f9.poses.json"
+          "runId": "run_earthquake_mj_467a2d4d31fd",
+          "poses": "run_earthquake_mj_467a2d4d31fd.poses.json"
         },
         "anchor-bookshelf": {
           "request": "earthquake.run-request.strong.anchor-bookshelf.json",
           "run": "earthquake.run.strong.anchor-bookshelf.json",
-          "runId": "run_earthquake_mj_cdec3cdd7666",
-          "poses": "run_earthquake_mj_cdec3cdd7666.poses.json"
+          "runId": "run_earthquake_mj_f856fa22d9ea",
+          "poses": "run_earthquake_mj_f856fa22d9ea.poses.json"
         },
         "fixed": {
           "request": "earthquake.run-request.strong.fixed.json",
           "run": "earthquake.run.strong.fixed.json",
-          "runId": "run_earthquake_mj_355fb32eb151",
-          "poses": "run_earthquake_mj_355fb32eb151.poses.json"
+          "runId": "run_earthquake_mj_6c0c44c436d4",
+          "poses": "run_earthquake_mj_6c0c44c436d4.poses.json"
         }
       },
       "comparisons": {

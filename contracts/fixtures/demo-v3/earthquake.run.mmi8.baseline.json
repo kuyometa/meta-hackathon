@@ -1,5 +1,5 @@
 {
-  "runId": "run_earthquake_mj_851731b23ff4",
+  "runId": "run_earthquake_mj_6cd5451158ce",
   "moduleId": "earthquake",
   "engine": "physics_mujoco",
   "source": "engine",
@@ -74,7 +74,7 @@
     }
   ],
   "playback": {
-    "keyframesUrl": "runs/run_earthquake_mj_851731b23ff4.poses.json",
+    "keyframesUrl": "runs/run_earthquake_mj_6cd5451158ce.poses.json",
     "format": "poses.v2",
     "fps": 60,
     "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"

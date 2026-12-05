@@ -6,7 +6,7 @@
     "seed": 42
   },
   "baseline": {
-    "runId": "run_earthquake_mj_dc594ab14ed4",
+    "runId": "run_earthquake_mj_691427f27668",
     "moduleId": "earthquake",
     "engine": "physics_mujoco",
     "source": "engine",
@@ -57,7 +57,7 @@
       }
     ],
     "playback": {
-      "keyframesUrl": "runs/run_earthquake_mj_dc594ab14ed4.poses.json",
+      "keyframesUrl": "runs/run_earthquake_mj_691427f27668.poses.json",
       "format": "poses.v2",
       "fps": 60,
       "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"
@@ -76,7 +76,7 @@
     }
   },
   "withInterventions": {
-    "runId": "run_earthquake_mj_2ebe866e01b6",
+    "runId": "run_earthquake_mj_8a1caf9a568c",
     "moduleId": "earthquake",
     "engine": "physics_mujoco",
     "source": "engine",
@@ -119,7 +119,7 @@
       }
     ],
     "playback": {
-      "keyframesUrl": "runs/run_earthquake_mj_2ebe866e01b6.poses.json",
+      "keyframesUrl": "runs/run_earthquake_mj_8a1caf9a568c.poses.json",
       "format": "poses.v2",
       "fps": 60,
       "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"

@@ -1,6 +1,6 @@
 {
   "version": "poses.v2",
-  "runId": "run_earthquake_mj_ab7ff18f1f60",
+  "runId": "run_earthquake_mj_02d9ce238973",
   "engine": "physics_mujoco",
   "fps": 60,
   "frameCount": 301,
