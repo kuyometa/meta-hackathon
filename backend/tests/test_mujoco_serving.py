@@ -12,16 +12,18 @@ from jsonschema import Draft202012Validator
 
 from app import simulation
 from app.config import Settings
-from app.contracts import CONTRACTS_DIR, fixture
+from app.contracts import CONTRACTS_DIR, DEMO_ROOM, DEMO_ROOM_DIR, fixture
 from app.main import create_app
 from tests.schema_check import _registry, assert_valid
 
 API = "/api/v1"
-DEMO = "demo-v2/earthquake.run{}.strong.{}"  # the canonical demo room's Strong runs (#127)
+DEMO = DEMO_ROOM + "/earthquake.run{}.{}.{}"  # the demo room's runs per level (#154)
+LEVELS = json.loads((DEMO_ROOM_DIR / "levels.json").read_text("utf-8"))["levels"]
+TAGS = [lv["runs"]["baseline"]["run"].split(".")[2] for lv in LEVELS]  # mmi5 ... strong
 
 
-def demo_request(session_id: str, name: str = "baseline") -> dict:
-    body = fixture(DEMO.format("-request", name))
+def demo_request(session_id: str, name: str = "baseline", tag: str = "strong") -> dict:
+    body = fixture(DEMO.format("-request", tag, name))
     body["sessionId"] = session_id
     return body
 
@@ -74,12 +76,35 @@ def test_unknown_run_poses_are_a_404_envelope(client: TestClient, run_id: str) -
 # --- the scanned demo room's cached engine runs (#98) ------------------------------------------
 
 
-def test_the_demo_room_serves_its_strong_baseline_cached_with_poses(settings: Settings) -> None:
+def test_levels_json_lists_five_stops_in_order() -> None:
+    assert [lv["words"] for lv in LEVELS] == [
+        "Moderate", "Strong", "Very strong", "Severe", "Violent",
+    ]  # fmt: skip
+    assert TAGS == ["mmi5", "mmi6", "mmi7", "mmi8", "strong"]
+
+
+@pytest.mark.parametrize("tag", TAGS)
+@pytest.mark.parametrize("name", ["baseline", "anchor-bookshelf", "fixed"])
+def test_every_level_of_the_demo_room_is_served_cached_with_poses(
+    settings: Settings, tag: str, name: str
+) -> None:
+    client = app_with(settings, "physics_mujoco")
+    body = demo_request(scanned_session(client), name, tag)
+    run = client.post(f"{API}/modules/earthquake/run", json=body).json()
+    assert_valid(run, "module-run-result")
+    expected = fixture(DEMO.format("", tag, name))
+    assert (run["runId"], run["source"]) == (expected["runId"], "cached_run")
+    assert run["events"] == expected["events"]
+    poses = client.get(f"{API}/{run['playback']['keyframesUrl']}")
+    assert poses.status_code == 200 and poses.json()["runId"] == run["runId"]
+
+
+def test_the_demo_room_serves_its_violent_baseline_cached_with_poses(settings: Settings) -> None:
     client = app_with(settings, "physics_mujoco")
     run = client.post(f"{API}/modules/earthquake/run", json=demo_request(scanned_session(client)))
     run = run.json()
     assert_valid(run, "module-run-result")
-    expected = fixture(DEMO.format("", "baseline"))
+    expected = fixture(DEMO.format("", "strong", "baseline"))
     assert (run["runId"], run["engine"], run["source"]) == (
         expected["runId"],
         "physics_mujoco",
@@ -87,7 +112,7 @@ def test_the_demo_room_serves_its_strong_baseline_cached_with_poses(settings: Se
     )
     events = {(e["objectId"], e["event"], e.get("targetId")) for e in run["events"]}
     assert ("obj_01", "tip", None) in events
-    assert ("obj_01", "path_obstructed", "door_01") in events
+    assert any(e[1:] == ("path_obstructed", "door_01") for e in events)  # the desk (#152)
     assert run["summary"]["blockedRoutes"] == ["door_01"]
     poses = client.get(f"{API}/{run['playback']['keyframesUrl']}")
     assert poses.status_code == 200
@@ -95,21 +120,25 @@ def test_the_demo_room_serves_its_strong_baseline_cached_with_poses(settings: Se
     assert_poses(poses.json())
 
 
+@pytest.mark.parametrize("tag", TAGS)
 @pytest.mark.parametrize("name", ["anchor-bookshelf", "fixed"])
-def test_the_demo_room_compares_are_cached_on_both_sides(settings: Settings, name: str) -> None:
+def test_the_demo_room_compares_are_cached_on_both_sides(
+    settings: Settings, tag: str, name: str
+) -> None:
     client = app_with(settings, "physics_mujoco")
-    body = demo_request(scanned_session(client), name)
+    body = demo_request(scanned_session(client), name, tag)
     result = client.post(f"{API}/modules/earthquake/compare", json=body).json()
     assert_valid(result, "comparison-result")
-    expected = fixture(f"demo-v2/earthquake.compare.strong.{name}")
+    expected = fixture(f"{DEMO_ROOM}/earthquake.compare.{tag}.{name}")
     for side in ("baseline", "withInterventions"):
         assert result[side]["runId"] == expected[side]["runId"]
         assert result[side]["source"] == "cached_run"
         url = result[side]["playback"]["keyframesUrl"]
         assert client.get(f"{API}/{url}").status_code == 200
-    assert result["diff"]["blockedRoutesBefore"] == ["door_01"]
-    assert result["diff"]["blockedRoutesAfter"] == []
     assert result["diff"] == expected["diff"]
+    if tag == "strong":
+        assert result["diff"]["blockedRoutesBefore"] == ["door_01"]
+        assert result["diff"]["blockedRoutesAfter"] == []
 
 
 def test_another_engine_setting_never_gets_the_mujoco_demo_runs(
@@ -134,7 +163,7 @@ def test_another_fix_on_the_demo_room_runs_the_engine(
     run = client.post(f"{API}/modules/earthquake/run", json=body).json()
     assert run["source"] != "cached_run"
     assert seen["engine"] == "physics_mujoco"
-    assert len(seen["meshes"]) == 10  # demo-v2's meshes
+    assert len(seen["meshes"]) == 9  # demo-v3's meshes
 
 
 # --- live MuJoCo runs: meshes, hull cache, kept poses (fake library) -----------------------------

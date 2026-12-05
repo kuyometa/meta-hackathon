@@ -6,7 +6,7 @@ Where a run's poses come from, in order:
    cached run still has its poses after a restart;
 2. the simulation library's in-process cache (``safetwin_sim.get_poses``);
 3. the shared fixtures (``contracts/scene/fixtures/**/*.poses.json`` and the demo room's
-   ``contracts/fixtures/demo-v2/*.poses.json``), indexed by their ``runId``, for the
+   ``contracts/fixtures/demo-v3/*.poses.json``), indexed by their ``runId``, for the
    cached demo runs.
 
 Files hold only simulation output (transforms per object), never photos or keys.
@@ -32,7 +32,7 @@ SCENE_FIXTURES = CONTRACTS_DIR / "scene" / "fixtures"
 class PoseStore:
     def __init__(self, directory: Path) -> None:
         self._dir = directory
-        # The demo room's runs keep their poses next to them (demo-v2, #127).
+        # The demo room's runs keep their poses next to them (demo-v3, #154).
         self._fixtures = {**_index(SCENE_FIXTURES), **_index(DEMO_ROOM_DIR)}
 
     def put(self, poses: dict[str, Any]) -> None:

@@ -1,4 +1,4 @@
-"""'Use the demo room' serves the canonical demo room demo-v2 with its real meshes (#127)."""
+"""'Use the demo room' serves the canonical demo room demo-v3 with its real meshes (#154)."""
 
 from __future__ import annotations
 
@@ -20,13 +20,13 @@ def test_use_demo_gives_the_scanned_room(client: TestClient) -> None:
     analysis = use_demo(client)
     assert_valid(analysis, "room-analysis")
     assert analysis["source"] == "demo"
-    assert [o["label"] for o in analysis["objects"]][:3] == ["bookshelf", "desk", "wooden_chair"]
+    assert [o["label"] for o in analysis["objects"]][:3] == ["bookshelf", "bed", "desk"]
 
     twin = client.get(f"{API}/rooms/{analysis['sessionId']}").json()
     assert_valid(twin, "room-session")
     assert twin["provenance"]["pipelineSource"] == "demo"
     assert [o["id"] for o in twin["openings"]] == ["door_01"]
-    assert len(twin["objects"]) == 10
+    assert len(twin["objects"]) == 9
     demo = contracts.fixture(contracts.SCANNED_ROOM)
     assert [o["transform"] for o in twin["objects"]] == [o["transform"] for o in demo["objects"]]
 
@@ -62,7 +62,7 @@ def test_a_photo_still_starts_from_the_boxes_room(client: TestClient) -> None:
 
 
 def test_the_demo_room_keeps_its_own_session_id(client: TestClient) -> None:
-    """The app knows demo-v2's sessionId and then sends the recorded requests (#127)."""
+    """The app knows demo-v3's sessionId and then sends the recorded requests (#127)."""
     demo_id = contracts.fixture(contracts.SCANNED_ROOM)["sessionId"]
     first = use_demo(client)
     assert first["sessionId"] == demo_id

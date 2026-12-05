@@ -20,16 +20,31 @@ FIXTURES_DIR = CONTRACTS_DIR / "fixtures"
 SCHEMAS_DIR = CONTRACTS_DIR / "schemas"
 
 DEMO_SESSION_ID = "sess_demo_01"
-# "Use the demo room" (#127): the canonical demo room demo-v2 (#80, #121), served straight
-# from its folder: the metric twin, its SAM 3D meshes and its Strong runs with their poses.
-DEMO_ROOM_DIR = FIXTURES_DIR / "demo-v2"
-SCANNED_ROOM = "demo-v2/room-session"
+# "Use the demo room" (#127, #154): the canonical demo room demo-v3 (#148, #152), served
+# straight from its folder: the metric twin, its SAM 3D meshes and its runs with their poses
+# at every slider level (#153). demo-v2 stays in the repo, no longer served.
+DEMO_ROOM = "demo-v3"
+DEMO_ROOM_DIR = FIXTURES_DIR / DEMO_ROOM
+SCANNED_ROOM = f"{DEMO_ROOM}/room-session"
 SCANNED_GLB_DIR = DEMO_ROOM_DIR / "glb"
-# The pre-computed physics_mujoco runs: (request, result) fixture names, Strong shake.
-DEMO_RUNS = tuple(
-    (f"demo-v2/earthquake.run-request.strong.{name}", f"demo-v2/earthquake.run.strong.{name}")
-    for name in ("baseline", "anchor-bookshelf", "fixed")
-)
+
+
+def demo_runs() -> list[tuple[str, str]]:
+    """The demo room's pre-computed physics_mujoco runs, as (request, result) fixture names:
+    every level in ``levels.json`` (baseline, anchor-bookshelf, fixed). Empty without it."""
+    index = DEMO_ROOM_DIR / "levels.json"
+    if not index.is_file():
+        return []
+    pairs = []
+    for level in _load(index)["levels"]:
+        for run in level["runs"].values():
+            pairs.append(
+                (
+                    f"{DEMO_ROOM}/{run['request'].removesuffix('.json')}",
+                    f"{DEMO_ROOM}/{run['run'].removesuffix('.json')}",
+                )
+            )
+    return pairs
 
 
 @lru_cache

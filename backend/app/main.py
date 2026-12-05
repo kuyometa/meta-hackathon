@@ -20,7 +20,7 @@ from app.api.v1 import router as v1_router
 from app.assets import AssetStore
 from app.attributes import AttributeModel
 from app.config import Settings, get_settings
-from app.contracts import DEMO_RUNS, DEMO_SESSION_ID, SCANNED_ROOM, fixture, scanned_glbs
+from app.contracts import DEMO_SESSION_ID, SCANNED_ROOM, demo_runs, fixture, scanned_glbs
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
 from app.jobs import JobStore, default_executor
 from app.jobs.reconstruct import FalFactory, Reconstructor
@@ -125,10 +125,11 @@ def create_app(
 
 
 def _seed_scanned_runs(cache: RunCache) -> None:
-    """The demo room's pre-computed runs (demo-v2, #127), served as ``cached_run``.
+    """The demo room's pre-computed runs (demo-v3 at every slider level, #154), served as
+    ``cached_run``.
 
     Keyed exactly as a live run would be: the demo twin (sessionId and provenance are not
-    part of the key), the run's own request (Strong; baseline, anchor-bookshelf, fixed)
+    part of the key), the run's own request (each level; baseline, anchor-bookshelf, fixed)
     and ``physics_mujoco``, the engine that made them. ``/compare`` builds its result from
     these runs, so both comparisons are cached too. Any other request runs the engine.
     Another engine setting never gets them: a "Try this fix" comparison must not mix a
@@ -136,7 +137,7 @@ def _seed_scanned_runs(cache: RunCache) -> None:
     """
     try:
         twin = fixture(SCANNED_ROOM)
-        pairs = [(fixture(req), fixture(res)) for req, res in DEMO_RUNS]
+        pairs = [(fixture(req), fixture(res)) for req, res in demo_runs()]
     except FileNotFoundError:
         return
     for request, result in pairs:
