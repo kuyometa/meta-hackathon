@@ -1,11 +1,18 @@
-# SafeTwin AI — Hackathon Project Specification
+# SafeTwin AI: Hackathon Project Specification
 
-> **Version:** 2.0 · **Updated:** December 5, 2026 · **Event:** Meta × YTU Startup House Student Hackathon 2026  
+> **Version:** 3.0 · **Updated:** December 5, 2026 · **Event:** Meta × YTU Startup House Student Hackathon 2026  
 > **Selected case:** **A2: Health & Wellbeing** (preventive health · injury prevention · social impact)  
-> **Format:** Mobile app — iOS + Android (Expo / React Native)  
-> **Product summary:** An AI-powered home safety platform for injury prevention. The user scans a room with their phone, the app builds a digital twin, and an AI safety agent finds, simulates and helps fix the hazards that cause injuries at home. Earthquake is the first module; child safety, elderly fall prevention, accessibility, fire, flood and workplace safety plug into the same core.  
+> **Format:** Mobile app, iOS + Android (Expo / React Native)  
+> **Pipeline:** **SAM 3.1 → SAM 3D Objects → MuJoCo physics → Muse Glimmer**  
+> **Product summary:** An AI-powered home safety platform for injury prevention. The user photographs a room; SAM 3.1 finds every object, SAM 3D Objects rebuilds each one as a textured 3D model, a real physics engine (MuJoCo) runs the scenario on that twin, an independent check verifies the result, and a Muse Glimmer safety agent explains, recommends and tests fixes. Earthquake is the first module; child safety, elderly fall prevention, accessibility, fire, flood and workplace safety plug into the same core.  
 > **Tagline:** *One scan. Endless scenarios. A safer tomorrow.*  
 > **Related:** [Roadmap](roadmap.md) · [Team & Git Guide](SafeTwin-AI-Team-Guide.md)
+
+> **How this repo applies v3 ([ADR-0004](../adr/0004-spec-v3-mujoco-pipeline.md)).** The product and pipeline below are the plan. Earlier decisions stay in force where this document is less specific:
+> - **Folders and owners:** [ADR-0001](../adr/0001-stack-and-module-ownership.md) and ADR-0004. Paths such as `app/`, `modules/`, `shared/contracts/` and `demo/` below map to `frontend/`, `simulation/modules/`, `contracts/` and `contracts/fixtures/`. Persons A/B/C map to agent roles in ADR-0004.
+> - **Perception and 3D:** [ADR-0003](../adr/0003-whole-room-3d-via-fal.md). The hosted model is **SAM 3 via fal.ai** (labelled `sam3`), plus SAM 3D Objects via fal.ai for the whole room, called only from Computer 1. Where this document says SAM 3.1, read SAM 3 via fal.ai.
+> - **Glimmer:** [ADR-0002](../adr/0002-local-glimmer-and-demo-deployment.md). Self-hosted on Computer 1, reached through `GLIMMER_BASE_URL`; the rule fallback is the default.
+> - **Contracts:** `contracts/` stays canonical. The JSON examples in §7 are targets; each change goes through a `type:contract` PR (protocol §7).
 
 ---
 
@@ -13,28 +20,31 @@
 
 This document collects the product, UX, architecture, AI integration, safety, demo and business decisions the team follows for SafeTwin AI during the hackathon. It is based on the **Student Hackathon Technical Brief**, the **Student Hackathon Rulebook**, the earlier ideation conversations and the platform/module expansion ideas. Model API access, naming and quotas must be verified on the team's own accounts; the interfaces below are the product's internal contract, not a verified provider API schema.
 
-### Key decisions (v2)
+### Key decisions (v3)
 
 | Decision | Choice |
 |---|---|
 | Challenge case | **A2: Health & Wellbeing** |
-| Application format | Native mobile app (iOS + Android) with Expo / React Native; Expo web build only as a backup |
-| Product framing | Preventive health / home injury prevention / social impact — not an education product |
-| Architecture | One shared core (scan → twin → 3D → agent → report) + pluggable **Safety Modules** |
+| Application format | Native mobile app (iOS + Android) with Expo / React Native; 3D view is a three.js page inside `react-native-webview`; Expo web build only as a backup |
+| Product framing | Preventive health / home injury prevention / social impact, not an education product |
+| Pipeline | **SAM 3.1** (masks) → **SAM 3D Objects** (textured mesh + layout per object) → Glimmer attribute estimation + user confirmation → physics prep (metric scaling, CoACD collision hulls, mass/inertia) → **MuJoCo** (realistic rigid-body physics, shake table) → independent verifier → **Glimmer** agent |
+| Architecture | One shared core (photo → twin → physics → agent → report) + pluggable **Safety Modules** |
 | Hackathon modules | **Earthquake** (P0) and **Child Safety** (P1, first stretch goal) |
-| Core AI | Muse Glimmer as a tool-calling safety agent; SAM 3.1 perception; SAM 3D Objects for hero assets |
+| Core AI | SAM 3.1 perception; SAM 3D Objects for every relevant object (required, cached for the demo room); Muse Glimmer for structured attribute estimation and as a tool-calling safety agent |
+| Physics | MuJoCo on the backend; seeded, repeatable; results played back on the phone with the SAM 3D meshes |
+| Verification | Analytic rocking-block model (Housner) + mass sensitivity must agree with MuJoCo, else the finding is labelled **uncertain** |
 
 ### One-sentence product promise
 
-**SafeTwin AI lets people scan their own living space once, see which objects and layouts could injure them or their family in different scenarios, fix the most important risks and verify the difference — all on their phone.**
+**SafeTwin AI lets people photograph their own living space once, see their own furniture fall in realistic simulated scenarios, fix the most important risks and verify the difference, all on their phone.**
 
 ### Product principles
 
 1. **Prevention, not diagnosis or certification.** SafeTwin AI is an awareness and prevention tool. It is not a medical device, a structural engineering assessment, a professional safety inspection or an earthquake prediction.
-2. **Real space, verifiable digital twin.** Estimates from the photo are confirmed by the user; unknown dimensions, anchoring and materials are never shown as known.
+2. **Real space, verifiable digital twin.** Geometry comes from SAM 3D; real sizes, mass and contents are estimated by Glimmer and confirmed by the user; unknown dimensions, anchoring and materials are never shown as known.
 3. **One core, many modules.** Every hazard type is a module on top of the same twin, viewer and agent. Adding a hazard must not require rewriting the app.
 4. **Narrow, polished MVP; broad platform vision.** The demo completes one room with earthquake (and, if time allows, child safety) end-to-end. Other modules are roadmap.
-5. **AI at the center of the workflow.** Glimmer reasons over the twin and simulation results, calls safe tools and produces structured, sourced recommendations. AI does not replace deterministic geometry, physics or rule checks.
+5. **AI at the center of the workflow, physics as the referee.** Meta models build the twin and Glimmer reasons over it, calls safe tools and produces structured, sourced recommendations. Outcomes come from the physics engine and are checked by an independent model; AI never invents a simulation result.
 6. **Honesty in the live demo.** Live model calls, cached output, demo data and rule-based fallback are always labelled.
 7. **Action-oriented.** The user doesn't just see a hazard: they pick a fix, re-run the same scenario and track what they've completed.
 
@@ -44,11 +54,11 @@ This document collects the product, UX, architecture, AI integration, safety, de
 
 ### Case selection
 
-**A2: Health & Wellbeing** — "applications for preventive health, patient tracking, healthy living and mental health." SafeTwin AI targets **preventive health** through home injury prevention for vulnerable groups (children, older adults, people with mobility needs) and disaster-related injuries. The cover slide must state: **A2: Health & Wellbeing**.
+**A2: Health & Wellbeing**: "applications for preventive health, patient tracking, healthy living and mental health." SafeTwin AI targets **preventive health** through home injury prevention for vulnerable groups (children, older adults, people with mobility needs) and disaster-related injuries. The cover slide must state: **A2: Health & Wellbeing**.
 
 ### Application format
 
-The deliverable is a working **mobile app** (iOS and/or Android — both accepted by the brief). The demo runs on a real phone, mirrored to the projector. A simple website, landing page or presentation alone is not accepted. The user must be able to scan/upload or open the demo room, confirm the twin, run a module, see results and apply a fix.
+The deliverable is a working **mobile app** (iOS and/or Android, both accepted by the brief). The demo runs on a real phone, mirrored to the projector. A simple website, landing page or presentation alone is not accepted. The user must be able to photograph/upload or open the demo room, confirm the objects, run a module, see results and apply a fix.
 
 ### Schedule and submission
 
@@ -64,8 +74,8 @@ The deliverable is a working **mobile app** (iOS and/or Android — both accepte
 
 | Evaluation area | Visible evidence in SafeTwin AI |
 |---|---|
-| Technical execution & working demo | Stable on-device flow: scan → twin → simulate → recommend → fix → compare |
-| Depth of model use | Glimmer tool calling + structured output + retrieval from a verified source library; SAM 3.1 detection; SAM 3D asset |
+| Technical execution & working demo | Stable on-device flow: photo → SAM 3D twin → MuJoCo run → verify → recommend → fix → compare |
+| Depth of model use | SAM 3.1 masks feed SAM 3D Objects for every relevant object; Glimmer structured output (sizes, mass, contents) + tool calling (runs physics, applies fixes, compares) + retrieval from a verified source library |
 | Case fit & problem understanding | Preventive health: injuries from furniture, home accidents for children and older adults |
 | Impact & business case | Social impact for vulnerable groups; B2C + caregivers + institutions + insurers; module-based expansion |
 | UX & design | Mobile-first flow, clear 3D hazard markers, explicit uncertainty, accessible controls |
@@ -107,41 +117,47 @@ SafeTwin AI turns the user's own room into a personalized prevention scenario: *
 
 ### Success criteria (hackathon demo)
 
-- The full flow completes on a phone **without external services** (demo room + fallback).
-- The user can confirm/edit detected objects in the twin.
-- At least one seeded earthquake scenario runs in the on-device 3D view.
+- The demo room twin is built from **SAM 3.1 masks and SAM 3D meshes** (cached for the demo; one object live if latency allows).
+- The user can confirm/edit Glimmer's estimates (size, mass, contents) for each object.
+- At least one seeded MuJoCo earthquake scenario plays back on the phone with the SAM 3D meshes.
+- Every tip/fall finding carries a verification status (`agree` / `uncertain`).
 - At least two actionable, sourced recommendations; user can mark them done.
-- At least one before/after comparison under identical conditions.
-- **Stretch:** the same twin runs the Child Safety module with a different profile — proving the module system.
+- At least one before/after comparison under identical conditions (same scenario, same seed).
+- The full flow completes on a phone **without external services** (cached meshes, cached runs, rule fallback).
+- **Stretch:** the same twin runs the Child Safety module with a different profile, proving the module system.
 - Model usage, fallback source and simulation limits are visible in the app.
 
 ---
 
 ## 4. Scope and priorities
 
-### P0 — Mandatory for the demo
+### P0: Mandatory for the demo
 
 1. Mobile app with the core flow; demo room available offline.
-2. Camera capture / gallery upload (optional) and a bundled demo room.
-3. Object detection: SAM 3 via fal.ai (live from Computer 1, cached for the demo room), or a clearly labelled editable fixture (ADR-0003).
-4. Twin editor: user confirms/edits objects, positions and dimensions.
-5. On-device 3D scene of the **whole room**: one SAM 3D GLB per object via fal.ai, a box per object as fallback, each with a source label (ADR-0003).
-6. **Module system:** module hub + generic `SafetyModule` contract; earthquake runs through it (not hard-coded).
-7. **Earthquake module:** seeded synthetic shake; events `wobble / slide / tip / fall / path_obstructed`.
-8. Glimmer safety agent: tool calling + schema-validated analysis; rule-based fallback.
-9. Recommendations with rationale, uncertainty, source and "mark as done".
-10. Before/after comparison with the same scenario and seed.
-11. Safety boundary, uncertainty, privacy note and source badges.
+2. Camera capture / gallery upload and a bundled demo room.
+3. **Perception:** SAM 3.1 text-prompted masks per object (live, or cached for the demo photo).
+4. **Reconstruction:** SAM 3D Objects mesh + texture + layout for every relevant object (cached for the demo room; `primitive_fallback` only if SAM 3D fails for an object, clearly labelled).
+5. **Attribute estimation:** Glimmer structured output per object (type, real dimensions, material, estimated mass, contents, visible anchoring); confirmation screen where the user accepts or edits.
+6. **Physics prep:** metric scaling of meshes, CoACD collision hulls, mass and inertia, floor/walls/door, one MJCF scene.
+7. **Earthquake module on MuJoCo:** shake-table scenarios (seeded); events `wobble / slide / tip / fall / collide / path_obstructed / on_bed`.
+8. **Verifier:** analytic rocking-block check + ±20% mass sensitivity per tall object → `agree / uncertain`.
+9. **Playback:** SAM 3D glTF meshes + MuJoCo pose keyframes rendered in the phone's 3D view (three.js in WebView).
+10. **Module system:** module hub + generic `SafetyModule` contract; earthquake runs through it (not hard-coded).
+11. Glimmer safety agent: tool calling (run, verify, intervene, compare) + schema-validated analysis; rule-based fallback.
+12. Recommendations with rationale, uncertainty, source and "mark as done".
+13. Before/after comparison with the same scenario and seed.
+14. Safety boundary, uncertainty, privacy note, source and verification badges.
 
-### P1 — If time allows (in this order)
+### P1: If time allows (in this order)
 
-1. **Child Safety module** (profile: child age → reach height, sharp edges, sockets, tip-over, small objects, open windows) using the `static_rules` engine.
-2. Elderly / Fall Prevention module (rugs, cables, narrow passages, reach) — same engine.
-3. Chain reaction view (tip-over → blocked exit → harder evacuation).
-4. Drag-to-move objects in the 3D view.
-5. Shareable session report without personal images.
+1. **Child Safety module** (profile: child age → reach height, sharp edges, sockets, tip-over, small objects, open windows) using the `static_rules` engine on the same twin.
+2. Live SAM 3D for one new object on stage (cached room stays the backup).
+3. Recorded ground motion from AFAD TADAS (e.g. February 6, 2023) as a scenario, labelled as a ground record, not floor motion.
+4. Elderly / Fall Prevention module (rugs, cables, narrow passages, reach), same engine.
+5. Chain reaction view (tip-over → hits another object → blocked exit), from MuJoCo contacts.
+6. Shareable session report without personal images.
 
-### P2 / P3 — Post-hackathon (see roadmap)
+### P2 / P3: Post-hackathon (see roadmap)
 
 AI Room Optimizer · AI Scenario Generator (natural language) · AI Safety Instructor (adaptive, game-like) · Accessibility (wheelchair) · Fire (smoke/visibility training) · Flood (water level, visual) · Workplace safety · Re-scan verification of visible fixes · Institution dashboards.
 
@@ -163,14 +179,14 @@ AI Room Optimizer · AI Scenario Generator (natural language) · AI Safety Instr
 
 ```text
 Home
-  → Scan room (camera) / pick from gallery / open demo room
-  → Detection & 3D build (live / cached / demo badge)
-  → Twin editor: confirm objects, positions, dimension confidence
+  → Photo of the room (camera) / pick from gallery / open demo room
+  → SAM 3.1 outlines objects → SAM 3D builds each object in 3D (live / cached / demo badge)
+  → Confirm objects: Glimmer's size, mass and contents estimates; edit or accept
   → Module hub: Earthquake · Child Safety · (locked: Elderly, Accessibility, Fire, Flood, Workplace)
-  → Module profile (e.g. scenario intensity, child age)
-  → Run analysis / simulation in the 3D view
-  → Findings: simulation observations + AI recommendations
-  → Apply a fix → re-run same scenario → compare
+  → Module profile (e.g. scenario, floor number, child age)
+  → Run: MuJoCo simulation played back in the 3D view
+  → Findings: simulation observations + verification badges + AI recommendations
+  → Apply a fix → re-run same scenario and seed → compare
   → Safety report & completed actions
 ```
 
@@ -183,24 +199,27 @@ Bottom tab bar: **Home · Scan · Simulate · Agent · Reports**.
 - Primary CTA **Scan a room**; secondary **Try the demo room**.
 - Recent rooms and progress (completed fixes).
 
-#### 5.2 Scan
-- Camera capture with framing tips; gallery upload; demo room.
+#### 5.2 Photo
+- Camera capture with framing tips (whole room, furniture fully visible, good light); gallery upload; demo room.
 - Before upload: clear notice of what is sent to which model provider and that photos are not stored by default.
-- Progress steps (detection → masks → 3D) and source badge `live / cached / demo / fallback`.
+- Progress steps shown visually: SAM 3.1 masks appear on the photo → each object turns into its SAM 3D model one by one. Source badge `live / cached / demo / fallback`.
 - On failure: friendly message + "Retry" + "Continue with demo room". No stack traces.
 
-#### 5.3 Twin editor
-- Detected objects list + overlay on the photo: label, category, confidence.
-- Rename, remove, add, reposition; set approximate room size or a reference length.
-- Unknowns (anchored? material? exact size?) shown explicitly as unknown.
+#### 5.3 Confirm objects
+- One card per object: SAM 3D thumbnail, label, Glimmer's estimates (height, width, depth, material, mass, contents such as "top shelves full"), confidence.
+- Edit any value; rename, remove, add; set a reference length (e.g. door height) if sizes look off.
+- Unknowns (anchored? hidden contents? exact size?) shown explicitly as unknown.
+- These confirmed values scale the SAM 3D meshes and set mass for the physics.
 
 #### 5.4 Module hub
 - Cards per module with status: **Available**, **Beta**, **Coming soon**.
 - Each module shows what it checks and what it does not.
 
 #### 5.5 Simulation / analysis view
-- On-device 3D room: orbit, pinch-zoom, tap an object for details.
-- Earthquake: scenario selector ("Light / Moderate / Strong training shake" — not magnitudes), play / pause / replay, reduced-motion option.
+- 3D room with the user's own SAM 3D objects (three.js in WebView): orbit, pinch-zoom, tap an object for details.
+- Earthquake: scenario selector ("Light / Moderate / Strong training shake", labelled as floor acceleration in g, not magnitudes; optional recorded AFAD ground motion), play / pause / replay / slow motion, reduced-motion option.
+- Physics panel: floor acceleration over time and each tall object's tilt against its tipping limit, with the verification badge.
+- Exit path drawn on the floor; turns red when a fallen object blocks it. Footprints of fallen objects highlighted.
 - Child Safety: profile input (age), hazard markers on reachable/sharp/unstable objects; no physics needed.
 - Only show events the engine actually computed.
 
@@ -224,25 +243,27 @@ Bottom tab bar: **Home · Scan · Simulate · Agent · Reports**.
 | Layer | Choice | Responsibility |
 |---|---|---|
 | Mobile app | Expo + React Native + TypeScript | Screens, navigation, camera, state |
-| 3D view | `@react-three/fiber/native` + `expo-gl` (Three.js) | Room, objects, hazard markers, playback |
-| Physics | Backend-computed events + on-device keyframed playback; on-device physics (e.g. cannon-es) only if the spike is stable | Repeatable shake results |
-| API | Python FastAPI (or Node) | Keys, model adapters, module loader, validation |
-| AI orchestration | Muse Glimmer, **self-hosted** from open weights on Computer 1's GPU, behind a provider adapter (ADR-0002) | Tool calling, structured safety analysis |
-| Perception | SAM 3 via fal.ai adapter (ADR-0003) | Object detection & masks |
-| 3D assets | SAM 3D Objects via fal.ai adapter (ADR-0003) | Approximate per-object meshes for the whole room |
-| Data | In-memory/session store for MVP; Supabase/Postgres later | Rooms, sessions, fixes, reports |
-| Deployment | Backend + local Glimmer server on Computer 1; dev/preview build on the demo phone over the same Wi-Fi or a hotspot; bundled demo room as offline backup (ADR-0002) | Live demo |
+| 3D view | three.js page inside `react-native-webview` (GLTFLoader) | SAM 3D meshes, hazard markers, exit path, pose playback |
+| Perception | SAM 3 via fal.ai adapter (ADR-0003; this plan calls it SAM 3.1) | Text-prompted masks, boxes, scores per object |
+| 3D reconstruction | SAM 3D Objects via fal.ai adapter (ADR-0003); no hosted Meta endpoint and no local GPU large enough | Textured mesh + layout per masked object, exported as glTF |
+| Physics prep | trimesh + CoACD | Metric scaling, collision hulls, volume, mass and inertia |
+| Physics engine | MuJoCo (Python bindings) | Shake-table simulation, contacts, anchoring as weld constraints, pose export |
+| Verifier | Analytic rocking-block model (NumPy) | Independent tip/no-tip check + mass sensitivity |
+| API | Python FastAPI | Keys, model adapters, module loader, validation, job queue for SAM 3D |
+| AI orchestration | Muse Glimmer, **self-hosted** from open weights on Computer 1's GPU, behind a provider adapter (ADR-0002) | Structured attribute estimation, tool calling, structured safety analysis |
+| Data | In-memory/session store + file cache for meshes and runs; Supabase/Postgres later | Rooms, meshes, runs, fixes, reports |
+| Deployment | Backend, MuJoCo and the local Glimmer server on Computer 1; fal.ai calls from Computer 1; dev/preview build on the demo phone over the same Wi-Fi or a hotspot; bundled demo room as offline backup (ADR-0002, ADR-0003) | Live demo |
 
-> Validate the **mobile 3D path on a real device** and **model access** in the first hours. No critical path may depend on an unreachable service.
+> Validate **SAM 3D access and time per object**, **MuJoCo shake-table behaviour** and **glTF playback on the real phone** in the first hours. No critical path may depend on an unreachable service: every demo mesh and run is cached.
 
 ### Component diagram
 
 ```mermaid
 flowchart TB
   subgraph App[Mobile App - Expo / React Native]
-    SCAN[Scan & Upload] --> TWIN[Twin Editor]
-    TWIN --> HUB[Module Hub]
-    HUB --> VIEW[3D View + Playback]
+    SCAN[Photo & Upload] --> CONF[Confirm Objects]
+    CONF --> HUB[Module Hub]
+    HUB --> VIEW[3D View: three.js in WebView, glTF + pose playback]
     VIEW --> FIND[Findings, Fixes & Report]
     AGUI[Agent Chat]
   end
@@ -250,14 +271,17 @@ flowchart TB
   subgraph Core[Backend Core]
     API[SafeTwin API v1]
     PERC[SAM 3.1 Adapter]
-    REC3D[SAM 3D Adapter]
+    REC3D[SAM 3D Objects Adapter]
+    ATTR[Glimmer Attribute Estimator]
+    PREP[Physics Prep: scaling, CoACD, mass/inertia, MJCF]
     TWINSVC[Twin Service]
     LOADER[Module Loader]
-    ENG[Engines: physics_shake, static_rules, ...]
+    ENG[Engines: physics_mujoco, static_rules, ...]
+    VER[Verifier: rocking-block + mass sensitivity]
     AGENT[Agent Runtime: Glimmer + tools]
     FB[Rule-based Fallback]
     SRC[Verified Source Library]
-    STORE[Session Store]
+    STORE[Session Store + mesh/run cache]
   end
 
   subgraph Modules[Safety Modules]
@@ -267,25 +291,31 @@ flowchart TB
   end
 
   App <--> API
-  API --> PERC & REC3D & TWINSVC & LOADER & AGENT & STORE
+  API --> PERC --> REC3D --> PREP
+  PERC --> ATTR --> PREP
+  PREP --> TWINSVC
+  API --> LOADER & AGENT & STORE
   LOADER --> Modules
   Modules --> ENG
-  AGENT --> ENG & SRC & FB
+  ENG --> VER
+  AGENT --> ENG & VER & SRC & FB
 ```
 
 ### Module boundaries
 
-- **App:** knows nothing about providers, keys or prompts; talks only to API v1. Renders any module's results through shared components.
-- **Model adapters:** convert provider formats into SafeTwin schemas; own timeouts, retries and fallback.
+- **App:** knows nothing about providers, keys or prompts; talks only to API v1. Renders any module's results through shared components; the 3D view only loads glTF meshes and pose keyframes.
+- **Model adapters (SAM 3.1, SAM 3D, Glimmer):** convert provider formats into SafeTwin schemas; own timeouts, retries, caching and fallback.
+- **Physics prep:** the only place where SAM 3D meshes become physical bodies (scale, collision hulls, mass, inertia). Uses only user-confirmed sizes and masses.
 - **Twin service:** single source of truth for `Room` and `Object[]`; every module reads from it.
 - **Module loader:** discovers module definitions, validates them, exposes them to the app and agent.
 - **Engines:** deterministic and seeded. Modules choose an engine; engines never call AI.
+- **Verifier:** independent of MuJoCo; can downgrade an engine finding to `uncertain`, never upgrade it.
 - **Agent runtime:** one runtime for all modules; each module supplies its prompt, tool subset and allowed sources. Glimmer cannot invent events or silently change geometry.
-- **Fallback:** fixtures and rule results use the same schemas, marked by `source`.
+- **Fallback:** cached meshes, cached runs, fixtures and rule results use the same schemas, marked by `source`.
 
 ### 6.1 Safety Module contract
 
-A new hazard type = a new folder in `modules/`, not a new app.
+A new hazard type = a new folder in `modules/` (in this repo: `simulation/modules/`), not a new app.
 
 ```ts
 interface SafetyModule {
@@ -295,8 +325,9 @@ interface SafetyModule {
   status: "available" | "beta" | "coming_soon";
   profileInputs: ProfileField[];      // e.g. { key: "childAgeYears", type: "number", min: 0, max: 12 }
   hazardRules: HazardRule[];          // deterministic checks on the twin
-  engine: "physics_shake" | "static_rules" | "reach_and_path" | "smoke_visibility" | "water_level";
-  scenarios?: ScenarioPreset[];       // seeded, repeatable
+  engine: "physics_mujoco" | "static_rules" | "reach_and_path" | "smoke_visibility" | "water_level";
+  scenarios?: ScenarioPreset[];       // seeded, repeatable ground-motion profiles
+  verifier?: "rocking_block";         // independent check that can mark a finding uncertain
   interventions: InterventionType[];  // allowed fixes for this module
   agent: {
     promptId: string;
@@ -309,8 +340,8 @@ interface SafetyModule {
 ```
 
 **Scalability rules**
-- Modules never touch perception, the twin schema or the 3D viewer.
-- All modules return `ModuleRunResult` and `SafetyAnalysis` — reports, comparisons and UI work automatically.
+- Modules never touch perception, reconstruction, the twin schema or the 3D viewer.
+- All modules return `ModuleRunResult` and `SafetyAnalysis`, so reports, comparisons and UI work automatically.
 - Cross-module features (chain reactions, Room Optimizer, Scenario Generator, Safety Instructor) live in the agent runtime, not inside modules.
 - New engines are added only when a module truly needs new behaviour (fire, flood); child, elderly and accessibility reuse `static_rules` / `reach_and_path`.
 
@@ -318,13 +349,13 @@ interface SafetyModule {
 
 | Module | Engine | Profile inputs | Example rules / events | Status |
 |---|---|---|---|---|
-| `earthquake` | `physics_shake` | scenario intensity | tip, fall, slide, path_obstructed | P0 |
+| `earthquake` | `physics_mujoco` + `rocking_block` verifier | scenario, floor number | tip, fall, slide, collide, on_bed, path_obstructed | P0 |
 | `child_safety` | `static_rules` | child age | within reach + sharp edge, reachable socket, unstable TV, small objects, open window | P1 |
 | `elderly` | `static_rules` | mobility aid, vision | rug/cable trip hazards, narrow passage, high shelf reach | P1 |
 | `accessibility` | `reach_and_path` | wheelchair width, turning radius | door clearance, turning space, path width | P2 |
 | `fire` | `smoke_visibility` | occupants, location of fire | exit visibility, blocked route, evacuation decisions | P2 |
 | `flood` | `water_level` | water height | electronics/valuables below level, blocked access | P3 |
-| `workplace` | `static_rules` + `physics_shake` | site type | falling materials, blocked aisles | P3 |
+| `workplace` | `static_rules` + `physics_mujoco` | site type | falling materials, blocked aisles | P3 |
 
 ---
 
@@ -343,15 +374,21 @@ All services share a `sessionId`. Dimensions are in meters; `confidence` is an o
   "source": "sam31|user|demo",
   "confidence": 0.82,
   "bbox2d": { "x": 0.12, "y": 0.18, "width": 0.22, "height": 0.61 },
+  "mask": { "rle": "...", "score": 0.91, "source": "sam31" },
   "transform": { "position": [1.2, 0.0, -0.4], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
-  "dimensionsM": { "width": 0.8, "height": 1.9, "depth": 0.3, "source": "user_estimate", "confidence": 0.4 },
-  "physics": { "massKg": null, "anchored": "unknown", "mobility": "static" },
-  "attributes": { "sharpEdges": "unknown", "electrical": false, "heightFromFloorM": 0.0 },
-  "asset": { "kind": "primitive|glb|sam3d", "url": null }
+  "dimensionsM": { "width": 0.8, "height": 1.9, "depth": 0.3, "source": "glimmer_estimate|user_confirmed", "confidence": 0.6 },
+  "mesh": { "kind": "sam3d|sam3d_cached|primitive_fallback", "url": "demo/meshes/obj_01.glb", "metricScale": 1.37, "triangles": 18000 },
+  "collision": { "method": "coacd", "hulls": 6, "url": "demo/meshes/obj_01_hulls.json" },
+  "physics": {
+    "massKg": 45, "massSource": "glimmer_estimate|user_confirmed", "massUncertainty": 0.2,
+    "comHeightM": 1.05, "contents": "books, full", "inertiaFrom": "mesh_volume",
+    "friction": 0.4, "anchored": "unknown", "mobility": "free"
+  },
+  "attributes": { "sharpEdges": "unknown", "electrical": false, "heightFromFloorM": 0.0, "material": "particle_board" }
 }
 ```
 
-`anchored` is `yes|no|unknown` (default `unknown`). `attributes` is an open map that modules can read (e.g. `sharpEdges`, `electrical`); unknown values stay `unknown`.
+`anchored` is `yes|no|unknown` (default `unknown`; treated as not anchored in simulation and shown as an assumption). `metricScale` is the factor that brings the SAM 3D mesh to the user-confirmed size. `attributes` is an open map that modules can read (e.g. `sharpEdges`, `electrical`); unknown values stay `unknown`.
 
 ### 7.2 Room session
 
@@ -375,9 +412,10 @@ All services share a `sessionId`. Dimensions are in meters; `confidence` is an o
 
 | Method & path | Purpose |
 |---|---|
-| `POST /api/v1/rooms/analyze` | Image → objects (SAM 3.1 or fixture) |
-| `PUT /api/v1/rooms/{sessionId}` | Save user-confirmed twin |
-| `POST /api/v1/objects/{objectId}/asset` | SAM 3D asset or primitive fallback |
+| `POST /api/v1/rooms/analyze` | Image → SAM 3.1 masks + Glimmer attribute estimates per object (or fixture) |
+| `POST /api/v1/rooms/{sessionId}/reconstruct` | SAM 3D Objects mesh + layout per object (async job; cached for the demo room) |
+| `PUT /api/v1/rooms/{sessionId}` | Save user-confirmed sizes, masses, contents → physics prep (scaling, CoACD, MJCF) |
+| `GET /api/v1/rooms/{sessionId}/assets` | glTF meshes + scene layout for the 3D view |
 | `GET /api/v1/modules` | List modules with status and profile inputs |
 | `POST /api/v1/modules/{moduleId}/run` | Run a module on the twin with a profile/scenario |
 | `POST /api/v1/modules/{moduleId}/compare` | Baseline vs. interventions, same scenario/seed |
@@ -393,13 +431,18 @@ All services share a `sessionId`. Dimensions are in meters; `confidence` is an o
   "source": "live|cached|demo|fallback",
   "objects": [],
   "warnings": ["Dimensions cannot be determined precisely from the image; please verify."],
-  "modelRun": { "provider": "sam31-adapter", "status": "ok|degraded|mock", "latencyMs": 1200 }
+  "modelRuns": [
+    { "provider": "sam31-adapter", "status": "ok|degraded|mock", "latencyMs": 1200 },
+    { "provider": "glimmer-attributes", "status": "ok|degraded|mock", "latencyMs": 3400 }
+  ]
 }
 ```
 
+Reconstruction (`/reconstruct`) returns per object: `mesh.kind`, `mesh.url`, layout pose and `modelRun` for `sam3d-adapter`. Objects that fail fall back to `primitive_fallback` boxes with the confirmed size, and the app labels them.
+
 Errors: `400` invalid input · `413` too large · `422` unresolvable · `429` rate limit · `502/504` provider error/timeout. The app offers retry and the demo room.
 
-### 7.5 Module run — `POST /api/v1/modules/{moduleId}/run`
+### 7.5 Module run: `POST /api/v1/modules/{moduleId}/run`
 
 Request (earthquake):
 
@@ -407,16 +450,22 @@ Request (earthquake):
 {
   "apiVersion": "v1",
   "sessionId": "sess_123",
-  "profile": {},
+  "profile": { "floorNumber": 4 },
   "scenario": {
     "id": "shake_training_medium_v1",
     "label": "Moderate training shake",
-    "durationSec": 5,
-    "groundMotion": { "type": "synthetic_sine", "amplitudeM": 0.025, "frequencyHz": 1.5, "seed": 42 }
+    "durationSec": 9,
+    "motion": {
+      "type": "synthetic_floor|recorded_ground",
+      "peakFloorAccelG": 0.5, "frequencyHz": 0.75, "azimuthDeg": 40, "seed": 42,
+      "record": null
+    }
   },
   "interventions": []
 }
 ```
+
+`recorded_ground` uses an AFAD TADAS strong-motion record (station and event stored in `record`); it is labelled as ground motion, not the motion of the user's floor.
 
 Request (child safety):
 
@@ -424,29 +473,35 @@ Request (child safety):
 { "apiVersion": "v1", "sessionId": "sess_123", "profile": { "childAgeYears": 2 }, "interventions": [] }
 ```
 
-Shared response — `ModuleRunResult`:
+Shared response: `ModuleRunResult`:
 
 ```json
 {
   "runId": "run_123",
   "moduleId": "earthquake",
-  "engine": "physics_shake",
-  "source": "engine|deterministic_demo",
+  "engine": "physics_mujoco",
+  "source": "engine|cached_run|demo",
   "scenario": { "id": "shake_training_medium_v1", "seed": 42 },
   "events": [
-    { "objectId": "obj_01", "event": "tip", "timeSec": 2.1, "severity": "high", "evidence": "engine_observed" }
+    { "objectId": "obj_01", "event": "tip", "timeSec": 4.5, "severity": "high", "evidence": "engine_observed" },
+    { "objectId": "obj_01", "event": "path_obstructed", "target": "door_01", "timeSec": 5.1, "evidence": "engine_observed" },
+    { "objectId": "obj_02", "event": "on_bed", "target": "bed_01", "timeSec": 4.8, "evidence": "engine_observed" }
+  ],
+  "verification": [
+    { "objectId": "obj_01", "engine": "tip", "analytic": "tip", "massSensitivity": "stable", "status": "agree" },
+    { "objectId": "obj_02", "engine": "tip", "analytic": "tip", "massSensitivity": "flips_at_-20%", "status": "uncertain" }
   ],
   "findings": [
     { "objectId": "obj_07", "rule": "reachable_socket", "severity": "medium", "evidence": "rule_check", "detail": "Socket at 0.3 m is within reach for age 2 profile." }
   ],
-  "playback": { "keyframesUrl": null },
-  "summary": { "eventCount": 1, "findingCount": 1, "blockedRoutes": ["door_01"], "limitations": ["Simplified model for prevention awareness."] }
+  "playback": { "fps": 60, "keyframesUrl": "runs/run_123.poses.json", "meshesUrl": "rooms/sess_123/assets" },
+  "summary": { "eventCount": 3, "findingCount": 1, "blockedRoutes": ["door_01"], "limitations": ["Rigid bodies; masses estimated; floor motion simplified."] }
 }
 ```
 
-`events` come from simulation engines, `findings` from rule engines; a module may return either or both. Same input + seed → same result.
+`events` come from simulation engines, `findings` from rule engines; a module may return either or both. `verification` comes from the independent verifier and can only lower confidence. Same input + seed → same result.
 
-### 7.6 Agent analysis — `POST /api/v1/agent/analyze`
+### 7.6 Agent analysis: `POST /api/v1/agent/analyze`
 
 Inputs: module id, profile, confirmed twin summary, `ModuleRunResult`, allowed interventions, allowed source IDs.
 
@@ -457,7 +512,7 @@ Inputs: module id, profile, confirmed twin summary, `ModuleRunResult`, allowed i
   "source": "muse_glimmer|rule_fallback|demo",
   "headline": "Anchor the bookshelf next to the door",
   "observations": [
-    { "objectId": "obj_01", "text": "In this scenario the bookshelf tipped over and blocked the door.", "basis": "simulation_event", "confidence": "medium" }
+    { "objectId": "obj_01", "text": "In this scenario the bookshelf tipped over and blocked the door.", "basis": "simulation_event", "verification": "agree", "confidence": "medium" }
   ],
   "recommendations": [
     {
@@ -472,14 +527,14 @@ Inputs: module id, profile, confirmed twin summary, `ModuleRunResult`, allowed i
     }
   ],
   "followUpQuestion": "Is anyone sleeping in this room?",
-  "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
+  "disclaimer": "Prevention awareness tool, not a professional safety or structural assessment."
 }
 ```
 
-### 7.7 Comparison — `POST /api/v1/modules/{moduleId}/compare`
+### 7.7 Comparison: `POST /api/v1/modules/{moduleId}/compare`
 
 - Same module, scenario, seed, engine, profile and room scale; only `interventions[]` differ.
-- Response: event/finding diff + assumptions used.
+- Response: event/finding diff, verification status for both runs, and assumptions used (e.g. "anchored with a weld to the wall").
 - Interventions are counterfactual assumptions (e.g. `anchor_assumed`), not claims that a real fix was installed.
 
 ### Error envelope
@@ -494,33 +549,41 @@ No stack traces, keys or internal details in client responses. No raw photos or 
 
 ## 8. AI and model usage plan
 
-### Muse Glimmer — safety agent
+The four stages are each doing real work in the product; none is decorative.
 
-1. Translates natural-language questions into allowed module/scenario/intervention intents.
-2. Calls allowlisted tools: `get_room_summary`, `list_modules`, `run_module`, `get_run_results`, `apply_intervention`, `compare_runs`, `get_sources`, `create_recommendation_plan`.
-3. Relates events/findings to the room context and the verified source library (retrieval).
+### SAM 3.1: perception
+- In this repo: SAM 3 via fal.ai (`fal-ai/sam-3/image`), labelled honestly as SAM 3 (ADR-0003).
+- Text-prompted detection and segmentation of visible objects (bookshelf, TV, wardrobe, table, bed, sockets, rugs, cables, door/window).
+- Each mask feeds both SAM 3D Objects (geometry) and Glimmer (attributes). Output is candidates; the user confirms the final twin.
+
+### SAM 3D Objects: 3D reconstruction
+- In this repo: `fal-ai/sam-3/3d-objects` from Computer 1, whole room, demo room generated once and cached (ADR-0003).
+- Every relevant masked object becomes a textured mesh with its layout in the room, exported as glTF. Robust to partial occlusion, but hidden surfaces are generated, not observed.
+- SAM 3D output is **not metric**: physics prep scales each mesh to the user-confirmed size before it becomes a physical body.
+- Demo room meshes are generated in advance and cached; one new object can be reconstructed live if latency allows. If reconstruction fails for an object, a labelled `primitive_fallback` box with the confirmed size is used.
+
+### Muse Glimmer: attribute estimation (structured output)
+- Input: photo + masks (+ SAM 3D thumbnails). Output per object, schema-validated: type, real dimensions with confidence, material, estimated mass with uncertainty, contents (e.g. "top shelves full" → higher centre of mass), visible anchoring (`yes/no/unknown`).
+- The user confirms or edits every value before it reaches the physics.
+
+### Muse Glimmer: safety agent (tool calling)
+1. Translates natural-language questions into allowed module/scenario/intervention intents ("What if it happens while I sleep?").
+2. Calls allowlisted tools: `get_room_summary`, `list_modules`, `run_simulation`, `get_run_results`, `verify_run`, `apply_intervention`, `compare_runs`, `get_sources`, `create_recommendation_plan`.
+3. Relates events, verification status and findings to the room context and the verified source library (retrieval).
 4. Produces schema-validated recommendations, uncertainty and a follow-up question.
-5. Never presents something the engine didn't compute as a real event; asks or states uncertainty when data is missing.
+5. Never presents something the engine didn't compute as a real event; a finding marked `uncertain` by the verifier is presented as uncertain.
 
 **Permissions:** no arbitrary code, URLs or unbounded parameters. Every tool call is validated (schema, permissions, ranges) by the backend.
 
-**Future agent features (built on the same runtime):** Room Optimizer (generate layouts → run modules → rank by criteria, respecting budget and "don't move" items), Scenario Generator, Chain Reactions, Safety Instructor.
-
-### SAM 3 (via fal.ai) — perception
-- Per ADR-0003 the hosted model is SAM 3, labelled as such.
-- Detect and segment visible objects (bookshelf, TV, wardrobe, table, bed, sockets, rugs, cables, door/window).
-- Output is candidates; the user confirms the final twin.
-
-### SAM 3D Objects (via fal.ai) — approximate 3D
-- Per-object meshes for the whole room from SAM 3 masks (ADR-0003); a deterministic layout fix cleans placement; no guarantee of hidden surfaces or real dimensions.
-- Primitive/GLB fallback with a visible source label.
+**Future agent features (built on the same runtime):** Room Optimizer (generate layouts → run MuJoCo → rank by criteria, respecting budget and "don't move" items), Scenario Generator, Chain Reactions, Safety Instructor.
 
 ### Muse Image
 - Concept visuals and pitch imagery only; never a substitute for the working demo. Sources noted in docs.
 
 ### Deterministic responsibilities (no AI)
-- Coordinate transforms, rule checks (reach heights, path widths), scenario limits and simulation runs.
-- Before/after uses the same engine and parameters.
+- Mesh scaling, collision hull generation (CoACD), mass and inertia, coordinate transforms.
+- MuJoCo simulation, event extraction (tip, fall, collide, path_obstructed, on_bed), analytic verification, rule checks (reach heights, path widths), scenario limits.
+- Before/after uses the same engine, scenario, seed and parameters.
 - Safety guidance text comes from the verified source library; the model cannot invent sources.
 
 ### Guardrails
@@ -534,23 +597,26 @@ No stack traces, keys or internal details in client responses. No raw photos or 
 
 ## 9. Fallback and resilience
 
-Fallback is an explicit, labelled operating mode — not a way to hide errors.
+Fallback is an explicit, labelled operating mode, not a way to hide errors.
 
-1. **Live:** model call succeeds and is validated.
-2. **Cached:** previously generated valid output for the same demo image.
-3. **Demo fixture:** bundled demo room and analyses (shipped inside the app).
-4. **Rule fallback:** deterministic recommendation templates per module.
-5. **Core-only:** if the backend is unreachable, the app plays bundled demo results for the demo room.
+1. **Live:** model call or simulation succeeds and is validated.
+2. **Cached:** previously generated valid output for the same demo image (SAM 3.1 masks, SAM 3D meshes, Glimmer estimates, MuJoCo runs for every scenario and fix shown in the demo).
+3. **Demo fixture:** bundled demo room meshes and runs (shipped inside the app).
+4. **Primitive fallback:** if SAM 3D fails for one object, a box with the confirmed size, labelled in the UI.
+5. **Rule fallback:** deterministic recommendation templates per module.
+6. **Core-only:** if the backend is unreachable, the app plays bundled demo results for the demo room.
 
-- Same schemas in all modes; every response has `source` and `modelRun.status`.
-- UI badges: **Live AI · Cached · Demo data · Rule-based**.
-- Timeouts ~15–25 s with limited retries; the demo room is always one tap away.
+- Same schemas in all modes; every response has `source` and `modelRun.status`; every mesh has `mesh.kind`.
+- UI badges: **Live AI · Cached · Demo data · Rule-based**, plus **Physics verified / Uncertain**.
+- Timeouts ~15–25 s for Glimmer and SAM 3.1; SAM 3D runs as an async job with progress; the demo room is always one tap away.
 
 ### Early technical risks to test
 
-- Does `@react-three/fiber/native` + `expo-gl` render and animate smoothly on the demo phone?
-- Does the self-hosted Glimmer fit 8 GB VRAM with acceptable latency (ADR-0002)? Do SAM 3.1 / SAM 3D access, endpoints and quotas work?
-- Can SAM 3D output (format, scale, texture) load on device?
+- SAM 3D Objects: resolved by ADR-0003 (fal.ai, about 149 s for 7 objects, per-object GLBs with translation and scale). Remaining risk: fal credit and latency for a live object.
+- Do SAM 3D meshes become stable MuJoCo bodies after scaling and CoACD (no interpenetration at start, objects rest on the floor)?
+- Does a box of known size on the MuJoCo shake table start tipping near `tan(α) · g` (engine validation)?
+- Does the three.js WebView load the textured glTF meshes and play 60 fps keyframes smoothly on the demo phone?
+- Does the self-hosted Glimmer fit 8 GB VRAM with acceptable latency (ADR-0002)? Does the fal.ai key and quota hold for SAM 3 / SAM 3D (ADR-0003)?
 - Can the phone reach the backend on venue Wi-Fi? Is there a hotspot backup?
 - Does the full P0 flow complete with the network off?
 
@@ -558,15 +624,26 @@ Fallback is an explicit, labelled operating mode — not a way to hide errors.
 
 ## 10. Simulation and accuracy limits
 
-### Earthquake shake model
+### Physics engine: MuJoCo shake table
 
-A seeded synthetic training signal, e.g.
+- The room floor (with its walls) is a body driven along two horizontal axes by the scenario motion; objects are free rigid bodies resting on it, colliding with the floor, walls and each other through their CoACD hulls.
+- Masses come from user-confirmed estimates; inertia from mesh volume, with the centre of mass raised when contents are top-heavy. Friction uses material defaults.
+- Anchoring is modelled as a weld (or tendon) between the object's top and the wall; it is a counterfactual assumption ("if anchored"), not a claim that a real fix was installed.
+- Scenario motion is either a **synthetic floor-acceleration profile** (training levels Light 0.2 g, Moderate 0.5 g, Strong 0.8 g; seeded) or a **recorded ground motion** from AFAD TADAS. Synthetic levels are not earthquake magnitudes; recorded ground motion is not the motion of the user's floor (buildings amplify or filter it).
+- Same scene + scenario + seed → same result. Poses are exported at 60 fps for playback.
 
-\[
-x_g(t) = A \sin(2\pi f t + \phi)
-\]
+### Independent verification
 
-Amplitude, frequency and phase are **synthetic parameters**; they do not map to magnitude, ground acceleration or real shaking. Objects use approximate mass, geometry, friction and anchoring assumptions. The UI says "observed in this simplified scenario", never "will happen".
+- **Engine validation (once, in the README):** a box of known size on the shake table must start tipping close to the static threshold `tan(α) · g`, where `α = atan(half depth / centre-of-mass height)`.
+- **Per run:** for every tall object, the analytic rocking-block model (Housner) is run on the same motion. If it disagrees with MuJoCo on tip / no tip, the finding is marked **uncertain**.
+- **Sensitivity:** the run is repeated with mass ±20%; if the outcome flips, the finding is marked **uncertain** and the UI says which input matters ("depends on how full the top shelves are").
+- The verifier can only lower confidence, never raise it.
+
+### Known limits
+- SAM 3D hidden surfaces are generated; real dimensions come only from user confirmation.
+- Rigid bodies only: no breaking furniture, no doors swinging open, no falling contents inside cabinets.
+- Masses and contents are estimates; walls and floor are idealized; the building's own response is not modelled.
+- The UI says "observed in this scenario", never "will happen".
 
 ### Rule-based modules (child, elderly, accessibility)
 
@@ -594,7 +671,7 @@ Rules use confirmed or estimated dimensions and user-declared profiles (e.g. typ
 - No raw photos, tokens, full prompts or identifying metadata in logs. Shared reports exclude photos by default.
 
 ### Security
-- Keys only in backend secrets — never in the repo, screenshots or the app bundle.
+- Keys only in backend secrets, never in the repo, screenshots or the app bundle.
 - Upload type/size validated; file names untrusted.
 - Object IDs, assets, modules and actions validated per session.
 - Agent tools allowlisted and range-limited; no state change without validated output.
@@ -610,33 +687,34 @@ Rules use confirmed or estimated dimensions and user-declared profiles (e.g. typ
 
 ## 12. UX, visual language and copy
 
-- Calm, caring, health-oriented look — reassuring, not fear-driven.
+- Calm, caring, health-oriented look: reassuring, not fear-driven.
 - Light/dark themes; calm teal/blue primary; risks in measured amber/red with icons.
 - Every risk comes with a reason and a fix. One clear primary action per screen.
-- Labels: "AI recommendation", "Simulation observation", "Rule finding", "Confirmed by you".
+- Labels: "AI recommendation", "Simulation observation", "Physics verified" / "Uncertain", "Rule finding", "Confirmed by you", "3D by SAM 3D" / "Approximate box".
 
 **Sample copy**
-- Headline: **Scan your space. See the risk. Prevent the injury.**
-- Sub: "Scan a room or try the demo. SafeTwin finds what could hurt you or your family — and helps you fix it."
+- Headline: **Photograph your room. See it shake. Prevent the injury.**
+- Sub: "Photograph a room or try the demo. SafeTwin finds what could hurt you or your family, and helps you fix it."
 - Boundary: "SafeTwin is a prevention awareness tool. It is not a medical, structural or professional safety assessment."
-- Fallback badge: "Demo data — no live model call was made."
+- Fallback badge: "Demo data: no live model call was made."
 - Uncertainty: "We can't tell from this photo whether this furniture is anchored."
 
 ---
 
 ## 13. Demo script (90–120 s inside the 5-minute pitch)
 
-1. **Problem (10 s):** "Most earthquake injuries come from furniture, and many child injuries happen at home — but no checklist looks at *your* room."
-2. **Scan (15 s):** On the phone, open the demo room (or a pre-tested photo); objects appear; confirm them. Show the source badge.
-3. **Earthquake (25 s):** Run the moderate training shake — bookshelf tips and blocks the door.
-4. **Agent (15 s):** Glimmer explains the risk with a verified source and proposes fixes. If not live, the fallback badge stays visible.
-5. **Fix & compare (20 s):** Anchor the bookshelf → same seed → exit stays clear.
-6. **Same scan, new module (20 s):** Switch to **Child Safety**, enter "2 years" → reachable socket, sharp table edge, unstable TV highlighted. *One scan, endless scenarios.*
-7. **Close (10 s):** Safety report; roadmap of upcoming modules.
+1. **Problem (10 s):** "Your building can survive an earthquake and your room can still hurt you. Everyone says 'anchor your furniture'; nobody shows you which piece and why, in *your* room."
+2. **Photo (15 s):** Open the demo room photo; SAM 3.1 outlines each object; SAM 3D turns them into 3D one by one. Show the source badge (cached or live).
+3. **Confirm (10 s):** Glimmer's estimates appear ("wardrobe, ~2.2 m, top shelves full"); one tap to confirm.
+4. **Earthquake (25 s):** Run the strong training shake in MuJoCo: the user's own bookshelf tips and blocks the door, the wardrobe falls onto the bed. Badge: **Physics verified**.
+5. **Agent (15 s):** Glimmer explains the risk with a verified source and proposes fixes. If not live, the fallback badge stays visible.
+6. **Fix & compare (20 s):** "Anchor the wardrobe and the bookshelf" → same seed → both stay standing, exit stays clear.
+7. **Same twin, new module (15 s):** Switch to **Child Safety**, enter "2 years" → reachable socket, sharp table edge, unstable TV highlighted. *One scan, endless scenarios.*
+8. **Close (10 s):** Safety report; roadmap of upcoming modules.
 
 ### Demo safety plan
 - Run the app on the presentation phone with screen mirroring tested at the venue.
-- Demo room and results bundled in the app; backend reachable via venue Wi-Fi with a hotspot backup.
+- Demo room meshes and every MuJoCo run used in the script bundled in the app; backend reachable via venue Wi-Fi with a hotspot backup.
 - Charger, cables, adapter; Do Not Disturb on; notifications off.
 - Backup video recorded; used only if the live demo fails, and said so.
 - One person presents; one drives the phone; one handles technical Q&A support.
@@ -662,13 +740,13 @@ A **preventive home-safety platform**: one scan powers many safety modules. Soci
 ### Assumptions to validate
 - Will parents and caregivers scan rooms and upload photos? What privacy guarantees do they need?
 - Do caregivers/institutions pay for documented prevention checks?
-- Is model + 3D cost per scan compatible with a free tier?
+- Is SAM 3D + simulation cost per room (GPU time) compatible with a free tier?
 - Which module drives retention (earthquake is seasonal; child/elderly safety is continuous)?
 
 Market sizes must be cited with source and date; prefer a clear first segment (parents of young children) and a pilot plan over unsourced totals.
 
 ### Differentiation
-Not "the first earthquake simulator". The difference: phone-based scan → user-confirmed twin → **multiple safety modules on the same twin** → tool-calling agent with sourced recommendations → verified before/after. Competitor research must be updated and claims sourced before the pitch.
+Not "the first earthquake simulator". The difference: one phone photo → the user's own furniture rebuilt in 3D by SAM 3D → realistic physics with independent verification → **multiple safety modules on the same twin** → tool-calling agent with sourced recommendations → verified before/after. Competitor research must be updated and claims sourced before the pitch.
 
 ---
 
@@ -676,10 +754,13 @@ Not "the first earthquake simulator". The difference: phone-based scan → user-
 
 | Risk | Impact | Early signal | Mitigation |
 |---|---|---|---|
-| Mobile 3D performance/compatibility | Demo stutters or crashes | Low FPS or GL errors on device | Early device spike; primitives; keyframed playback; Expo web backup |
+| SAM 3D access / GPU / latency | No 3D twin | fal.ai fails or credit runs out | Provider decided in ADR-0003 (fal.ai); demo-room meshes generated once and cached; live only for one object |
+| SAM 3D mesh quality for physics | Unstable or exploding simulation | Interpenetration, jitter at rest | CoACD hulls, mesh simplification, settle step before shaking; labelled primitive fallback per object |
+| Unscaled / single-view geometry | Wrong physics | Sizes look off | Glimmer estimates + user confirmation + reference length; uncertainty labels |
+| Unknown mass and contents | Wrong tip/no-tip | Result flips with ±20% mass | Sensitivity check marks finding **uncertain**; ask the user about contents |
+| MuJoCo setup time | Physics late | Box test not passing by morning | Validate with box first; earthquake module only; analytic verifier as safety net |
+| Mobile 3D performance | Demo stutters | Low FPS in WebView | Simplified meshes, compressed textures, keyframed playback; Expo web backup |
 | Model API access/latency | Live AI fails | First call fails or is slow | Mock-first, cache, bundled fixtures |
-| SAM 3D asset format/quality | 3D integration stalls | Mesh won't load on device | One hero object only; GLB/primitive fallback |
-| Unscaled single photo | Wrong rules/physics | Room size unknown | User dimensions/reference; uncertainty labels |
 | Unsafe or overconfident advice | Trust & safety | Unsourced, absolute or clinical language | Schema, source allowlist, rule fallback, wording review |
 | Scope creep (too many modules) | P0 incomplete | Work starts on fire/flood | Earthquake + child only; rest is roadmap |
 | Module system over-engineered | Time lost | Abstractions before a working flow | Build earthquake first, then extract the contract |
@@ -695,18 +776,19 @@ Not "the first earthquake simulator". The difference: phone-based scan → user-
 README.md
 LICENSE                       # MIT or Apache-2.0
 .env.example                  # variable names only
-app/                          # Expo / React Native mobile app
-backend/                      # API, adapters, agent runtime, engines, module loader
-modules/
-  earthquake/                 # module.json, rules, scenarios, prompt, sources
-  child_safety/
-shared/contracts/             # schemas & TS/Pydantic types
-demo/                         # demo room, fixtures, cached outputs
+frontend/                     # Expo / React Native mobile app (+ viewer/ three.js page for the WebView)
+backend/                      # FastAPI API v1, fal.ai and Glimmer adapters, agent runtime, module loader, source library
+simulation/                   # Python library: SAM pipelines, physics prep, MuJoCo engine, verifier, pose export
+  modules/
+    earthquake/               # module.json, rules, scenarios, prompt, sources
+    child_safety/
+contracts/                    # JSON Schemas, OpenAPI v1, scene contract
+  fixtures/                   # demo room, cached SAM 3D meshes and MuJoCo runs (canonical copies)
 docs/
-  SafeTwin-AI-Project-Specification.md
-  SafeTwin-AI-Team-Guide.md
-  roadmap.md
+  spec/                       # this specification, team guide, roadmap
+  adr/                        # architecture decisions (ADR-0001 to ADR-0004)
   model-usage.md
+  physics-validation.md       # box test vs tan(α)·g, verifier agreement
 ```
 
 README sections:
@@ -715,13 +797,14 @@ README sections:
 3. Demo: how to install/run the app (Expo Go / dev build / APK) and the demo flow.
 4. Running locally (app + backend).
 5. Architecture, data flow and the **Safety Module system** (how to add a module).
-6. **Model Usage:** Glimmer, SAM 3.1, SAM 3D, Muse Image — where and how; versions/providers as verifiable; fallback; what AI does not do.
-7. Privacy and safety limits.
-8. Team roles.
-9. License and third-party attributions.
-10. Screenshots and known limitations.
+6. **Model Usage:** SAM 3.1 (masks), SAM 3D Objects (meshes), Muse Glimmer (structured attributes + tool-calling agent), Muse Image (pitch visuals): where and how; versions/providers as verifiable; caching and fallback; what AI does not do (physics outcomes come from MuJoCo and the verifier).
+7. Physics: MuJoCo setup, scenarios, engine validation and independent verification.
+8. Privacy and safety limits.
+9. Team roles.
+10. License and third-party attributions (SAM 3.1, SAM 3D, MuJoCo, CoACD, three.js, AFAD TADAS if used).
+11. Screenshots and known limitations.
 
-`.env.example`: `GLIMMER_BASE_URL=`, `GLIMMER_MODEL=`, `FAL_KEY=` (SAM 3 + SAM 3D via fal.ai, Computer 1 only, ADR-0003), `MODEL_PROVIDER=`, `DATABASE_URL=`, `EXPO_PUBLIC_API_URL=`. No real keys. (Updated per ADR-0002.)
+`.env.example`: `GLIMMER_BASE_URL=`, `GLIMMER_MODEL=` (ADR-0002), `FAL_KEY=` (SAM 3 + SAM 3D via fal.ai, Computer 1 only, ADR-0003), `MODEL_PROVIDER=`, `DATABASE_URL=`, `EXPO_PUBLIC_API_URL=`. No real keys.
 
 ---
 
@@ -730,9 +813,10 @@ README sections:
 P0 is done when:
 
 - The app installs and opens on the demo phone; no blank or crashed screens in the main flow.
+- The demo room twin is made of SAM 3D meshes (cached), placed from SAM 3.1 masks, scaled to confirmed sizes.
 - The demo room flow completes with the network off.
-- Source badges are visible wherever results appear.
-- Earthquake runs through the generic module contract; the simulation can pause/replay with the same seed.
+- Source, mesh-source and verification badges are visible wherever results appear.
+- Earthquake runs on MuJoCo through the generic module contract; the simulation can pause/replay with the same seed; the engine validation (box test) is documented.
 - At least one recommendation can be marked done, and a before/after comparison is shown.
 - Copy separates AI recommendation, simulation observation, rule finding and user-confirmed data.
 - Privacy, safety and simplification notes are visible on the results screen.
@@ -745,6 +829,6 @@ P0 is done when:
 
 - **Student Hackathon 2026 Technical Brief:** A1–A4 cases (A2: preventive health, patient tracking, healthy living, mental health); accepted formats (iOS, Android, Web, Mac); start/submission times; Muse Glimmer preference; team-provided keys; jury criteria; repo, README/Model Usage, 8–15 slides and live-demo requirements.
 - **Student Hackathon Rulebook:** schedule, mandatory checkpoints/mentoring, 5 + 5 minute presentation format.
-- **Ideation conversations:** SafeTwin AI name; SAM 3.1 detection; SAM 3D objects; Glimmer agent and What-If; platform expansion into child safety, elderly safety, accessibility, fire, flood and workplace modules; Room Optimizer, Scenario Generator, Chain Reaction and Safety Instructor features; tagline.
+- **Ideation conversations:** SafeTwin AI name; SAM 3.1 → SAM 3D → MuJoCo → Glimmer pipeline; analytic rocking-block verification; Glimmer attribute estimation, agent and What-If; platform expansion into child safety, elderly safety, accessibility, fire, flood and workplace modules; Room Optimizer, Scenario Generator, Chain Reaction and Safety Instructor features; tagline.
 
 Schemas and technical choices are this document's implementation proposals; real API contracts, licenses, quotas and runtime behaviour must be verified in the first integration spike.
