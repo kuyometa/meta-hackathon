@@ -304,7 +304,10 @@ def test_run_key_ignores_run_id_but_not_results() -> None:
 def test_reasoning_is_turned_off_in_every_request() -> None:
     server = FakeServer("{}")
     server.client().chat("sys", "user", timeout_s=5)
-    assert server.requests[0]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert server.requests[0]["chat_template_kwargs"] == {
+        "enable_thinking": False,
+        "reasoning_effort": "none",
+    }
 
 
 def test_more_than_three_recommendations_are_rejected() -> None:
