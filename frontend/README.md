@@ -31,3 +31,14 @@ source of truth. Never edit the copies.
 - `npm run check:fixtures` exits 1 if a copy is stale. The test
   `src/api/__tests__/fixturesInSync.test.ts` fails too.
 - A new fixture also needs an import in `src/api/fixtures.ts` (and a pair in that test).
+
+## Standalone iPhone app (#120)
+
+Needs full Xcode (App Store), CocoaPods and an iPhone with **Developer Mode** on (Settings → Privacy & Security).
+
+1. `npx expo prebuild --platform ios` (`ios/` is generated and never committed), then `cd ios && pod install`.
+2. Simulator check: `npx expo run:ios --configuration Release` (the JS bundle is embedded, so no Metro is needed).
+3. Device: open `ios/SafeTwin.xcworkspace`, add your Apple ID in Xcode → Settings → Accounts, and select the **personal team** under Signing & Capabilities (bundle id `ai.safetwin.app`; change it if Xcode says it is taken).
+4. Choose the **Release** scheme configuration (Product → Scheme → Edit Scheme → Run), connect the iPhone by USB and press Run.
+5. First launch: Settings → General → VPN & Device Management → trust the developer profile.
+6. **Free signing expires after 7 days**: rebuild the day before the demo. Expo Go stays the backup.
