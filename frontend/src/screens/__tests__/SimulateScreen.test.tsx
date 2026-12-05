@@ -32,11 +32,11 @@ describe('Simulate (mock API)', () => {
     expect(screen.getByText(/Training scenario, not an earthquake prediction/)).toBeOnTheScreen();
   });
 
-  it('the demo room starts at intensity VIII, runs it and shows the results, then hands the run on', async () => {
+  it('the demo room opens on Violent, runs it and shows the results, then hands the run on', async () => {
     const { handed } = await setup();
-    expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toHaveAccessibilityValue({ text: 'Intensity VIII, Severe' });
+    expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toHaveAccessibilityValue({ text: 'Violent' });
     expect(
-      screen.getByText('Intensity VIII · Severe shaking (about 0.36 g at floor level). Training scenario, not an earthquake prediction.'),
+      screen.getByText('Violent shaking, about 0.8 g at floor level. Training scenario, not an earthquake prediction.'),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
     const result = within(await screen.findByTestId('run-result'));
@@ -63,11 +63,13 @@ describe('Simulate (mock API)', () => {
     await setup(api);
     const slider = screen.getByTestId('intensity-slider');
     await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
-    expect(screen.getByText(/^Intensity VII · Very strong shaking \(about 0\.25 g/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Severe shaking, about 0\.36 g at floor level/)).toBeOnTheScreen();
+    await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(screen.getByText(/^Very strong shaking, about 0\.25 g at floor level/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
     await waitFor(() => expect(asked).toHaveLength(1));
     expect(asked[0].scenario?.id).toBe('shake_training_mmi7_v1');
-    expect(asked[0].scenario?.groundMotion?.amplitudeM).toBe(0.0276);
+    expect(asked[0].scenario?.motion?.peakFloorAccelG).toBe(0.25);
   });
 
   it('a retryable error offers Try again, and the retry succeeds', async () => {

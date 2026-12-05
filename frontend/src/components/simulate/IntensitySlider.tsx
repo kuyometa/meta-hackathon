@@ -41,13 +41,13 @@ export function IntensitySlider({
   return (
     <View style={styles.block}>
       <Text style={[typography.headline, { color: colors.text }]}>
-        Intensity {level.roman} · {level.words}
+        {level.words} shaking
       </Text>
       <View
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel="Shake intensity"
-        accessibilityValue={{ text: `Intensity ${level.roman}, ${level.words}` }}
+        accessibilityValue={{ text: level.words }}
         accessibilityState={{ disabled }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => !disabled && step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
@@ -79,16 +79,18 @@ export function IntensitySlider({
         />
       </View>
       <View style={styles.labels} pointerEvents="none">
-        {LEVELS.map((l) => (
+        {LEVELS.map((l, i) => (
           <Text
             key={l.key}
+            numberOfLines={2}
             style={[
               typography.caption,
               styles.label,
+              { textAlign: i === 0 ? 'left' : i === last ? 'right' : 'center' },
               { color: l.key === value ? colors.text : colors.textMuted, fontWeight: l.key === value ? '700' : '400' },
             ]}
           >
-            {l.roman}
+            {l.words}
           </Text>
         ))}
       </View>
@@ -110,6 +112,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: 2,
   },
-  labels: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: THUMB / 2 - (THUMB + 8) / 2 },
-  label: { width: THUMB + 8, textAlign: 'center' },
+  labels: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
+  label: { flex: 1 },
 });
