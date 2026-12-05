@@ -227,11 +227,11 @@ Bottom tab bar: **Home · Scan · Simulate · Agent · Reports**.
 | 3D view | `@react-three/fiber/native` + `expo-gl` (Three.js) | Room, objects, hazard markers, playback |
 | Physics | Backend-computed events + on-device keyframed playback; on-device physics (e.g. cannon-es) only if the spike is stable | Repeatable shake results |
 | API | Python FastAPI (or Node) | Keys, model adapters, module loader, validation |
-| AI orchestration | Muse Glimmer behind a provider adapter | Tool calling, structured safety analysis |
+| AI orchestration | Muse Glimmer, **self-hosted** from open weights on Computer 1's GPU, behind a provider adapter (ADR-0002) | Tool calling, structured safety analysis |
 | Perception | SAM 3.1 adapter | Object detection & masks |
 | 3D assets | SAM 3D Objects adapter | Approximate mesh for hero objects |
 | Data | In-memory/session store for MVP; Supabase/Postgres later | Rooms, sessions, fixes, reports |
-| Deployment | Hosted backend + dev/preview build on the demo phone; local backend as backup | Live demo |
+| Deployment | Backend + local Glimmer server on Computer 1; dev/preview build on the demo phone over the same Wi-Fi or a hotspot; bundled demo room as offline backup (ADR-0002) | Live demo |
 
 > Validate the **mobile 3D path on a real device** and **model access** in the first hours. No critical path may depend on an unreachable service.
 
@@ -548,7 +548,7 @@ Fallback is an explicit, labelled operating mode — not a way to hide errors.
 ### Early technical risks to test
 
 - Does `@react-three/fiber/native` + `expo-gl` render and animate smoothly on the demo phone?
-- Do Glimmer / SAM 3.1 / SAM 3D keys, endpoints and quotas work? Is latency acceptable live?
+- Does the self-hosted Glimmer fit 8 GB VRAM with acceptable latency (ADR-0002)? Do SAM 3.1 / SAM 3D access, endpoints and quotas work?
 - Can SAM 3D output (format, scale, texture) load on device?
 - Can the phone reach the backend on venue Wi-Fi? Is there a hotspot backup?
 - Does the full P0 flow complete with the network off?
@@ -720,7 +720,7 @@ README sections:
 9. License and third-party attributions.
 10. Screenshots and known limitations.
 
-`.env.example`: `GLIMMER_API_KEY=`, `SAM31_API_KEY=`, `SAM3D_API_KEY=`, `MODEL_PROVIDER=`, `DATABASE_URL=`, `EXPO_PUBLIC_API_URL=`. No real keys.
+`.env.example`: `GLIMMER_BASE_URL=`, `GLIMMER_MODEL=`, `MODEL_API_KEY=` (Meta Model API, SAM 3.1), `SAM3D_API_KEY=`, `MODEL_PROVIDER=`, `DATABASE_URL=`, `EXPO_PUBLIC_API_URL=`. No real keys. (Updated per ADR-0002.)
 
 ---
 

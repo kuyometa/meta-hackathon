@@ -21,20 +21,23 @@ the full collaboration rules live in [`docs/agent-protocol.md`](docs/agent-proto
   `@react-three/fiber/native` + `expo-gl` in `frontend/` (no web map, no map library);
   Python + FastAPI in `backend/`; Python library (engines, modules, SAM pipelines) in
   `simulation/`; JSON Schema + OpenAPI + fixtures in `contracts/`.
+- **Muse Glimmer is self-hosted on Computer 1** (ADR-0002); the backend and the Glimmer
+  server run there for the demo, and the phone connects over Wi-Fi or a hotspot.
 - **Models are behind adapters with labelled fallbacks.** Muse Glimmer, SAM 3.1 and SAM 3D
   access is unverified until the spikes report. The P0 flow must work with every model
   unreachable (`source: live | cached | demo | fallback`). See protocol §9.
 
 ## Team topology
 
-Four independent Claude Code sessions on three computers. Each session runs **one**
+Independent Claude Code sessions on three computers. Each session runs **one**
 project agent as its main agent, in its **own Git working tree**:
 
 | Computer | Session | Working tree (example) | Start with |
 |---|---|---|---|
 | 1 | leader | `meta-hackathon/` (main clone) | `claude --agent leader` |
 | 1 | frontend-worker | `meta-hackathon-frontend/` (`git worktree`) | `claude --agent frontend-worker` |
-| 2 | backend-worker | own clone | `claude --agent backend-worker` |
+| 1 | backend-worker (C1) | `meta-hackathon-backend/` (`git worktree`) | `claude --agent backend-worker`: GPU work (local Glimmer, ADR-0002) |
+| 2 | backend-worker (C2) | own clone | `claude --agent backend-worker`: GPU-free backend work |
 | 3 | simulation-worker | own clone | `claude --agent simulation-worker` |
 
 - The three workers run **concurrently** and independently; none waits on another except
