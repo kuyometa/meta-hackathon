@@ -76,6 +76,8 @@ export function RoomPlayback() {
   const posesSent = useRef(false);
   const pageReady = useRef(false);
   const [sceneId, setSceneId] = useState<SceneId>('room');
+  /** Collapsed by default so the room stays visible on a phone; one line of key numbers. */
+  const [showStats, setShowStats] = useState(false);
   /** Bumped per loadRoom, so a mesh stream for an old room stops. */
   const streamToken = useRef(0);
   const [scene, setScene] = useState<ViewerScene | null>(null);
@@ -256,6 +258,23 @@ export function RoomPlayback() {
       </View>
 
       <View style={[styles.hud, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showStats }}
+          accessibilityLabel={showStats ? 'Hide details' : 'Show details'}
+          onPress={() => setShowStats((v) => !v)}
+          style={styles.statsToggle}
+        >
+          <Text style={[typography.caption, styles.grow, { color: colors.text }]} numberOfLines={1}>
+            t = {stats.t.toFixed(2)} s · {stats.fps} FPS · GLB {stats.meshLoaded}/{stats.meshPending}
+            {stats.meshesMs !== undefined ? ` in ${stats.meshesMs} ms` : ''} · errors {stats.errors}
+          </Text>
+          <Text style={[typography.caption, { color: colors.primary, fontWeight: '600' }]}>
+            {showStats ? 'Less ▾' : 'More ▸'}
+          </Text>
+        </Pressable>
+        {showStats ? (
+          <>
         {scene ? (
           <View style={styles.badges}>
             {scene.badges.map((b) => (
@@ -295,6 +314,9 @@ export function RoomPlayback() {
           <Text style={[typography.caption, { color: colors.riskHigh }]} numberOfLines={2}>
             Error: {stats.lastError}
           </Text>
+        ) : null}
+
+          </>
         ) : null}
 
         <Pressable
@@ -397,6 +419,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  statsToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
+  grow: { flexShrink: 1, flexGrow: 1 },
   badge: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm },
   barHit: { minHeight: 32, justifyContent: 'center' },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },

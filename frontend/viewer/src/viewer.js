@@ -83,6 +83,11 @@ let poseFps = 60;
 let floorPositions = null;
 /** scene.v1-style parametric shake, used when there are no floor offsets. */
 let ground = null;
+/** Hazard markers (poses.v2 `markers`): { objectId, timeSec, mesh }. */
+let markers = [];
+const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00' };
+const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
+const markerBox = new THREE.Box3();
 /** Bumped by every loadRoom, so late GLBs from an old room are dropped. */
 let roomGeneration = 0;
 const clock = createClock(0);
@@ -206,6 +211,7 @@ function loadRoom(msg) {
   }
   objects = new Map();
   tracks = new Map();
+  markers = [];
   floorPositions = null;
   ground = null;
   clock.pause();
@@ -309,6 +315,48 @@ function applyPoses(t) {
   }
 }
 
+function clearMarkers() {
+  for (const m of markers) {
+    roomGroup.remove(m.mesh);
+    m.mesh.material.dispose();
+  }
+  markers = [];
+}
+
+/** Only high and medium hazards get a marker, so the room stays readable. */
+function setMarkers(list) {
+  clearMarkers();
+  for (const m of list || []) {
+    const color = MARKER_COLOR[m.severity];
+    if (!color || !objects.has(m.objectId)) continue;
+    const mesh = new THREE.Mesh(
+      markerGeometry,
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5 }),
+    );
+    mesh.name = `marker:${m.objectId}:${m.event || ''}`;
+    mesh.visible = false;
+    roomGroup.add(mesh);
+    markers.push({ objectId: m.objectId, timeSec: m.timeSec, mesh });
+  }
+}
+
+/** Shows markers from their event time on, floating above their object's current top. */
+function applyMarkers(t) {
+  for (const m of markers) {
+    const entry = objects.get(m.objectId);
+    m.mesh.visible = !!entry && t >= m.timeSec;
+    if (!m.mesh.visible) continue;
+    m.mesh.visible = false; // keep the marker out of its own bounding box
+    markerBox.setFromObject(entry.node);
+    m.mesh.visible = true;
+    m.mesh.position.set(
+      (markerBox.min.x + markerBox.max.x) / 2 - roomGroup.position.x,
+      markerBox.max.y + 0.18 - roomGroup.position.y,
+      (markerBox.min.z + markerBox.max.z) / 2 - roomGroup.position.z,
+    );
+  }
+}
+
 function setPoses(set) {
   poseFps = set.fps;
   floorPositions = set.floor && set.floor.length >= 3 ? set.floor : null;
@@ -316,6 +364,7 @@ function setPoses(set) {
   tracks = new Map(
     set.tracks.map((tr) => [tr.objectId, { positions: tr.positions, quaternions: tr.quaternions }]),
   );
+  setMarkers(set.markers);
   const unknown = set.tracks.filter((tr) => !objects.has(tr.objectId)).map((tr) => tr.objectId);
   if (unknown.length) postError('tracks for objects not in the room', unknown.join(', '));
   clock.setDuration(set.durationSec);
@@ -359,6 +408,7 @@ let windowStart = performance.now();
 function frame(now) {
   if (clock.tick(now)) post({ type: 'ended', t: clock.t });
   applyPoses(clock.t);
+  applyMarkers(clock.t);
   controls.update();
   renderer.render(scene, camera);
 

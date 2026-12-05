@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   debugToggle: { minHeight: minTouchTarget, borderWidth: 1, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  debug: { height: 460, gap: spacing.sm },
+  debug: { height: 560, gap: spacing.sm },
   switcher: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
 });
