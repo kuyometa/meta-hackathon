@@ -2,7 +2,8 @@
 //
 //   node viewer/tools/preview-demo.mjs <out-dir> <name>=<fixture-dir>[@<objId>:<yawDeg>,...] ...
 //
-// `@obj_02:180` turns an object about its vertical axis, in place (preview only: a what-if
+// `@obj_02:180` turns an object about its vertical axis, in place; `@obj_06:90:0.2:0` also
+// moves it 0.2 m in x and 0 m in z (preview only: a what-if
 // for the human, the fixture is not changed; the poses are the recorded run's).
 //
 // Writes <out-dir>/<name>/index.html (the bundled viewer page plus a small control strip),
@@ -28,7 +29,9 @@ const names = [];
 for (const spec of specs) {
   const [name, rest] = spec.split('=');
   const [dir, yawSpec] = rest.split('@');
-  const yaw = Object.fromEntries((yawSpec ? yawSpec.split(',') : []).map((y) => { const [id, deg] = y.split(':'); return [id, Number(deg)]; }));
+  const edits = (yawSpec ? yawSpec.split(',') : []).map((y) => y.split(':'));
+  const yaw = Object.fromEntries(edits.map(([id, deg]) => [id, Number(deg)]));
+  const shift = Object.fromEntries(edits.map(([id, , dx = 0, dz = 0]) => [id, [Number(dx), Number(dz)]]));
   names.push(name);
   const out = join(outDir, name);
   mkdirSync(join(out, 'glb'), { recursive: true });
@@ -45,7 +48,7 @@ for (const spec of specs) {
     runs[key] = { runId: run.runId, poses: `runs/${poses}`, engine: run.engine };
   }
   const glbs = new Set(readdirSync(join(out, 'glb')));
-  const config = { name, session, runs, glbs: [...glbs], yaw };
+  const config = { name, session, runs, glbs: [...glbs], yaw, shift };
   const harness = `<script>window.__preview = ${JSON.stringify(config)};</script>\n<script>${HARNESS}</script>\n`;
   writeFileSync(join(out, 'index.html'), viewerHtml.replace('</body>', `${harness}</body>`));
   console.log(`${name}: ${session.objects.length} objects, ${glbs.size} GLBs, runs ${Object.keys(runs).join(', ')}`);
@@ -84,7 +87,7 @@ function harness() {
   const objects = s.objects.map((o, i) => ({
     id: o.id,
     label: o.displayName,
-    position: [...o.transform.position],
+    position: P.shift[o.id] ? [o.transform.position[0] + P.shift[o.id][0], o.transform.position[1], o.transform.position[2] + P.shift[o.id][1]] : [...o.transform.position],
     quaternion: turn(quat(o.transform.rotation), o.id),
     size: { width: o.dimensionsM.width, height: o.dimensionsM.height, depth: o.dimensionsM.depth },
     color: BOX[i % BOX.length],
@@ -121,7 +124,9 @@ function harness() {
         if (!P.yaw[t.objectId]) return { objectId: t.objectId, positions: t.positions, quaternions: t.quaternions };
         const q = t.quaternions.slice();
         for (let i = 0; i < q.length; i += 4) q.splice(i, 4, ...turn(q.slice(i, i + 4), t.objectId));
-        return { objectId: t.objectId, positions: t.positions, quaternions: q };
+        const [dx, dz] = P.shift[t.objectId] || [0, 0];
+        const pos = t.positions.map((v, i) => v + (i % 3 === 0 ? dx : i % 3 === 2 ? dz : 0));
+        return { objectId: t.objectId, positions: pos, quaternions: q };
       }),
       markers: (doc.markers || []).map((m) => ({ objectId: m.objectId, timeSec: m.timeSec, severity: m.severity, event: m.event, ...(m.targetId ? { targetId: m.targetId } : {}) })),
     };
@@ -157,7 +162,7 @@ function harness() {
     bar.appendChild(b);
   };
   const title = document.createElement('strong');
-  title.textContent = `${P.name} · ${s.objects.length} objects${Object.keys(P.yaw).length ? ' · what-if: ' + Object.entries(P.yaw).map(([k, v]) => k + ' turned ' + v + '°').join(', ') : ''}`;
+  title.textContent = `${P.name} · ${s.objects.length} objects${Object.keys(P.yaw).length ? ' · what-if: ' + Object.entries(P.yaw).map(([k, v]) => k + ' turned ' + v + '°' + (P.shift[k] && (P.shift[k][0] || P.shift[k][1]) ? ' moved ' + P.shift[k].join('/') + ' m' : '')).join(', ') : ''}`;
   bar.appendChild(title);
   for (const key of Object.keys(P.runs)) btn(key, () => play((current = key)), key);
   btn('Replay', () => play(current));
