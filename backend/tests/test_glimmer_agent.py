@@ -375,3 +375,22 @@ def test_the_schema_is_sent_as_the_server_can_enforce_it() -> None:
     recommendation = sent["properties"]["recommendations"]["items"]
     assert recommendation["additionalProperties"] is False
     assert "pattern" in json.dumps(output_schema())  # the reply is still checked with them
+
+
+def test_the_run_schema_allows_exactly_the_runs_ids_actions_and_sources() -> None:
+    """The grammar can't use patterns, so the run's values are enums (#28)."""
+    from app.agent.output import output_schema
+
+    ctx = context(*demo())
+    schema = output_schema(ctx)
+    rec = schema["$defs"]["Recommendation"]["properties"]
+    ids = rec["targetObjectId"]["anyOf"][0]["enum"]
+    assert ids == sorted(ctx.object_ids)
+    assert set(rec["actionType"]["enum"]) <= set(ctx.actions)
+    assert rec["sourceRefs"]["items"]["enum"] == sorted(ctx.source_ids)
+    obs = schema["$defs"]["Observation"]["properties"]["objectId"]
+    assert obs["anyOf"][0]["enum"] == ids
+    assert (
+        output_schema()["$defs"]["Recommendation"]["properties"]["targetObjectId"]
+        != (rec["targetObjectId"])
+    )  # without a run, the generic schema

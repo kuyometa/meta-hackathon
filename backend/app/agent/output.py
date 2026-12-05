@@ -54,9 +54,36 @@ class AgentOutput(_Strict):
     followUpQuestion: str | None = Field(default=None, max_length=160, pattern=_TEXT)
 
 
-def output_schema() -> dict[str, Any]:
-    """JSON Schema for ``response_format`` (llama.cpp turns it into a grammar)."""
-    return AgentOutput.model_json_schema()
+def output_schema(ctx: RunContext | None = None) -> dict[str, Any]:
+    """JSON Schema for ``response_format`` (llama.cpp turns it into a grammar).
+
+    With a run context, ids and actions become ``enum``s of exactly the allowed values
+    (#28): the server's grammar cannot express our ``pattern``s, so without the enums
+    Glimmer could answer e.g. ``targetObjectId: "door_01"`` and fail validation twice.
+    ``parse`` still applies every check.
+    """
+    schema = AgentOutput.model_json_schema()
+    if ctx is None:
+        return schema
+    defs = schema["$defs"]
+    ids = sorted(ctx.object_ids)
+    one_of_ids = {"anyOf": [{"type": "string", "enum": ids}, {"type": "null"}]} if ids else None
+    if one_of_ids:
+        defs["Observation"]["properties"]["objectId"] = {**one_of_ids, "title": "Objectid"}
+        defs["Recommendation"]["properties"]["targetObjectId"] = {
+            **one_of_ids,
+            "title": "Targetobjectid",
+        }
+    allowed = [a for a in defs["Recommendation"]["properties"]["actionType"]["enum"]
+               if a in ctx.actions]  # fmt: skip
+    if allowed:
+        defs["Recommendation"]["properties"]["actionType"]["enum"] = allowed
+    if ctx.source_ids:
+        defs["Recommendation"]["properties"]["sourceRefs"]["items"] = {
+            "type": "string",
+            "enum": sorted(ctx.source_ids),
+        }
+    return schema
 
 
 @dataclass(frozen=True)
