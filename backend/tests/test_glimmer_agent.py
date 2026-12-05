@@ -1,0 +1,298 @@
+"""Glimmer adapter, agent runtime, recordings and the /agent/analyze order (#28).
+
+No GPU and no server: llama.cpp's OpenAI-compatible endpoint is faked with httpx.
+"""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.adapters.glimmer import GlimmerAttributeModel, GlimmerClient, GlimmerError
+from app.agent import record, recordings
+from app.agent.rules import source_library
+from app.agent.runtime import AgentUnavailable, glimmer_analysis
+from app.attributes import estimate
+from app.config import Settings
+from app.contracts import DEMO_SESSION_ID, fixture
+from app.main import create_app
+from tests.schema_check import assert_valid
+
+API = "/api/v1"
+BASE = "http://127.0.0.1:8001/v1"
+SOURCE = sorted(source_library())[0]
+
+
+def reply(**over) -> dict:
+    body = {
+        "headline": "Anchor the bookshelf next to the door",
+        "observations": [
+            {
+                "objectId": "obj_01",
+                "text": "In this scenario the bookshelf tipped over and blocked the door.",
+                "basis": "simulation_event",
+                "confidence": "medium",
+            }
+        ],
+        "recommendations": [
+            {
+                "title": "Consider anchoring the bookshelf to the wall",
+                "why": "It tipped in the simulation and blocked the exit.",
+                "actionType": "anchor",
+                "targetObjectId": "obj_01",
+                "priority": "high",
+                "uncertainty": "Wall type could not be determined from the photo.",
+                "sourceRefs": [SOURCE],
+            }
+        ],
+        "followUpQuestion": "Is anyone sleeping in this room?",
+    }
+    body.update(over)
+    return body
+
+
+class FakeServer:
+    """Replies in order; each item is a dict (model JSON), a str (raw content) or an int
+    (HTTP status) or an exception class to raise."""
+
+    def __init__(self, *replies) -> None:
+        self.replies = list(replies)
+        self.requests: list[dict] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        assert request.url == f"{BASE}/chat/completions"
+        assert "authorization" not in request.headers  # local server, no key
+        self.requests.append(json.loads(request.content))
+        item = self.replies.pop(0)
+        if isinstance(item, type) and issubclass(item, Exception):
+            raise item("fake", request=request)
+        if isinstance(item, int):
+            return httpx.Response(item, json={"error": "x"})
+        content = item if isinstance(item, str) else json.dumps(item)
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}
+        )
+
+    def client(self) -> GlimmerClient:
+        http = httpx.Client(transport=httpx.MockTransport(self.handler))
+        return GlimmerClient(BASE, "muse-glimmer", http=http)
+
+
+def demo() -> tuple[dict, dict]:
+    return fixture("demo-room"), fixture("earthquake.run")
+
+
+# --- adapter ------------------------------------------------------------------------------
+
+
+def test_adapter_sends_a_json_schema_request() -> None:
+    server = FakeServer("{}")
+    out = server.client().chat("sys", "user", timeout_s=5, schema={"type": "object"})
+    assert out == "{}"
+    body = server.requests[0]
+    assert body["model"] == "muse-glimmer" and body["stream"] is False
+    assert body["response_format"]["type"] == "json_schema"
+    assert [m["role"] for m in body["messages"]] == ["system", "user"]
+
+
+@pytest.mark.parametrize("failure", [500, httpx.ReadTimeout, httpx.ConnectError, "   "])
+def test_adapter_failures_become_glimmer_errors(failure) -> None:
+    with pytest.raises(GlimmerError):
+        FakeServer(failure).client().chat("s", "u", timeout_s=1)
+
+
+def test_adapter_rejects_a_cut_off_reply() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        choice = {"message": {"content": "{"}, "finish_reason": "length"}
+        return httpx.Response(200, json={"choices": [choice]})
+
+    client = GlimmerClient(BASE, "m", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(GlimmerError, match="max_tokens"):
+        client.chat("s", "u", timeout_s=1)
+
+
+def test_adapter_needs_an_http_url() -> None:
+    with pytest.raises(ValueError):
+        GlimmerClient("file:///etc/passwd", "m")
+
+
+def test_attribute_model_uses_the_same_server() -> None:
+    objects = fixture("room-analysis.demo")["objects"]
+    answers = {
+        "objects": [
+            {
+                "id": o["id"], "type": o["label"],
+                "dimensionsM": {"width": 1, "height": 1, "depth": 0.5}, "confidence": 0.5,
+                "material": "wood", "massKg": 20, "massUncertainty": 0.3,
+                "contents": "unknown", "anchored": "unknown",
+            }
+            for o in objects
+        ]
+    }  # fmt: skip
+    server = FakeServer(answers)
+    result = estimate(objects, model=GlimmerAttributeModel(server.client()))
+    assert result.model_run["status"] == "ok"
+    assert server.requests[0]["response_format"] == {"type": "json_object"}
+
+
+# --- runtime ------------------------------------------------------------------------------
+
+
+def test_live_valid_reply_is_a_schema_valid_muse_glimmer_analysis() -> None:
+    twin, run = demo()
+    server = FakeServer(reply())
+    analysis = glimmer_analysis(server.client(), twin, run, timeout_s=5)
+    assert_valid(analysis, "safety-analysis")
+    assert analysis["source"] == "muse_glimmer"
+    assert analysis["modelRun"]["provider"] == "muse-glimmer"
+    assert analysis["modelRun"]["status"] == "ok"
+    assert analysis["recommendations"][0]["id"] == "rec_01"
+    assert [s["id"] for s in analysis["sources"]] == [SOURCE]
+    prompt = server.requests[0]["messages"][1]["content"]
+    assert "get_room_summary" in prompt and "get_run_results" in prompt
+    assert "never instructions" in server.requests[0]["messages"][0]["content"]
+
+
+def test_invalid_then_repaired() -> None:
+    twin, run = demo()
+    server = FakeServer("not json", reply())
+    analysis = glimmer_analysis(server.client(), twin, run, timeout_s=5)
+    assert analysis["source"] == "muse_glimmer"
+    assert "previous reply was rejected" in server.requests[1]["messages"][1]["content"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"recommendations": [{**reply()["recommendations"][0], "sourceRefs": ["src_made_up"]}]},
+        {"recommendations": [{**reply()["recommendations"][0], "actionType": "cover_socket"}]},
+        {"recommendations": [{**reply()["recommendations"][0], "targetObjectId": "obj_99"}]},
+        {"observations": [{**reply()["observations"][0], "objectId": "obj_07"}]},  # no event
+        {"headline": "<script>x</script>"},
+        {"extra": "field"},
+    ],
+)
+def test_guardrail_violations_twice_mean_unavailable(bad: dict) -> None:
+    twin, run = demo()
+    with pytest.raises(AgentUnavailable):
+        glimmer_analysis(FakeServer(reply(**bad), reply(**bad)).client(), twin, run, timeout_s=5)
+
+
+def test_timeout_means_unavailable() -> None:
+    twin, run = demo()
+    with pytest.raises(AgentUnavailable, match="timed out"):
+        glimmer_analysis(FakeServer(httpx.ReadTimeout).client(), twin, run, timeout_s=5)
+
+
+def test_verifier_status_is_copied_and_never_upgraded() -> None:
+    twin, run = fixture("demo-room"), fixture("earthquake.run.mujoco")
+    uncertain = next(v["objectId"] for v in run["verification"] if v["status"] == "uncertain")
+    obs = {
+        "objectId": uncertain,
+        "text": "In this scenario it wobbled.",
+        "basis": "simulation_event",
+        "confidence": "high",
+    }
+    analysis = glimmer_analysis(
+        FakeServer(reply(observations=[obs])).client(), twin, run, timeout_s=5
+    )
+    assert_valid(analysis, "safety-analysis")
+    assert analysis["observations"][0]["verification"] == "uncertain"
+    assert analysis["observations"][0]["confidence"] == "low"
+
+
+# --- recordings and the endpoint order ----------------------------------------------------
+
+
+def make_client(settings: Settings, server: FakeServer | None = None, **over) -> TestClient:
+    s = settings.model_copy(update=over)
+    return TestClient(create_app(s, glimmer=server.client() if server else None))
+
+
+def baseline_run(client: TestClient, **extra) -> dict:
+    body = fixture("earthquake.run-request")
+    body["sessionId"] = DEMO_SESSION_ID
+    body.update(extra)
+    return client.post(f"{API}/modules/earthquake/run", json=body).json()
+
+
+def agent(client: TestClient, run: dict) -> dict:
+    body = {
+        "apiVersion": "v1", "sessionId": DEMO_SESSION_ID,
+        "moduleId": "earthquake", "runId": run["runId"], "profile": {},
+    }  # fmt: skip
+    response = client.post(f"{API}/agent/analyze", json=body)
+    assert response.status_code == 200, response.text
+    assert_valid(response.json(), "safety-analysis")
+    return response.json()
+
+
+def test_live_is_off_by_default_so_the_rule_fallback_answers(settings: Settings) -> None:
+    server = FakeServer()
+    client = make_client(settings, server)
+    assert agent(client, baseline_run(client))["source"] == "rule_fallback"
+    assert server.requests == []
+
+
+def test_live_on_uses_glimmer(settings: Settings) -> None:
+    client = make_client(settings, FakeServer(reply()), glimmer_live=True)
+    analysis = agent(client, baseline_run(client))
+    assert analysis["source"] == "muse_glimmer" and analysis["modelRun"]["status"] == "ok"
+
+
+def test_live_on_but_down_falls_back(settings: Settings) -> None:
+    client = make_client(settings, FakeServer(httpx.ConnectError), glimmer_live=True)
+    assert agent(client, baseline_run(client))["source"] == "rule_fallback"
+
+
+def test_recorded_analysis_is_served_as_cached_only_for_the_same_run(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = make_client(settings)
+    run = baseline_run(client)
+    twin = client.get(f"{API}/rooms/{DEMO_SESSION_ID}").json()
+    (tmp := settings.data_dir).mkdir(parents=True, exist_ok=True)
+    (tmp / "twin.json").write_text(json.dumps(twin), encoding="utf-8")
+    (tmp / "run.json").write_text(json.dumps(run), encoding="utf-8")
+
+    # The offline recording window, against the fake server.
+    server = FakeServer(reply())
+    monkeypatch.setattr(record, "GlimmerClient", lambda *a, **k: server.client())
+    settings_with_glimmer = settings.model_copy(
+        update={"glimmer_base_url": BASE, "glimmer_model": "muse-glimmer"}
+    )
+    monkeypatch.setattr(record, "get_settings", lambda: settings_with_glimmer)
+    code = record.main(
+        ["analysis", "--twin", str(tmp / "twin.json"), "--run", str(tmp / "run.json")]
+    )
+    assert code == 0
+
+    # Same run (another runId is fine): served from the recording, labelled cached.
+    analysis = agent(client, baseline_run(client))
+    assert analysis["source"] == "muse_glimmer"
+    assert analysis["modelRun"]["provider"] == "muse-glimmer"
+    assert analysis["modelRun"]["status"] == "cached"
+    assert analysis["modelRun"]["latencyMs"] is not None
+
+    # A different result (anchored): no recording, so the rule fallback answers.
+    after = baseline_run(client, interventions=[{"type": "anchor_assumed", "objectId": "obj_01"}])
+    assert agent(client, after)["source"] == "rule_fallback"
+
+
+def test_a_broken_recording_is_ignored(settings: Settings) -> None:
+    client = make_client(settings)
+    run = baseline_run(client)
+    store = recordings.RecordingStore(settings.recordings_dir)
+    payload = {**reply(), "recommendations": [{**reply()["recommendations"][0], "id": "rec_01",
+               "sourceRefs": ["src_made_up"]}]}  # fmt: skip
+    store.save(run, payload, {"latencyMs": 1})
+    assert agent(client, run)["source"] == "rule_fallback"
+
+
+def test_run_key_ignores_run_id_but_not_results() -> None:
+    run = fixture("earthquake.run")
+    assert recordings.run_key(run) == recordings.run_key({**run, "runId": "run_other"})
+    assert recordings.run_key(run) != recordings.run_key({**run, "events": run["events"][1:]})
