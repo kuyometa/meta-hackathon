@@ -8,6 +8,7 @@ are not printed in reprs or logs.
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +23,23 @@ DEFAULT_CORS_ORIGIN_REGEX = (
     r"^https?://(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}"
     r"|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$"
 )
+
+# One SAM 3 call per prompt (the label is the prompt). Same phrases as the #16 test run,
+# plus common furniture for the earthquake module.
+DEFAULT_RECONSTRUCT_PROMPTS = [
+    "sofa",
+    "coffee table",
+    "television",
+    "tv cabinet",
+    "shelf",
+    "bookshelf",
+    "dresser",
+    "wardrobe",
+    "chair",
+    "potted plant",
+    "curtain",
+]
+DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / ".data"
 
 
 class Settings(BaseSettings):
@@ -38,6 +56,15 @@ class Settings(BaseSettings):
     sam3d_api_key: SecretStr | None = None
     model_provider: str | None = None
 
+    # fal.ai (SAM 3 + SAM 3D, ADR-0003). Live 3D runs only when LIVE_3D=true AND FAL_KEY
+    # is set (Computer 1). Otherwise reconstruction uses the cache or the demo room.
+    fal_key: SecretStr | None = None
+    live_3d: bool = False
+    fal_timeout_s: float = 300.0
+    reconstruct_prompts: list[str] = DEFAULT_RECONSTRUCT_PROMPTS
+    # Local GLB store and the reconstruction cache (never committed).
+    data_dir: Path = DEFAULT_DATA_DIR
+
     cors_origins: list[str] = DEFAULT_CORS_ORIGINS
     cors_origin_regex: str | None = DEFAULT_CORS_ORIGIN_REGEX
 
@@ -52,6 +79,10 @@ class Settings(BaseSettings):
     @property
     def sam3d_enabled(self) -> bool:
         return _has_secret(self.sam3d_api_key)
+
+    @property
+    def fal_enabled(self) -> bool:
+        return self.live_3d and _has_secret(self.fal_key)
 
 
 def _has_secret(value: SecretStr | None) -> bool:

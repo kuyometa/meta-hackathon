@@ -1,0 +1,347 @@
+"""Whole-room reconstruction: photo → SAM 3 → SAM 3D → twin with meshes (ADR-0003, #34).
+
+Outcomes, always labelled (spec §9):
+
+* **cached**: the same photo + prompts were reconstructed before. Served from the local
+  cache with no fal call (cost guard).
+* **live**: fal SAM 3 + SAM 3D, then the simulation pipeline (frame mapping, layout fix,
+  GLB normalization). The result is cached by image hash.
+* **demo**: live 3D is off (``LIVE_3D``/``FAL_KEY`` unset). The demo room from the
+  contract fixture.
+* **fallback**: fal failed or found nothing. The session's current twin (boxes) is kept.
+
+The photo is dropped from memory when the job ends. Only its hash is kept, as the
+cache key.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import time
+from collections.abc import Callable
+from concurrent.futures import Executor
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from app import simulation
+from app.adapters.fal_sam import FalClient, FalError, glb_url, mask_url
+from app.assets import AssetStore, asset_url
+from app.contracts import fixture
+from app.errors import ApiError
+from app.jobs import MAX_ACTIVE_JOBS, JobStore, new_job
+from app.photos import Photo
+from app.store import SessionStore
+
+logger = logging.getLogger("safetwin.reconstruct")
+
+MIN_SCORE = 0.5
+MAX_OBJECTS = 20
+
+FalFactory = Callable[[], FalClient | None]
+
+
+class Reconstructor:
+    def __init__(
+        self,
+        *,
+        sessions: SessionStore,
+        jobs: JobStore,
+        assets: AssetStore,
+        cache_dir: Path,
+        fal_factory: FalFactory,
+        executor: Executor,
+        default_prompts: list[str],
+    ) -> None:
+        self._sessions = sessions
+        self._jobs = jobs
+        self._assets = assets
+        self._cache_dir = cache_dir
+        self._fal_factory = fal_factory
+        self._executor = executor
+        self._default_prompts = default_prompts
+
+    # --- API entry point ----------------------------------------------------------------
+
+    def start(self, session_id: str, prompts: list[str] | None) -> dict[str, Any]:
+        session = self._sessions.get(session_id)
+        if session is None:
+            raise ApiError(404, "NOT_FOUND", "This session was not found. Start a new scan.")
+        if session.job_id:
+            existing = self._jobs.get(session.job_id)
+            if existing and existing["status"] != "failed":
+                return existing
+        if session.photo is None:
+            raise ApiError(
+                422,
+                "UNPROCESSABLE",
+                "No room photo is held for this session. Scan again or use the demo room.",
+                fallback_available=True,
+            )
+        if self._jobs.active_count() >= MAX_ACTIVE_JOBS:
+            raise ApiError(
+                429,
+                "RATE_LIMITED",
+                "A 3D reconstruction is already running. Please try again shortly.",
+                retryable=True,
+                fallback_available=True,
+            )
+        job = new_job(session_id)
+        self._jobs.add(job)
+        self._sessions.set_job(session_id, job["jobId"])
+        photo = session.photo
+        prompts = list(prompts or self._default_prompts)
+        self._executor.submit(self._run, job["jobId"], session_id, photo, prompts)
+        return self._jobs.get(job["jobId"]) or job
+
+    # --- job body -----------------------------------------------------------------------
+
+    def _run(self, job_id: str, session_id: str, photo: Photo, prompts: list[str]) -> None:
+        started = time.perf_counter()
+        update = lambda **f: self._jobs.update(job_id, **f)  # noqa: E731
+        try:
+            update(status="running", stage="detecting", progress=0.05)
+            key = cache_key(photo, prompts)
+            cached = self._load_cache(key)
+            if cached is not None:
+                self._finish(job_id, session_id, cached, source="cached", provider="fal-ai/sam-3")
+                return
+            fal = self._fal_factory()
+            pipeline = simulation.perception()
+            if fal is None or pipeline is None:
+                self._finish_demo(job_id, session_id)
+                return
+            try:
+                twin, warnings = self._live(job_id, session_id, photo, prompts, fal, pipeline)
+            except (FalError, NothingFound) as exc:
+                self._finish_fallback(job_id, session_id, str(exc), started)
+                return
+            self._store_cache(key, twin)
+            self._finish(
+                job_id,
+                session_id,
+                twin,
+                source="live",
+                provider="fal-ai/sam-3",
+                warnings=warnings,
+                latency_ms=int((time.perf_counter() - started) * 1000),
+            )
+        except Exception as exc:  # noqa: BLE001 - a job must always end in a state
+            logger.error("reconstruction job %s failed: %s", job_id, type(exc).__name__)
+            update(
+                status="failed",
+                stage="failed",
+                progress=1.0,
+                error={
+                    "code": "INTERNAL_ERROR",
+                    "message": "The 3D reconstruction failed. Keep the boxes or use the demo.",
+                    "retryable": True,
+                    "fallbackAvailable": True,
+                    "requestId": job_id,
+                },
+            )
+        finally:
+            # Contract v1.1: the photo is dropped when the job ends.
+            self._sessions.set_photo(session_id, None)
+
+    def _live(
+        self,
+        job_id: str,
+        session_id: str,
+        photo: Photo,
+        prompts: list[str],
+        fal: FalClient,
+        pipeline: tuple[Any, Any],
+    ) -> tuple[dict[str, Any], list[str]]:
+        perception, layout = pipeline
+        image_uri = photo.data_uri()
+
+        detections: list[dict[str, Any]] = []
+        masks: list[str] = []
+        for i, prompt in enumerate(prompts):
+            response = fal.detect(image_uri, prompt)
+            found = perception.detections_from_fal(response, prompt, min_score=MIN_SCORE)
+            for det in found:
+                url = mask_url(response.get("masks") or [], det["maskIndex"])
+                if url and len(masks) < MAX_OBJECTS:
+                    detections.append(det)
+                    masks.append(url)
+            self._jobs.update(
+                job_id, progress=round(0.05 + 0.35 * (i + 1) / len(prompts), 3),
+                objectsTotal=len(masks),
+            )  # fmt: skip
+        if not masks:
+            raise NothingFound("No furniture was detected in the photo.")
+
+        self._jobs.update(job_id, stage="reconstructing", progress=0.45)
+        out = fal.reconstruct(image_uri, masks)
+        glbs = out.get("individual_glbs") or []
+        # metadata[k] describes individual_glbs[k]; object_index names the mask we sent
+        # (== detections index). Pair by index, never by sorted position.
+        pairs: list[tuple[int, Any, dict[str, Any]]] = []
+        seen: set[int] = set()
+        for pos, m in enumerate(out.get("metadata") or []):
+            obj_index = int(m.get("object_index", pos))
+            if pos < len(glbs) and 0 <= obj_index < len(detections) and obj_index not in seen:
+                seen.add(obj_index)
+                pairs.append((obj_index, glbs[pos], m))
+        pairs.sort(key=lambda p: p[0])
+        count = len(pairs)
+        warnings: list[str] = []
+        if count < len(detections):
+            warnings.append(f"3D meshes were made for {count} of {len(detections)} objects.")
+        if count == 0:
+            raise NothingFound("The 3D service returned no objects.")
+
+        self._jobs.update(job_id, stage="placing", progress=0.7)
+        glb_bytes, entries, matched = [], [], []
+        for i, (obj_index, glb, m) in enumerate(pairs):
+            data = fal.download(glb_url(glb) or "")
+            glb_bytes.append(data)
+            matched.append(detections[obj_index])
+            entries.append(
+                {
+                    "label": detections[obj_index]["label"],
+                    "translation": m["translation"],
+                    "scale": m["scale"],
+                    "rotation": m.get("rotation", [0, 0, 0, 1]),
+                    "boundsLocal": perception.local_bounds(data),
+                }
+            )
+            self._jobs.update(
+                job_id, objectsDone=i + 1, progress=round(0.7 + 0.25 * (i + 1) / count, 3)
+            )
+
+        placed = perception.build_twin_objects(entries, detections=matched)
+        fixed = layout.fix_layout(placed["objects"], placed["room"]["dimensionsM"])
+        warnings += placed["warnings"] + fixed["warnings"]
+        objects = fixed["objects"]
+        for index, obj in enumerate(objects):
+            root = placed["glbRoots"][obj["id"]]
+            normalized = perception.normalize_glb(glb_bytes[index], **root)
+            stats = perception.glb_stats(normalized)
+            warnings += [f"{obj['displayName']}: {w}" for w in stats.get("warnings", [])]
+            obj["asset"] = {"kind": "sam3d", "url": asset_url(self._assets.put(normalized))}
+
+        twin = {
+            "apiVersion": "v1",
+            "sessionId": session_id,
+            "room": {
+                "name": "Scanned room",
+                "dimensionsM": placed["room"]["dimensionsM"],
+                "imageRef": None,
+                "privacy": {"persistImage": False},
+            },
+            "objects": objects,
+            "openings": [],
+            "provenance": {"pipelineSource": "live", "createdAt": _now()},
+        }
+        return twin, warnings
+
+    # --- endings ------------------------------------------------------------------------
+
+    def _finish(
+        self,
+        job_id: str,
+        session_id: str,
+        twin: dict[str, Any],
+        *,
+        source: str,
+        provider: str,
+        warnings: list[str] | None = None,
+        latency_ms: int | None = None,
+    ) -> None:
+        twin = {**twin, "sessionId": session_id}
+        twin["provenance"] = {"pipelineSource": source, "createdAt": _now()}
+        self._sessions.put_twin(session_id, twin)
+        count = len(twin["objects"])
+        self._jobs.update(
+            job_id,
+            status="done",
+            stage="done",
+            progress=1.0,
+            objectsTotal=count,
+            objectsDone=count,
+            source=source,
+            modelRun={
+                "provider": provider,
+                "status": "cached" if source == "cached" else "ok",
+                "latencyMs": latency_ms,
+            },
+            result=twin,
+            warnings=warnings or [],
+        )
+
+    def _finish_demo(self, job_id: str, session_id: str) -> None:
+        twin = fixture("reconstruction-job.done")["result"]
+        twin["sessionId"] = session_id
+        twin["provenance"] = {"pipelineSource": "demo", "createdAt": _now()}
+        self._sessions.put_twin(session_id, twin)
+        count = len(twin["objects"])
+        self._jobs.update(
+            job_id,
+            status="done",
+            stage="done",
+            progress=1.0,
+            objectsTotal=count,
+            objectsDone=count,
+            source="demo",
+            modelRun={"provider": "fixture", "status": "mock", "latencyMs": None},
+            result=twin,
+            warnings=["Live 3D is switched off; showing the demo room."],
+        )
+
+    def _finish_fallback(self, job_id: str, session_id: str, reason: str, started: float) -> None:
+        twin = self._sessions.twin(session_id)
+        self._jobs.update(
+            job_id,
+            status="done",
+            stage="done",
+            progress=1.0,
+            source="fallback",
+            modelRun={
+                "provider": "fal-ai/sam-3",
+                "status": "degraded",
+                "latencyMs": int((time.perf_counter() - started) * 1000),
+            },
+            result=twin,
+            warnings=[f"3D reconstruction is unavailable ({reason}) Showing boxes instead."],
+        )
+
+    # --- cache --------------------------------------------------------------------------
+
+    def _cache_file(self, key: str) -> Path:
+        return self._cache_dir / f"{key}.json"
+
+    def _load_cache(self, key: str) -> dict[str, Any] | None:
+        path = self._cache_file(key)
+        if not path.is_file():
+            return None
+        try:
+            twin = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        for obj in twin.get("objects", []):
+            url = (obj.get("asset") or {}).get("url") or ""
+            if url and self._assets.path(url.rsplit("/", 1)[-1]) is None:
+                return None  # a GLB is missing: treat as a miss
+        return twin
+
+    def _store_cache(self, key: str, twin: dict[str, Any]) -> None:
+        self._cache_dir.mkdir(parents=True, exist_ok=True)
+        self._cache_file(key).write_text(json.dumps(twin), encoding="utf-8")
+
+
+class NothingFound(Exception):
+    pass
+
+
+def cache_key(photo: Photo, prompts: list[str]) -> str:
+    """Image hash + prompt list: the same photo never calls fal twice."""
+    return hashlib.sha256(f"{photo.sha256}|{'|'.join(prompts)}".encode()).hexdigest()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
