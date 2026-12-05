@@ -13,6 +13,7 @@ import type {
   ModuleList,
   ModuleRunRequest,
   ModuleRunResult,
+  PosesDocument,
   ReconstructionJob,
   RoomAnalysis,
   RoomAssets,
@@ -178,6 +179,14 @@ export class HttpSafeTwinApi implements SafeTwinApi {
 
   compare(moduleId: ModuleId, input: ModuleRunRequest): Promise<ComparisonResult> {
     return this.request('POST', `modules/${encodeURIComponent(moduleId)}/compare`, input);
+  }
+
+  getPoses(keyframesUrl: string): Promise<PosesDocument> {
+    return this.request('GET', keyframesUrl);
+  }
+
+  assetUri(url: string): string | null {
+    return resolveApiUrl(this.baseUrl, url);
   }
 
   getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {

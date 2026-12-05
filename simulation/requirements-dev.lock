@@ -1,3 +1,6 @@
+# Exact environment of Computer 3 (macOS arm64, CPython 3.9.6; mujoco 3.3.7).
+# On Python >= 3.10 (Computer 1: Windows x64, CPython 3.14) install from pyproject
+# instead: pip install "./simulation[dev]"  (mujoco 3.8.0 via the env marker, #70).
 absl-py==2.3.1
 attrs==26.1.0
 coacd==1.0.14

@@ -18,7 +18,7 @@ SCENARIO = {
 
 @pytest.fixture
 def room() -> dict:
-    return json.loads((FIXTURES / "demo_room.json").read_text())
+    return json.loads((FIXTURES / "demo_room.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -107,7 +107,7 @@ CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 
 
 def _contract(path: str):
-    return json.loads((CONTRACTS / path).read_text())
+    return json.loads((CONTRACTS / path).read_text(encoding="utf-8"))
 
 
 def test_generator_reproduces_contract_fixture_and_validates():
