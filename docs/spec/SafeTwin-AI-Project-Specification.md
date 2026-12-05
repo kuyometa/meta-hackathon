@@ -688,7 +688,7 @@ Rules use confirmed or estimated dimensions and user-declared profiles (e.g. typ
 ## 12. UX, visual language and copy
 
 - Calm, caring, health-oriented look: reassuring, not fear-driven.
-- Light/dark themes; calm teal/blue primary; risks in measured amber/red with icons.
+- Light/dark themes; neutral grey with a violet primary (changed from teal/blue by the human on 2026-12-05, #136/#137); risks in measured amber/red with icons. 3D room: angled start view, soft shadows, grid floor; no glows.
 - Every risk comes with a reason and a fix. One clear primary action per screen.
 - Labels: "AI recommendation", "Simulation observation", "Physics verified" / "Uncertain", "Rule finding", "Confirmed by you", "3D by SAM 3D" / "Approximate box".
 
