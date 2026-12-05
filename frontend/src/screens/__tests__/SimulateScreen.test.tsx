@@ -32,13 +32,11 @@ describe('Simulate (mock API)', () => {
     expect(screen.getByText(/Not an earthquake prediction/)).toBeOnTheScreen();
   });
 
-  it('the demo room pre-selects Strong, runs it and shows results with badges, then hands the run on', async () => {
+  it('the demo room pre-selects Strong, runs it and shows the results, then hands the run on', async () => {
     const { handed } = await setup();
     expect(screen.getByRole('radio', { name: 'Strong · 0.8 g' })).toBeChecked();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
     const result = within(await screen.findByTestId('run-result'));
-    expect(result.getByText('⚙ MuJoCo')).toBeOnTheScreen();
-    expect(result.getByText('◐ Cached run')).toBeOnTheScreen();
     expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     expect(result.getByText(/^Bookshelf tipped over/)).toBeOnTheScreen();
     expect(result.getAllByText(/^Skateboard fell/).length).toBeGreaterThan(0);
@@ -60,7 +58,6 @@ describe('Simulate (mock API)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.useDemo }));
     expect(await screen.findByText(simulateCopy.demoNote)).toBeOnTheScreen();
-    expect(screen.getByText('◐ Cached run')).toBeOnTheScreen();
   });
 
   it('a retryable error offers Try again, and the retry succeeds', async () => {
@@ -88,19 +85,18 @@ describe('Simulate (mock API)', () => {
       (globalThis as unknown as { __DEV__: boolean }).__DEV__ = dev;
     });
 
-    it('a release build (__DEV__ false) has no debug toggle, but keeps the source row: room, run and engine', async () => {
+    it('a release build (__DEV__ false) has no debug toggle and no source labels under the replay', async () => {
       (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
       await setup();
       expect(debugToggle()).toBeNull();
       expect(screen.queryByText('WebView viewer')).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
       const result = within(await screen.findByTestId('run-result'));
-      const row = within(result.getByLabelText('Sources'));
-      expect(await row.findByText(/^◐ Room: |^◇ Room: |^● Room: |^↺ Room: /)).toBeOnTheScreen();
-      expect(row.getByText('◐ Cached run')).toBeOnTheScreen();
-      expect(row.getByText('⚙ MuJoCo')).toBeOnTheScreen();
-      // Not repeated in the results below the row.
-      expect(result.getAllByText('⚙ MuJoCo')).toHaveLength(1);
+      expect(result.getByTestId('player')).toBeOnTheScreen();
+      expect(result.queryByText('◐ Cached run')).toBeNull();
+      expect(result.queryByText('⚙ MuJoCo')).toBeNull();
+      // Verification badges on the outcomes stay.
+      expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     });
 
     it('a development build keeps the debug toggle and opens the 3D debug panel', async () => {

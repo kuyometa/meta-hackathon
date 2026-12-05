@@ -45,7 +45,10 @@ export function RunResults({
   run: ModuleRunResult;
   nameOf?: NameOf;
   title?: string;
-  /** false when a SourceRow for this run is already on screen (Simulate, #141). */
+  /**
+   * false on Simulate: the human asked for no source labels under the replay (#141,
+   * 2026-12-05; spec change pending with the leader).
+   */
   showBadges?: boolean;
 }) {
   const { colors } = useTheme();

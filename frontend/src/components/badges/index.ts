@@ -1,4 +1,4 @@
-export { Badge, EngineBadge, RoomSourceBadge, SourceBadge, SourceRow, VerificationBadge } from './Badge';
+export { Badge, EngineBadge, SourceBadge, VerificationBadge } from './Badge';
 export {
   dependsOnText,
   engineCopy,
