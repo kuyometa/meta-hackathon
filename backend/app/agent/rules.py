@@ -21,7 +21,10 @@ _EVENT_TEXT = {
     "slide": "In this scenario the {name} slid out of place.",
     "wobble": "In this scenario the {name} wobbled but stayed upright.",
     "path_obstructed": "In this scenario the {name} ended up blocking the {target}.",
+    "collide": "In this scenario the {name} hit the {target}.",
+    "on_bed": "In this scenario the {name} landed on the {target}.",
 }
+_LOWER = {"high": "medium", "medium": "low", "low": "low"}
 # Events that call for anchoring the object (actionType "anchor" -> anchor_assumed).
 _ANCHOR_EVENTS = {"tip", "fall", "slide"}
 _PAST = {"tip": "tipped over", "fall": "fell", "slide": "slid"}
@@ -50,6 +53,17 @@ def _names(twin: dict[str, Any]) -> dict[str, str]:
     return names
 
 
+def _uncertainty(name: str, check: dict[str, Any] | None) -> str:
+    text = (
+        f"We can't tell from the photo whether the {name} is already anchored or what the "
+        "wall is made of."
+    )
+    if check is not None and check.get("status") == "uncertain":
+        text += " The independent check found this result uncertain"
+        text += f" ({check['note'].rstrip('.')})." if check.get("note") else "."
+    return text
+
+
 def analyze(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     started = time.perf_counter()
     names = _names(twin)
@@ -59,23 +73,34 @@ def analyze(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     def name(object_id: str) -> str:
         return names.get(object_id, object_id).lower()
 
+    # The independent verifier (spec §10) can only lower confidence; its status is copied
+    # as is and an "uncertain" finding is said to be uncertain.
+    checks = {v["objectId"]: v for v in run.get("verification") or []}
+
     observations = []
     per_object: dict[str, list[dict[str, Any]]] = {}
     for event in run.get("events", []):
         template = _EVENT_TEXT.get(event["event"])
         if template is None:
             continue
-        observations.append(
-            {
-                "objectId": event["objectId"],
-                "text": template.format(
-                    name=name(event["objectId"]), target=name(event.get("targetId") or "")
-                ),
-                "basis": "simulation_event",
-                "confidence": "medium",
-            }
-        )
-        per_object.setdefault(event["objectId"], []).append(event)
+        object_id = event["objectId"]
+        observation: dict[str, Any] = {
+            "objectId": object_id,
+            "text": template.format(name=name(object_id), target=name(event.get("targetId") or "")),
+            "basis": "simulation_event",
+            "confidence": "medium",
+        }
+        check = checks.get(object_id)
+        if check is not None:
+            observation["verification"] = check["status"]
+            if check["status"] == "uncertain":
+                observation["confidence"] = _LOWER[observation["confidence"]]
+                observation["text"] += " An independent check says this result is uncertain"
+                observation["text"] += (
+                    f": {check['note'].rstrip('.')}." if check.get("note") else "."
+                )
+        observations.append(observation)
+        per_object.setdefault(object_id, []).append(event)
 
     candidates = []
     for object_id, events in per_object.items():
@@ -98,10 +123,7 @@ def analyze(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
                     "actionType": "anchor",
                     "targetObjectId": object_id,
                     "priority": priority,
-                    "uncertainty": (
-                        f"We can't tell from the photo whether the {name(object_id)} is "
-                        "already anchored or what the wall is made of."
-                    ),
+                    "uncertainty": _uncertainty(name(object_id), checks.get(object_id)),
                     "sourceRefs": source_ids[:1],
                 },
             )

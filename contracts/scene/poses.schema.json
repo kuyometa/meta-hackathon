@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/scene/poses.schema.json",
+  "title": "Scene poses (poses.v2): pose keyframes for the WebView viewer (ADR-0004, protocol §8, #51)",
+  "description": "Exported by physics_mujoco. Frame i is at t = i / fps. Array lengths: positions = 3·frameCount, quaternions = 4·frameCount (checked by tests, not expressible in JSON Schema).",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "poses.v2"
+    },
+    "runId": {
+      "$ref": "../schemas/common.schema.json#/$defs/runId"
+    },
+    "engine": {
+      "$ref": "../schemas/common.schema.json#/$defs/engine"
+    },
+    "fps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120,
+      "description": "60 by default; 30 if a run would exceed the 2 MB budget. The viewer always uses this value and interpolates (lerp/slerp) as needed."
+    },
+    "frameCount": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "durationSec": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 60,
+      "description": "= (frameCount − 1) / fps."
+    },
+    "frame": {
+      "type": "object",
+      "properties": {
+        "units": {
+          "const": "m"
+        },
+        "up": {
+          "const": "+y"
+        },
+        "origin": {
+          "const": "room floor centre"
+        },
+        "quaternion": {
+          "const": "xyzw"
+        },
+        "objectOrigin": {
+          "const": "base-footprint centre"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "units",
+        "up",
+        "origin",
+        "quaternion",
+        "objectOrigin"
+      ],
+      "description": "Same frame as scene.v1 and contracts/README.md Conventions."
+    },
+    "floor": {
+      "type": "object",
+      "properties": {
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 6,
+          "description": "Floor offset per frame [x,y,z,…] (y = 0). The viewer moves the room group (room + all objects) by it."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "positions"
+      ]
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "objectId": {
+            "$ref": "../schemas/common.schema.json#/$defs/objectId"
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 6,
+            "description": "Base-footprint centre carried by the body (not the body frame or COM) per frame, relative to the moving floor, metres, rounded to 1 mm. A tipping object's position therefore moves with the pivot."
+          },
+          "quaternions": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 8,
+            "description": "Object orientation per frame [x,y,z,w,…] in the room frame, rounded to 1e-4."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "objectId",
+          "positions",
+          "quaternions"
+        ]
+      },
+      "description": "One track per object that moves relative to the floor (> 1 mm or > 0.5°). Objects without a track keep their Object.transform and ride with the floor."
+    },
+    "markers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "timeSec": {
+            "type": "number",
+            "minimum": 0
+          },
+          "objectId": {
+            "$ref": "../schemas/common.schema.json#/$defs/objectId"
+          },
+          "event": {
+            "$ref": "../schemas/common.schema.json#/$defs/eventType"
+          },
+          "targetId": {
+            "type": "string",
+            "description": "Opening or object id (path_obstructed, collide, on_bed)."
+          },
+          "severity": {
+            "$ref": "../schemas/common.schema.json#/$defs/severity"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "timeSec",
+          "objectId",
+          "event",
+          "severity"
+        ]
+      },
+      "description": "Same events as the run, with the run's severity, so the viewer needs no join. (objectId, event) is not unique: path_obstructed fires per blocked opening and collide per partner, with targetId. path_obstructed uses the landing time, as in scene.v1."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "runId",
+    "engine",
+    "fps",
+    "frameCount",
+    "durationSec",
+    "frame",
+    "floor",
+    "tracks",
+    "markers"
+  ]
+}

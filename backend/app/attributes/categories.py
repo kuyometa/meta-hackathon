@@ -45,6 +45,14 @@ PRIORS: dict[str, CategoryPrior] = {
     "lamp": CategoryPrior(0.35, 1.6, 0.35, "metal", 5.0, 0.4, "none"),
     "mirror": CategoryPrior(0.6, 1.2, 0.03, "glass", 12.0, 0.4, "none"),
     "socket": CategoryPrior(0.08, 0.08, 0.04, "plastic", 0.1, 0.5, "none"),
+    # Bedroom demo room (#35): single bed, desk, chairs, armchair, rug, wall objects.
+    "desk": CategoryPrior(1.2, 0.75, 0.6, "particle_board", 30.0, 0.35, "unknown"),
+    "office_chair": CategoryPrior(0.65, 1.1, 0.65, "plastic_metal", 13.0, 0.35, "none"),
+    "armchair": CategoryPrior(0.85, 0.9, 0.85, "upholstered_wood", 30.0, 0.4, "none"),
+    "rug": CategoryPrior(1.6, 0.01, 2.3, "fabric", 6.0, 0.5, "none"),
+    "air_conditioner": CategoryPrior(0.85, 0.3, 0.22, "plastic_metal", 10.0, 0.3, "none"),
+    "picture_frame": CategoryPrior(0.5, 0.7, 0.03, "wood_glass", 2.5, 0.5, "none"),
+    "skateboard": CategoryPrior(0.8, 0.12, 0.21, "wood", 3.5, 0.3, "none"),
 }
 
 # Detection prompts and common synonyms -> table key.
@@ -61,7 +69,15 @@ ALIASES: dict[str, str] = {
     "outlet": "socket",
     "power_socket": "socket",
     "dining_table": "table",
-    "desk": "table",
+    "writing_desk": "desk",
+    "desk_chair": "office_chair",
+    "swivel_chair": "office_chair",
+    "single_bed": "bed",
+    "carpet": "rug",
+    "ac_unit": "air_conditioner",
+    "picture": "picture_frame",
+    "frame": "picture_frame",
+    "painting": "picture_frame",
     "floor_lamp": "lamp",
 }
 
