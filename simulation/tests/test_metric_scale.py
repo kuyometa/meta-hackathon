@@ -132,6 +132,39 @@ def test_bed_height_outside_its_range_is_clamped():
     assert {"objectId": "obj_01", "axis": "height", "fromM": 1.6, "toM": 0.5} in report["clamped"]
 
 
+def test_room_box_touches_the_outermost_objects():
+    objects = [
+        obj("obj_01", "bed", PRIORS["bed"], (-1.5, 0, 0)),  # x -2.3 … -0.7, z -1 … 1
+        obj("obj_02", "bookshelf", PRIORS["bookshelf"], (1.6, 0, -0.5)),  # x 1.2 … 2.0
+        obj("obj_03", "office_chair", PRIORS["office_chair"], (0.5, 0, 0.5)),
+        obj("obj_04", "rug", (2.5, 0.01, 2.5), (0, 0, 0)),  # floor covering: ignored
+    ]
+    _, room, _ = apply_metric_scale(objects, ROOM, PRIORS)
+    dims = room["dimensionsM"]
+    assert dims["width"] == pytest.approx(4.3 + 0.2)  # span 4.3 m + 0.1 m per side
+    assert dims["length"] == 2.5  # span 2.0 + 0.2 = 2.2 m < the 2.5 m minimum
+
+
+def test_wall_items_take_the_wall_nearest_to_the_furniture_not_the_room_box():
+    """#103 finding 2: with a wide room box the frame snapped to the camera wall."""
+    objects = [
+        obj("obj_01", "bed", PRIORS["bed"], (-1.5, 0, 0)),
+        obj("obj_02", "bookshelf", PRIORS["bookshelf"], (1.6, 0, -0.5)),
+        obj("obj_03", "office_chair", PRIORS["office_chair"], (0.5, 0, 0.5)),
+        obj("obj_04", "picture_frame", (0.35, 0.35, 0.02), (1.95, 1.6, 0.7)),  # right wall
+        obj("obj_05", "air_conditioner", (0.85, 0.28, 0.24), (1.7, 2.2, -0.4)),
+        obj("obj_06", "curtain", (1.8, 2.3, 0.05), (-0.5, 0.2, -1.05)),
+    ]
+    out, room, _ = apply_metric_scale(objects, ROOM, PRIORS)
+    walls = {o["id"]: o["attributes"].get("wall") for o in out}
+    assert walls["obj_04"] == "+x" and walls["obj_05"] == "+x" and walls["obj_06"] == "-z"
+    fixed = {o["id"]: o for o in fix_layout(out, room["dimensionsM"])["objects"]}
+    half_w = room["dimensionsM"]["width"] / 2
+    frame = fixed["obj_04"]["transform"]
+    assert frame["position"][0] == pytest.approx(half_w - 0.01, abs=0.01)  # on the +x wall
+    assert frame["rotation"][1] == pytest.approx(-math.pi / 2)  # facing into the room
+
+
 # --- Openings ----------------------------------------------------------------------------
 
 

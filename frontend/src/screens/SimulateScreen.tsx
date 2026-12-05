@@ -1,13 +1,18 @@
-import { lazy, Suspense, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { radius, spacing, typography } from '../theme/tokens';
+import { createSafeTwinApi, fixtures } from '../api';
+import type { SafeTwinApi } from '../api/SafeTwinApi';
+import type { ModuleRunRequest, ModuleRunResult } from '../api/types';
+import { SimulateFlow } from '../components/simulate/SimulateFlow';
+import type { RootTabScreenProps } from '../navigation/types';
+import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
-// Both 3D stacks load on first use, so they stay out of app start-up (and Home tests).
+// Both 3D stacks load on first use, so they stay out of app start-up (and tests).
 // ADR-0004: the WebView viewer (#58, #36) is the primary path; the R3F spike (#38) stays
-// the labelled fallback until #36 passes on the device.
+// a labelled fallback behind the debug toggle until #36 passes on the device.
 const RoomPlayback = lazy(() =>
   import('../viewer/RoomPlayback').then((m) => ({ default: m.RoomPlayback })),
 );
@@ -22,11 +27,13 @@ const RENDERERS: { id: Renderer; label: string }[] = [
   { id: 'r3f', label: 'R3F (fallback)' },
 ];
 
-export function SimulateScreen() {
+export const simulateScreenCopy = { title: 'Simulate', debug: '3D view (debug)' };
+
+function Debug3D() {
   const { colors } = useTheme();
   const [renderer, setRenderer] = useState<Renderer>('webview');
   return (
-    <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
+    <View style={styles.debug}>
       <View style={[styles.switcher, { borderColor: colors.border }]} accessibilityRole="tablist">
         {RENDERERS.map((r) => {
           const selected = r.id === renderer;
@@ -38,12 +45,7 @@ export function SimulateScreen() {
               onPress={() => setRenderer(r.id)}
               style={[styles.segment, selected && { backgroundColor: colors.primary }]}
             >
-              <Text
-                style={[
-                  typography.caption,
-                  { color: selected ? colors.onPrimary : colors.text, fontWeight: '600' },
-                ]}
-              >
+              <Text style={[typography.caption, { color: selected ? colors.onPrimary : colors.text, fontWeight: '600' }]}>
                 {r.label}
               </Text>
             </Pressable>
@@ -59,6 +61,54 @@ export function SimulateScreen() {
       >
         {renderer === 'webview' ? <RoomPlayback /> : <RoomScene />}
       </Suspense>
+    </View>
+  );
+}
+
+/** Simulate (spec §5 steps 5–6, #91), testable without navigation. */
+export function Simulate({
+  api,
+  sessionId = fixtures.demoRoom.sessionId,
+  onSeeWhatHelps,
+}: {
+  api: SafeTwinApi;
+  sessionId?: string;
+  onSeeWhatHelps: (request: ModuleRunRequest, run: ModuleRunResult) => void;
+}) {
+  const { colors } = useTheme();
+  const [show3d, setShow3d] = useState(false);
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text accessibilityRole="header" style={[typography.title, { color: colors.text }]}>
+        {simulateScreenCopy.title}
+      </Text>
+      <SimulateFlow api={api} sessionId={sessionId} onSeeWhatHelps={onSeeWhatHelps} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: show3d }}
+        onPress={() => setShow3d((v) => !v)}
+        style={[styles.debugToggle, { borderColor: colors.border }]}
+      >
+        <Text style={[typography.caption, { color: colors.textMuted }]}>
+          {show3d ? 'Hide ' : 'Show '}
+          {simulateScreenCopy.debug}
+        </Text>
+      </Pressable>
+      {show3d ? <Debug3D /> : null}
+    </ScrollView>
+  );
+}
+
+export function SimulateScreen({ route, navigation }: RootTabScreenProps<'Simulate'>) {
+  const { colors } = useTheme();
+  const api = useMemo(() => createSafeTwinApi(), []);
+  return (
+    <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <Simulate
+        api={api}
+        sessionId={route.params?.sessionId}
+        onSeeWhatHelps={(request, run) => navigation.navigate('Agent', { request, run })}
+      />
     </SafeAreaView>
   );
 }
@@ -66,12 +116,9 @@ export function SimulateScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  switcher: {
-    flexDirection: 'row',
-    margin: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
+  content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  debugToggle: { minHeight: minTouchTarget, borderWidth: 1, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  debug: { height: 560, gap: spacing.sm },
+  switcher: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
 });

@@ -47,3 +47,17 @@ export const bundledMeshLoaders: Record<string, () => Promise<string>> = Object.
     },
   ]),
 );
+
+/**
+ * The same loaders keyed by the twin's `asset.url`, so a bundled mesh is only used for
+ * the object it was made for (the scanned room's SAM 3D assets).
+ */
+export function bundledLoadersByAssetUrl(
+  twinObjects: { id: string; asset: { url: string | null } }[],
+): Record<string, () => Promise<string>> {
+  const out: Record<string, () => Promise<string>> = {};
+  for (const o of twinObjects) {
+    if (o.asset.url && bundledMeshLoaders[o.id]) out[o.asset.url] = bundledMeshLoaders[o.id];
+  }
+  return out;
+}

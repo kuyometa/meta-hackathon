@@ -83,6 +83,11 @@ let poseFps = 60;
 let floorPositions = null;
 /** scene.v1-style parametric shake, used when there are no floor offsets. */
 let ground = null;
+/** Hazard markers (poses.v2 `markers`): { objectId, timeSec, mesh }. */
+let markers = [];
+const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00' };
+const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
+const markerBox = new THREE.Box3();
 /** Bumped by every loadRoom, so late GLBs from an old room are dropped. */
 let roomGeneration = 0;
 const clock = createClock(0);
@@ -206,6 +211,7 @@ function loadRoom(msg) {
   }
   objects = new Map();
   tracks = new Map();
+  markers = [];
   floorPositions = null;
   ground = null;
   clock.pause();
@@ -309,6 +315,68 @@ function applyPoses(t) {
   }
 }
 
+function clearMarkers() {
+  for (const m of markers) {
+    roomGroup.remove(m.mesh);
+    m.mesh.material.dispose();
+  }
+  markers = [];
+}
+
+/**
+ * One marker per object, coloured by the worst high / medium hazard reached so far, so a
+ * later minor event never hides an earlier serious one. Low events get no marker.
+ */
+function setMarkers(list) {
+  clearMarkers();
+  const byObject = new Map();
+  for (const m of list || []) {
+    if (!MARKER_COLOR[m.severity] || !objects.has(m.objectId)) continue;
+    if (!byObject.has(m.objectId)) byObject.set(m.objectId, []);
+    byObject.get(m.objectId).push({ timeSec: m.timeSec, severity: m.severity });
+  }
+  for (const [objectId, events] of byObject) {
+    events.sort((x, y) => x.timeSec - y.timeSec);
+    const material = new THREE.MeshStandardMaterial({ emissiveIntensity: 0.5 });
+    const mesh = new THREE.Mesh(markerGeometry, material);
+    mesh.name = `marker:${objectId}`;
+    mesh.visible = false;
+    roomGroup.add(mesh);
+    markers.push({ objectId, events, mesh, shown: null });
+  }
+}
+
+const RANK = { medium: 1, high: 2 };
+
+/** Shows each marker from its first event, above its object's current (precise) top. */
+function applyMarkers(t) {
+  for (const m of markers) {
+    let worst = null;
+    for (const e of m.events) {
+      if (e.timeSec > t) break;
+      if (!worst || RANK[e.severity] > RANK[worst]) worst = e.severity;
+    }
+    const entry = objects.get(m.objectId);
+    if (!worst || !entry) {
+      m.mesh.visible = false;
+      continue;
+    }
+    if (m.shown !== worst) {
+      m.mesh.material.color.set(MARKER_COLOR[worst]);
+      m.mesh.material.emissive.set(MARKER_COLOR[worst]);
+      m.shown = worst;
+    }
+    m.mesh.visible = false; // keep the marker out of its own bounding box
+    markerBox.setFromObject(entry.node, true);
+    m.mesh.visible = true;
+    m.mesh.position.set(
+      (markerBox.min.x + markerBox.max.x) / 2 - roomGroup.position.x,
+      markerBox.max.y + 0.18 - roomGroup.position.y,
+      (markerBox.min.z + markerBox.max.z) / 2 - roomGroup.position.z,
+    );
+  }
+}
+
 function setPoses(set) {
   poseFps = set.fps;
   floorPositions = set.floor && set.floor.length >= 3 ? set.floor : null;
@@ -316,6 +384,7 @@ function setPoses(set) {
   tracks = new Map(
     set.tracks.map((tr) => [tr.objectId, { positions: tr.positions, quaternions: tr.quaternions }]),
   );
+  setMarkers(set.markers);
   const unknown = set.tracks.filter((tr) => !objects.has(tr.objectId)).map((tr) => tr.objectId);
   if (unknown.length) postError('tracks for objects not in the room', unknown.join(', '));
   clock.setDuration(set.durationSec);
@@ -359,6 +428,7 @@ let windowStart = performance.now();
 function frame(now) {
   if (clock.tick(now)) post({ type: 'ended', t: clock.t });
   applyPoses(clock.t);
+  applyMarkers(clock.t);
   controls.update();
   renderer.render(scene, camera);
 

@@ -132,9 +132,14 @@ glb_stats(glb_out)   # {"triangles", "textures", "bytes", "warnings"} vs 20k / 1
   depth z), `source: "model_estimate"`. `confidence` is `null` because SAM 3D gives no
   metric-scale guarantee and the user confirms in the twin editor. Other fields:
   `source: "sam3"`, `asset.kind: "sam3d"`, `anchored: "unknown"`.
-- **Room size:** the objects' extent + 0.3 m on each side (`model_estimate`).
-- **GLB normalization:** the scene is wrapped in one root node (TRS = 180° about y,
-  `scale`, translation to the base-footprint centre). Vertices and the BIN chunk are
+- **Room size:** the objects' extent + 0.3 m on each side (`model_estimate`). After
+  the metric scale (#78) the walls are the footprint + 0.1 m (#103).
+- **GLB normalization:** the scene is wrapped in one root node (TRS = **no rotation**,
+  `scale`, translation to the base-footprint centre). The positions get the 180°
+  camera→room turn, but SAM 3D's mesh axes are already turned 180° against the pose frame,
+  so turning the mesh too showed every object back to front (#103; checked with
+  `glb.tall_end`: the bed headboard, chair backs and the bookshelf back end up at −z, away
+  from the camera). Vertices and the BIN chunk are
   untouched. The result is in the scene.v1 object frame: meters, base-footprint origin,
   +z front.
 
@@ -360,6 +365,18 @@ simulation/
     perception/            # fal SAM 3 / SAM 3D -> twin, GLB tools
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```
+
+### Merge views (#105, ADR-0006)
+
+`merge_views([{"viewId", "roomSession"}, ...]) -> (roomSession, report)` merges per-photo
+metric twins into one.
+- **Reference:** the view with the most anchors.
+- **Matching:** the other views join one at a time (the one with the most matches first), matched by label and size (±35%).
+- **Fit:** a floor-plane rigid fit (yaw + x/z) from the best 2-point proposal, refined by least squares. With one shared object, the yaw is a multiple of 90° that keeps the footprint smallest (`single_match`).
+- **Check:** the RMS residual, including every unambiguous same-label pair, must be ≤ 0.5 m, otherwise `MergeError`.
+- **De-duplication:** duplicates keep the more completely seen copy (`bbox2d` × confidence) at the mean position.
+- **Room:** room box, walls, layout fix and openings run again on the merged set.
+- **Ids:** `obj_01…`; `attributes.viewId` / `viewIds` say which photo each object came from.
 
 ### physics_mujoco earthquake run (#55)
 
