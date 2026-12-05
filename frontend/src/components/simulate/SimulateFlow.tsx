@@ -22,6 +22,8 @@ import {
   trainingNote,
   type LevelKey,
 } from './scenarios';
+import { plainDashes } from '../text/plainDashes';
+import { CreditLine } from '../text/Credits';
 
 export const simulateCopy = {
   run: 'Run the shake',
@@ -122,11 +124,11 @@ export function SimulateFlow({
                 accessibilityState={{ disabled: true }}
                 style={[styles.soon, { borderColor: colors.border }]}
               >
-                <Text style={[typography.body, { color: colors.textMuted }]}>{m.title}</Text>
+                <Text style={[typography.body, { color: colors.textMuted }]}>{plainDashes(m.title)}</Text>
                 <Text style={[typography.caption, { color: colors.textMuted }]}>Coming soon</Text>
               </View>
             ) : (
-              <Chip key={m.id} label={m.title} selected={m.id === 'earthquake'} onPress={() => {}} />
+              <Chip key={m.id} label={plainDashes(m.title)} selected={m.id === 'earthquake'} onPress={() => {}} />
             ),
           )}
         </View>
@@ -157,7 +159,7 @@ export function SimulateFlow({
       {error ? (
         <View style={[styles.error, { borderColor: colors.riskHigh }]}>
           <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
-            {error.text}
+            {plainDashes(error.text)}
           </Text>
           <View style={styles.chips}>
             {error.retry ? <Chip role="button" label={simulateCopy.retry} selected={false} onPress={run} /> : null}
@@ -173,6 +175,7 @@ export function SimulateFlow({
           ) : null}
           <LazyPlayer api={api} sessionId={result.request.sessionId} run={result.run} />
           <RunResults run={result.run} nameOf={nameOf} title="What happened" showBadges={false} />
+          <CreditLine />
           <Pressable
             accessibilityRole="button"
             onPress={() => onSeeWhatHelps(result.request, result.run)}

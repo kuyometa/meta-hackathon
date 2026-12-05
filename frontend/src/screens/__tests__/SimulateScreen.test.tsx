@@ -95,6 +95,7 @@ describe('Simulate (mock API)', () => {
       expect(result.getByTestId('player')).toBeOnTheScreen();
       expect(result.queryByText('◐ Cached run')).toBeNull();
       expect(result.queryByText('⚙ MuJoCo')).toBeNull();
+      expect(result.getByTestId('credit-line')).toHaveTextContent('Muse Glimmer · SAM 3D · MuJoCo');
       // Verification badges on the outcomes stay.
       expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     });

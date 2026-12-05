@@ -11,6 +11,8 @@ import type {
 } from '../../api/types';
 import { agentBadges, assumptionText, nameOfTwin, verificationOf } from '../agent/agentCopy';
 import type { AnySource } from '../badges';
+import { engineCopy } from '../badges/badgeCopy';
+import { isRuleBased } from '../text/Credits';
 import { eventSentence, type NameOf } from '../results/resultCopy';
 
 export const reportCopy = {
@@ -134,6 +136,8 @@ export interface SourceLine {
   label: string;
   badges: AnySource[];
   engine?: ModuleRunResult['engine'];
+  /** Agent advice not from Muse Glimmer: shown as "Rule-based" (#141). */
+  ruleBased?: boolean;
   note?: string;
 }
 
@@ -171,12 +175,13 @@ export function dataSources(
       label: meshes > 0 ? `3D models: SAM 3D (${meshes} of ${twin.objects.length})` : '3D models: simple boxes (no SAM 3D meshes)',
       badges: meshes > 0 ? [pipeline] : ['fallback'],
     },
-    { key: 'engine', label: 'Physics', badges: [run.source], engine: run.engine },
+    { key: 'engine', label: `Physics: ${engineCopy(run.engine).label}`, badges: [run.source], engine: run.engine },
     analysis
       ? {
           key: 'agent',
           label: 'Advice',
           badges: agentBadges(analysis.source, analysis.modelRun),
+          ruleBased: isRuleBased(analysis.source),
         }
       : { key: 'agent', label: 'Advice', badges: [], note: 'Not asked yet (Agent tab).' },
   ];

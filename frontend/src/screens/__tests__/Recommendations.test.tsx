@@ -30,6 +30,13 @@ describe('Recommendations (mock API)', () => {
     expect(screen.queryByTestId('agent-badges')).toBeNull();
     expect(screen.queryByText('⚙ MuJoCo')).toBeNull();
     expect(screen.getByText('Anchor the bookshelf next to the door')).toBeOnTheScreen();
+    // Demo advice is not from Glimmer: marked Rule-based; the quiet credit line is there.
+    expect(screen.getByTestId('rule-based')).toHaveTextContent('Rule-based');
+    expect(screen.getByTestId('credit-line')).toHaveTextContent('Muse Glimmer · SAM 3D · MuJoCo');
+    // The disclaimer from the data renders without an em dash.
+    const disclaimer = screen.getAllByText(/^Prevention awareness tool/).at(-1)!;
+    expect(disclaimer).toHaveTextContent(/^Prevention awareness tool, not a professional/);
+    expect(screen.queryByText(/[—–]/)).toBeNull();
 
     const shelf = within(screen.getByTestId('rec-rec_01'));
     expect(shelf.getByText('Consider anchoring the bookshelf to the wall')).toBeOnTheScreen();
@@ -39,7 +46,7 @@ describe('Recommendations (mock API)', () => {
     expect(shelf.getByText(/Runs the same shake again if the bookshelf were anchored\./)).toBeOnTheScreen();
 
     // The TV has no verifier entry: never shown as verified.
-    expect(within(screen.getByTestId('rec-rec_02')).getByText('– Not checked')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('rec-rec_02')).getByText('○ Not checked')).toBeOnTheScreen();
     expect(screen.getByText(/not a professional safety or structural assessment/)).toBeOnTheScreen();
   });
 
@@ -67,12 +74,13 @@ describe('Recommendations (mock API)', () => {
     expect(compared).toHaveLength(0);
   });
 
-  it('asks the agent and shows the demo answer with its badge and disclaimer', async () => {
+  it('asks the agent and shows the demo answer, marked Rule-based, with its disclaimer', async () => {
     await setup();
     await fireEvent.changeText(screen.getByLabelText('Your question for the safety agent'), 'Is the bed safe?');
     await fireEvent.press(screen.getByRole('button', { name: 'Ask' }));
     const answer = within(await screen.findByTestId('agent-answer'));
     expect(answer.queryByText('◇ Demo')).toBeNull();
+    expect(answer.getByText('Rule-based')).toBeOnTheScreen();
     expect(answer.getByText(/Demo mode: the safety agent is offline/)).toBeOnTheScreen();
     expect(answer.getByText(/not a professional safety/)).toBeOnTheScreen();
   });

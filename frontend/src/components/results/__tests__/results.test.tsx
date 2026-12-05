@@ -45,14 +45,14 @@ describe('RunResults on the MuJoCo fixture (mock API)', () => {
     expect(screen.getByText(/^Dresser wobbled at .* s, observed in this scenario$/)).toBeOnTheScreen();
     expect(screen.getByText(/Depends on how full the drawers are/)).toBeOnTheScreen();
     // The TV has events but no verifier entry: shown as not checked, never as verified.
-    expect(screen.getAllByText('– Not checked').length).toBe(2);
+    expect(screen.getAllByText('○ Not checked').length).toBe(2);
   });
 
   it('labels the physics_shake run as the simplified fallback, unchecked', async () => {
     await render(<RunResults run={fixtures.run} nameOf={nameOf} />);
     expect(screen.getByText('≈ Simplified fallback')).toBeOnTheScreen();
     expect(screen.getByText('◇ Demo run')).toBeOnTheScreen();
-    expect(screen.getAllByText('– Not checked').length).toBe(fixtures.run.events.length);
+    expect(screen.getAllByText('○ Not checked').length).toBe(fixtures.run.events.length);
   });
 });
 
@@ -69,6 +69,7 @@ describe('CompareRuns', () => {
     expect(screen.getAllByText(/^Dresser wobbled .* observed in this scenario$/)).toHaveLength(2);
     expect(screen.getAllByText(/Depends on how full the drawers are/)).toHaveLength(2);
     expect(screen.getByText('the door stays clear in this scenario.')).toBeOnTheScreen();
+    expect(screen.getByTestId('credit-line')).toHaveTextContent('Muse Glimmer · SAM 3D · MuJoCo');
   });
 
   it('lists verification status changes', async () => {

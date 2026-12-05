@@ -11,6 +11,7 @@ import {
   type NameOf,
   type Recommendation,
 } from './agentCopy';
+import { plainDashes } from '../text/plainDashes';
 
 const PRIORITY: Record<Recommendation['priority'], string> = {
   high: 'High priority',
@@ -67,7 +68,7 @@ export function RecommendationCard({
         style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
       >
         <View style={styles.doneRow}>
-          <Text style={[typography.body, styles.grow, { color: colors.text, fontWeight: '600' }]}>✓ {rec.title}</Text>
+          <Text style={[typography.body, styles.grow, { color: colors.text, fontWeight: '600' }]}>✓ {plainDashes(rec.title)}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Undo: ${rec.title} is not done`}
@@ -99,15 +100,15 @@ export function RecommendationCard({
         {rec.priority === 'high' ? '▲ ' : ''}
         {PRIORITY[rec.priority]}
       </Text>
-      <Text style={[typography.headline, { color: colors.text }]}>{rec.title}</Text>
+      <Text style={[typography.headline, { color: colors.text }]}>{plainDashes(rec.title)}</Text>
       <Text style={[typography.body, { color: colors.text }]}>
         <Text style={{ fontWeight: '600' }}>Why: </Text>
-        {rec.why}
+        {plainDashes(rec.why)}
       </Text>
       <View style={styles.row}>
         <VerificationBadge status={verification} />
       </View>
-      {depends ? <Text style={[typography.caption, { color: colors.textMuted }]}>{depends}</Text> : null}
+      {depends ? <Text style={[typography.caption, { color: colors.textMuted }]}>{plainDashes(depends)}</Text> : null}
       <Text style={[typography.caption, { color: colors.textMuted }]}>
         <Text style={{ fontWeight: '600' }}>Uncertainty: </Text>
         {rec.uncertainty}
@@ -122,12 +123,12 @@ export function RecommendationCard({
             style={styles.link}
           >
             <Text style={[typography.caption, { color: colors.primary, textDecorationLine: 'underline' }]}>
-              {s.title} ({s.publisher})
+              {plainDashes(s.title)} ({s.publisher})
             </Text>
           </Pressable>
         ) : (
           <Text key={s.id} style={[typography.caption, { color: colors.textMuted }]}>
-            Source: {s.title} ({s.publisher}), link not verified yet
+            Source: {plainDashes(s.title)} ({s.publisher}), link not verified yet
           </Text>
         ),
       )}

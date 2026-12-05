@@ -34,7 +34,7 @@ const VERIFICATION: Record<VerificationStatus, BadgeCopy> = {
     a11y: 'Uncertain: the result depends on an estimated input',
   },
   not_checked: {
-    glyph: '–',
+    glyph: '○',
     label: 'Not checked',
     tone: 'neutral',
     a11y: 'Not checked by the independent verifier',

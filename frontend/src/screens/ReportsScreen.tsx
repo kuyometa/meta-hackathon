@@ -2,7 +2,8 @@ import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { EngineBadge, SourceBadge, VerificationBadge } from '../components/badges';
+import { VerificationBadge } from '../components/badges';
+import { creditsCopy } from '../components/text/Credits';
 import {
   dataSources,
   fixLines,
@@ -17,6 +18,7 @@ import type { RootTabScreenProps } from '../navigation/types';
 import { useSession, type SessionState } from '../state/session';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { plainDashes } from '../components/text/plainDashes';
 
 const SEVERITY_TITLE = { high: 'High', medium: 'Medium', low: 'Low' } as const;
 
@@ -86,7 +88,7 @@ export function Reports({ session, onSimulate }: { session: SessionState; onSimu
             </Text>
             {g.items.map((h) => (
               <View key={h.key} style={styles.row}>
-                <Text style={[...body, styles.grow]}>{h.text}</Text>
+                <Text style={[...body, styles.grow]}>{plainDashes(h.text)}</Text>
                 <VerificationBadge status={h.verification} />
               </View>
             ))}
@@ -120,14 +122,14 @@ export function Reports({ session, onSimulate }: { session: SessionState; onSimu
 
       {mine ? (
         <Section title="Your progress">
-          <Text style={[typography.body, { color: colors.text, fontWeight: '600' }]}>{mine.text}</Text>
+          <Text style={[typography.body, { color: colors.text, fontWeight: '600' }]}>{plainDashes(mine.text)}</Text>
           {mine.items.map((i) => (
             <Text
               key={i.id}
               accessibilityLabel={`${i.title}: ${i.done ? 'marked as done' : 'not done yet'}`}
               style={[typography.body, { color: i.done ? colors.text : colors.textMuted }]}
             >
-              {i.done ? '✓' : '○'} {i.title}
+              {i.done ? '✓' : '○'} {plainDashes(i.title)}
             </Text>
           ))}
           <Text style={muted}>{reportCopy.progressNote}</Text>
@@ -138,11 +140,8 @@ export function Reports({ session, onSimulate }: { session: SessionState; onSimu
         {sources.map((s) => (
           <View key={s.key} style={styles.row} testID={`report-source-${s.key}`}>
             <Text style={[...body, styles.grow]}>{s.label}</Text>
-            {s.engine ? <EngineBadge engine={s.engine} /> : null}
-            {s.badges.map((b) => (
-              <SourceBadge key={b} source={b} />
-            ))}
-            {s.note ? <Text style={muted}>{s.note}</Text> : null}
+            {s.ruleBased ? <Text style={muted} testID="rule-based">{creditsCopy.ruleBased}</Text> : null}
+            {s.note ? <Text style={muted}>{plainDashes(s.note)}</Text> : null}
           </View>
         ))}
         <Text style={muted}>{reportCopy.training}</Text>

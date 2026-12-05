@@ -77,14 +77,15 @@ describe('Scan (mock API)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('demo room (demo-v2) → steps with cached badges → boxes become 3D → Check the objects', async () => {
+  it('demo room (demo-v2) → steps (no source labels) → boxes become 3D → Check the objects', async () => {
     const { done } = await setup();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
     const progress = within(await screen.findByTestId('scan-progress'));
     expect(progress.getByLabelText('Detecting objects (SAM 3.1): done')).toBeOnTheScreen();
     expect(progress.getByLabelText('Making it life-size: done')).toBeOnTheScreen();
     // Recorded SAM 3.1 / SAM 3D results: cached on every step, never live.
-    expect(progress.getAllByText('◐ Cached').length).toBe(3);
+    // No "Cached" or "Demo" labels in the app (the human, #141).
+    expect(progress.queryByText('◐ Cached')).toBeNull();
     expect(progress.queryByText('● Live')).toBeNull();
     expect(progress.getByText('10 of 10 objects have a 3D model')).toBeOnTheScreen();
     expect(progress.getByText('◆ Bookshelf')).toBeOnTheScreen();

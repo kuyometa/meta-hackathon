@@ -12,6 +12,7 @@ import {
   verificationFor,
   type NameOf,
 } from './resultCopy';
+import { plainDashes } from '../text/plainDashes';
 
 function Row({
   text,
@@ -24,12 +25,12 @@ function Row({
   const depends = verification ? dependsOnText(verification) : null;
   return (
     <View style={[styles.row, { borderColor: colors.border }]}>
-      <Text style={[typography.body, { color: colors.text }]}>{text}</Text>
+      <Text style={[typography.body, { color: colors.text }]}>{plainDashes(text)}</Text>
       <View style={styles.badges}>
         <VerificationBadge status={verification?.status ?? 'not_checked'} />
       </View>
       {depends ? (
-        <Text style={[typography.caption, { color: colors.textMuted }]}>{depends}</Text>
+        <Text style={[typography.caption, { color: colors.textMuted }]}>{plainDashes(depends)}</Text>
       ) : null}
     </View>
   );
@@ -86,7 +87,7 @@ export function RunResults({
       ))}
       {run.summary.limitations.map((l) => (
         <Text key={l} style={[typography.caption, { color: colors.textMuted }]}>
-          {l}
+          {plainDashes(l)}
         </Text>
       ))}
     </View>
