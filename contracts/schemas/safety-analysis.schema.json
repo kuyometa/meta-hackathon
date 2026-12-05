@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/safety-analysis.schema.json",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "moduleId": {
+      "$ref": "common.schema.json#/$defs/moduleId"
+    },
+    "runId": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/runId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "enum": [
+        "muse_glimmer",
+        "rule_fallback",
+        "demo"
+      ]
+    },
+    "headline": {
+      "type": "string"
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "objectId": {
+            "anyOf": [
+              {
+                "$ref": "common.schema.json#/$defs/objectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "basis": {
+            "enum": [
+              "simulation_event",
+              "rule_finding",
+              "user_confirmed"
+            ]
+          },
+          "confidence": {
+            "$ref": "common.schema.json#/$defs/level"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "objectId",
+          "text",
+          "basis",
+          "confidence"
+        ]
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^rec_[A-Za-z0-9_-]+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "actionType": {
+            "$ref": "common.schema.json#/$defs/actionType"
+          },
+          "targetObjectId": {
+            "anyOf": [
+              {
+                "$ref": "common.schema.json#/$defs/objectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "$ref": "common.schema.json#/$defs/level"
+          },
+          "uncertainty": {
+            "type": "string"
+          },
+          "sourceRefs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^src_[a-z0-9_]+$"
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "why",
+          "actionType",
+          "targetObjectId",
+          "priority",
+          "uncertainty",
+          "sourceRefs"
+        ]
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      },
+      "description": "Resolved entries of the verified source library for every sourceRefs id used."
+    },
+    "followUpQuestion": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "disclaimer": {
+      "type": "string"
+    },
+    "modelRun": {
+      "$ref": "common.schema.json#/$defs/modelRun"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "moduleId",
+    "runId",
+    "source",
+    "headline",
+    "observations",
+    "recommendations",
+    "sources",
+    "followUpQuestion",
+    "disclaimer",
+    "modelRun"
+  ],
+  "title": "SafetyAnalysis.v1, POST /agent/analyze (spec §7.6)",
+  "$defs": {
+    "source": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^src_[a-z0-9_]+$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accessedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "publisher",
+        "url",
+        "accessedAt"
+      ]
+    }
+  }
+}

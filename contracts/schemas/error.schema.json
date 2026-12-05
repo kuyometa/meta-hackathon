@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/error.schema.json",
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "examples": [
+            "INVALID_INPUT",
+            "PAYLOAD_TOO_LARGE",
+            "UNPROCESSABLE",
+            "RATE_LIMITED",
+            "MODEL_ERROR",
+            "MODEL_TIMEOUT",
+            "NOT_FOUND"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "User-safe text. No stack traces, keys or internals."
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "fallbackAvailable": {
+          "type": "boolean"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message",
+        "retryable",
+        "fallbackAvailable",
+        "requestId"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "error"
+  ],
+  "title": "Error envelope (spec §7)"
+}
