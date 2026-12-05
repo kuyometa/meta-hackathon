@@ -103,6 +103,7 @@ def run_module(
     engine: Optional[str] = None,
     meshes: Optional[Mapping[str, Any]] = None,
     cache_dir: Optional[Path] = None,
+    coacd_budget_s: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Run a Safety Module on a room twin and return a ``ModuleRunResult`` dict.
 
@@ -118,6 +119,10 @@ def run_module(
         meshes: ``physics_mujoco`` only: ``{objectId: GLB bytes or path}``, the
             normalized meshes (#32). Objects without one are simulated as boxes.
         cache_dir: ``physics_mujoco`` only: directory for the CoACD hull cache (#54).
+        coacd_budget_s: ``physics_mujoco`` only: CoACD time budget per mesh; ``None`` is
+            ``physics_prep.collision.BUDGET_S`` (20 s, live requests). Offline/demo builds
+            pass ``OFFLINE_BUDGET_S`` (180 s). A mesh over budget falls back to its box.
+            The budget is not part of ``runId``.
 
     Returns:
         A dict valid against ``module-run-result.schema.json``. The same inputs give
@@ -131,7 +136,13 @@ def run_module(
     interventions = _checked_interventions(module, run_request.get("interventions") or [])
     if engine == "physics_mujoco":
         return _run_physics_mujoco(
-            module, room_session, run_request, interventions, meshes=meshes, cache_dir=cache_dir
+            module,
+            room_session,
+            run_request,
+            interventions,
+            meshes=meshes,
+            cache_dir=cache_dir,
+            coacd_budget_s=coacd_budget_s,
         )
     return runner(module, room_session, run_request, interventions)
 
@@ -175,6 +186,7 @@ def _run_physics_mujoco(
     *,
     meshes: Optional[Mapping[str, Any]] = None,
     cache_dir: Optional[Path] = None,
+    coacd_budget_s: Optional[float] = None,
 ) -> Dict[str, Any]:
     try:
         from safetwin_sim.engines.physics_mujoco import room_run
@@ -203,6 +215,7 @@ def _run_physics_mujoco(
         module_id=module["id"],
         meshes=meshes,
         cache_dir=cache_dir,
+        coacd_budget_s=coacd_budget_s,
     )
     with _CACHE_LOCK:
         _RUN_CACHE[run_id] = (copy.deepcopy(result), poses)

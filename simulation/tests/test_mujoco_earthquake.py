@@ -278,3 +278,26 @@ def test_contacts_with_a_rug_are_not_collide_events():
     result, _ = run_physics_mujoco(room, scenario, [], mass_sensitivity=False)
     assert "tip" in kinds(result, "obj_01")
     assert not [e for e in result["events"] if e["event"] == "collide"]
+
+
+def test_coacd_budget_reaches_physics_prep(monkeypatch):
+    """#105: offline builds pass a longer CoACD budget; live requests keep the default."""
+    from safetwin_sim.engines.physics_mujoco import room_run
+
+    seen = []
+    real = room_run.prepare_room
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("budget_s"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(room_run, "prepare_room", spy)
+    room = {
+        "room": {"dimensionsM": {"width": 4, "length": 4, "height": 2.6}},
+        "openings": [],
+        "objects": [_obj("obj_01", "dresser", (0.8, 0.9, 0.45), 0.0)],
+    }
+    scenario = copy.deepcopy(REQUEST["scenario"])
+    run_physics_mujoco(room, scenario, [], mass_sensitivity=False, coacd_budget_s=180.0)
+    run_physics_mujoco(room, scenario, [], mass_sensitivity=False)
+    assert seen == [180.0, None]

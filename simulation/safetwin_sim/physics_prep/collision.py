@@ -48,6 +48,11 @@ COACD_PARAMS = {
 }
 MAX_HULLS = 8
 BUDGET_S = 20.0
+"""Default CoACD time budget per mesh, for live requests."""
+OFFLINE_BUDGET_S = 180.0
+"""Budget for offline/demo builds (#105): on Computer 1 single meshes took up to 66 s, so
+20 s fell back to boxes. The budget is not in the hull cache key, so it is a one-time
+cost per mesh."""
 CACHE_VERSION = 1
 
 Hull = Tuple[List[List[float]], List[List[int]]]

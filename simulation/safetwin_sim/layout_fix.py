@@ -34,16 +34,13 @@ Rules (room frame from contracts/README.md: y up, ``position`` = base-footprint 
    the engines treat it as fixed, and it never takes part in the floor snap or the
    overlap pass (that is what removes the bookshelf / air-conditioner overlap of #35).
 
-4. **Stacking** (#105). A floor object whose base is within ``STACK_TOLERANCE_M``
-   (0.15 m) of another floor object's top, measured relative to that object's base
-   before the floor snap, and whose footprint lies at least ``STACK_MIN_INSIDE`` (50%)
-   inside the other's footprint, **rests on it** (view B: the skateboard on top of the
-   bookshelf). It gets ``position.y`` = the supporter's top and
-   ``attributes.supportedBy`` = the supporter's id, keeps its x/z offset to the supporter
-   (it moves with it in the overlap pass), and takes no part in the overlap pass itself.
-   The supporter has the larger footprint and is not stacked itself (one level only).
-   Floor coverings neither stack nor support. The engines then treat it as an elevated
-   free body: it can slide and fall in the shake. Moves: ``reason`` ``stack``.
+4. **Objects resting on others** (#105, a user correction). An object with
+   ``attributes.supportedBy`` naming another floor object rests on that object's top:
+   ``position.y`` = the supporter's top after the floor snap, its x/z offset to the
+   supporter is kept (it moves with it in the overlap pass), and it takes no part in the
+   floor snap or the overlap pass. There is no automatic detection (that is a
+   post-hackathon follow-up). The engines treat it as an elevated free body, so it can
+   fall in the shake. Moves: ``reason`` ``supported``.
 
 The function is pure: same input, same output. Units: meters.
 """
@@ -71,10 +68,6 @@ take no part in the overlap pass (#78: the demo bedroom's rug lies under the bed
 FACING_YAW = {"+x": -math.pi / 2, "-x": math.pi / 2, "+z": math.pi, "-z": 0.0}
 """Yaw that turns an object's front (local +z) away from the given wall into the room
 (contracts/README.md: ``rotation [0, -π/2, 0]`` faces −x)."""
-STACK_TOLERANCE_M = 0.15
-"""Base-to-top distance within which an object rests on another (#105)."""
-STACK_MIN_INSIDE = 0.5
-"""Share of the object's footprint that must lie inside the supporter's (#105)."""
 GAP_M = 0.03
 MAX_PASSES = 30
 EPS = 1e-9
@@ -93,8 +86,8 @@ def fix_layout(
     """Return ``{"objects": corrected copy, "moves": [...], "warnings": [...]}``.
 
     Each move is ``{"objectId", "axis": "x" | "y" | "z", "deltaM", "reason"}`` with
-    ``reason`` ``floor_snap``, ``overlap``, ``wall_mount`` or ``stack``. The input is not
-    modified.
+    ``reason`` ``floor_snap``, ``overlap``, ``wall_mount`` or ``supported``. The input is
+    not modified.
     """
     walls = set(wall_labels)
     fixed = [copy.deepcopy(dict(o)) for o in objects]
@@ -102,15 +95,19 @@ def fix_layout(
     warnings: List[str] = []
 
     floor = [o for o in fixed if not _is_wall(o, walls)]
-    solid = [o for o in floor if str(o.get("label", "")) not in FLOOR_COVERING_LABELS]
-    stacked = _find_stacked(solid)
+    by_id = {o.get("id"): o for o in floor}
+    resting = []
+    for obj in floor:
+        sup = by_id.get((obj.get("attributes") or {}).get("supportedBy"))
+        if sup is not None and sup is not obj:
+            resting.append((obj, sup))
+    resting = [(o, sup) for o, sup in resting if all(sup is not r for r, _ in resting)]
     offsets = {
         id(o): (_position(o)[0] - _position(sup)[0], _position(o)[2] - _position(sup)[2])
-        for o, sup in stacked
+        for o, sup in resting
     }
-    stacked_ids = set(offsets)
-    floor = [o for o in floor if id(o) not in stacked_ids]
-    solid = [o for o in solid if id(o) not in stacked_ids]
+    floor = [o for o in floor if id(o) not in offsets]
+    solid = [o for o in floor if str(o.get("label", "")) not in FLOOR_COVERING_LABELS]
     if mount_walls and _room_half_extents(room_dimensions) is not None:
         ceiling = ceiling_m if ceiling_m is not None else (room_dimensions or {}).get("height")
         for obj in fixed:
@@ -144,18 +141,16 @@ def fix_layout(
         if not moved:
             break
 
-    # 4. Stacked objects onto their supporter's top, at their x/z offset.
-    for obj, sup in stacked:
+    # 4. Objects resting on others, onto the supporter's top at their x/z offset.
+    for obj, sup in resting:
         position, base = _position(obj), _position(sup)
         dx, dz = offsets[id(obj)]
         top = base[1] + float(sup["dimensionsM"]["height"])
         for axis, value in ((0, base[0] + dx), (1, top), (2, base[2] + dz)):
             if abs(value - position[axis]) > EPS:
-                moves.append(_move(obj["id"], "xyz"[axis], value - position[axis], "stack"))
+                moves.append(_move(obj["id"], "xyz"[axis], value - position[axis], "supported"))
                 position[axis] = value
-        attributes = obj.setdefault("attributes", {})
-        attributes["supportedBy"] = sup["id"]
-        attributes["heightFromFloorM"] = round(top, 4)
+        obj.setdefault("attributes", {})["heightFromFloorM"] = round(top, 4)
 
     remaining = [
         (solid[i]["id"], solid[j]["id"])
@@ -167,38 +162,6 @@ def fix_layout(
         pairs = ", ".join(f"{a}/{b}" for a, b in remaining)
         warnings.append(f"Overlaps left after {max_passes} passes: {pairs}")
     return {"objects": fixed, "moves": moves, "warnings": warnings}
-
-
-def _find_stacked(solid: Sequence[Dict[str, Any]]) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
-    """``[(object, supporter)]`` in input order (rule 4)."""
-    found = {}
-    for obj in solid:
-        best = None
-        for sup in solid:
-            if sup is obj or _area(sup) <= _area(obj):
-                continue
-            gap = abs(_position(obj)[1] - _position(sup)[1] - float(sup["dimensionsM"]["height"]))
-            if gap > STACK_TOLERANCE_M or _inside_share(obj, sup) < STACK_MIN_INSIDE:
-                continue
-            key = (gap, str(sup.get("id")))
-            if best is None or key < best[0]:
-                best = (key, sup)
-        if best is not None:
-            found[id(obj)] = (obj, best[1])
-    return [(o, sup) for o, sup in found.values() if id(sup) not in found]
-
-
-def _area(obj: Mapping[str, Any]) -> float:
-    hx, hz = _half_extents(obj)
-    return 4 * hx * hz
-
-
-def _inside_share(obj: Dict[str, Any], sup: Dict[str, Any]) -> float:
-    overlap = _overlap(obj, sup)
-    if overlap is None:
-        return 0.0
-    hx, hz = _half_extents(obj)
-    return min(overlap[0], 2 * hx) * min(overlap[1], 2 * hz) / max(4 * hx * hz, EPS)
 
 
 def nearest_wall(x: float, z: float, width: float, length: float) -> str:

@@ -135,12 +135,14 @@ def run_physics_mujoco(
     meshes: Optional[Mapping[str, MeshSource]] = None,
     cache_dir: Optional[Path] = None,
     mass_sensitivity: bool = True,
+    coacd_budget_s: Optional[float] = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Run the earthquake module on MuJoCo. Returns ``(ModuleRunResult, poses.v2)``.
 
     ``meshes`` maps object ids to their normalized GLB (bytes or path); objects without
     one are boxes. ``cache_dir`` holds the CoACD hull cache (#54).
     ``mass_sensitivity`` runs the verifier's ±20% mass re-runs (3 runs in total).
+    ``coacd_budget_s`` is the CoACD time budget per mesh (``None``: ``BUDGET_S``, 20 s).
     """
     interventions = [dict(i) for i in interventions]
     motion, duration = floor_motion(scenario)
@@ -157,6 +159,7 @@ def run_physics_mujoco(
         cache_dir=cache_dir,
         export_poses=True,
         run_id=run_id,
+        coacd_budget_s=coacd_budget_s,
     )
 
     rerun = None
@@ -172,6 +175,7 @@ def run_physics_mujoco(
                 anchored=anchored,
                 cache_dir=cache_dir,
                 export_poses=False,
+                coacd_budget_s=coacd_budget_s,
             ).outcomes
 
     acceleration = FloorAcceleration.from_function(
@@ -351,9 +355,11 @@ def simulate_room(
     cache_dir: Optional[Path] = None,
     export_poses: bool = True,
     run_id: str = "run_unsaved",
+    coacd_budget_s: Optional[float] = None,
 ) -> RoomRun:
     """Settle, shake and record one room. Events and (optionally) ``poses.v2``."""
-    prepared = prepare_room(twin, meshes, anchored_ids=anchored, cache_dir=cache_dir)
+    budget = {} if coacd_budget_s is None else {"budget_s": coacd_budget_s}
+    prepared = prepare_room(twin, meshes, anchored_ids=anchored, cache_dir=cache_dir, **budget)
     model = mujoco.MjModel.from_xml_string(prepared["mjcf"])
     data = mujoco.MjData(model)
     jx, jz = model.joint("floor_x"), model.joint("floor_z")
