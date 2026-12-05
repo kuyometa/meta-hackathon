@@ -11,7 +11,7 @@ import {
   type NameOf,
   type Recommendation,
 } from './agentCopy';
-import { plainDashes } from '../text/plainDashes';
+import { plainDashes, sourceLine } from '../text/plainDashes';
 
 const PRIORITY: Record<Recommendation['priority'], string> = {
   high: 'High priority',
@@ -118,17 +118,17 @@ export function RecommendationCard({
           <Pressable
             key={s.id}
             accessibilityRole="link"
-            accessibilityLabel={`Source: ${s.title}, ${s.publisher}`}
+            accessibilityLabel={`Source: ${sourceLine(s.title, s.publisher)}`}
             onPress={() => Linking.openURL(s.url!)}
             style={styles.link}
           >
             <Text style={[typography.caption, { color: colors.primary, textDecorationLine: 'underline' }]}>
-              {plainDashes(s.title)} ({s.publisher})
+              {sourceLine(s.title, s.publisher)}
             </Text>
           </Pressable>
         ) : (
           <Text key={s.id} style={[typography.caption, { color: colors.textMuted }]}>
-            Source: {plainDashes(s.title)} ({s.publisher}), link not verified yet
+            Source: {sourceLine(s.title, s.publisher)}
           </Text>
         ),
       )}

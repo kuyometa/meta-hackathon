@@ -1,5 +1,6 @@
+import { demoV2 } from '../../../api/demoV2';
 import { fixtures } from '../../../api/fixtures';
-import { plainDashes } from '../plainDashes';
+import { plainDashes, sourceLine, sourceTitle } from '../plainDashes';
 
 describe('plainDashes (#141)', () => {
   it('turns a spaced em or en dash into a comma and any other into a hyphen', () => {
@@ -21,5 +22,18 @@ describe('plainDashes (#141)', () => {
     const disclaimer = fixtures.modules.modules[0].disclaimer;
     expect(disclaimer).toMatch(/—/);
     expect(plainDashes(disclaimer)).not.toMatch(/[—–]/);
+  });
+
+  it('drops a trailing placeholder note from source titles, offline and from the server fixture', () => {
+    const offline = demoV2.analysis.sources[0];
+    const server = fixtures.analysis.sources[0];
+    expect(server.title).toMatch(/placeholder/i);
+    for (const s of [offline, server]) {
+      expect(sourceTitle(s.title)).toBe('AFAD home earthquake preparedness guidance');
+      expect(`Source: ${sourceLine(s.title, s.publisher)}`).toBe('Source: AFAD home earthquake preparedness guidance');
+    }
+    expect(sourceTitle('Guide (PLACEHOLDER, check URL)')).toBe('Guide');
+    expect(sourceTitle('Guide (2024 edition)')).toBe('Guide (2024 edition)');
+    expect(sourceLine('Home safety guide', 'Red Cross')).toBe('Home safety guide (Red Cross)');
   });
 });

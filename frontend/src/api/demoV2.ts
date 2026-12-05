@@ -96,7 +96,7 @@ const analysis: SafetyAnalysis = {
   sources: [
     {
       id: 'src_afad_home_preparedness',
-      title: 'AFAD home earthquake preparedness guidance (placeholder: verify title and URL before demo)',
+      title: 'AFAD home earthquake preparedness guidance',
       publisher: 'AFAD',
       url: null,
       accessedAt: null,

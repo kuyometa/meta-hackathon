@@ -37,12 +37,15 @@ describe('Recommendations (mock API)', () => {
     const disclaimer = screen.getAllByText(/^Prevention awareness tool/).at(-1)!;
     expect(disclaimer).toHaveTextContent(/^Prevention awareness tool, not a professional/);
     expect(screen.queryByText(/[—–]/)).toBeNull();
+    // The source line, from the server fixture's placeholder title (#144).
+    expect(screen.getAllByText('Source: AFAD home earthquake preparedness guidance').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/placeholder/i)).toBeNull();
 
     const shelf = within(screen.getByTestId('rec-rec_01'));
     expect(shelf.getByText('Consider anchoring the bookshelf to the wall')).toBeOnTheScreen();
     expect(shelf.getByText('✓ Verified')).toBeOnTheScreen();
     expect(shelf.getByText(/Wall type and existing anchoring/)).toBeOnTheScreen();
-    expect(shelf.getByText(/AFAD home earthquake preparedness.*link not verified yet/)).toBeOnTheScreen();
+    expect(shelf.getByText('Source: AFAD home earthquake preparedness guidance')).toBeOnTheScreen();
     expect(shelf.getByText(/Runs the same shake again if the bookshelf were anchored\./)).toBeOnTheScreen();
 
     // The TV has no verifier entry: never shown as verified.
@@ -142,6 +145,9 @@ describe('Recommendations on the demo-v2 room (#128)', () => {
     // No source or engine labels on Agent (the human, #141); verification stays.
     expect(screen.queryByTestId('agent-badges')).toBeNull();
     expect(screen.queryByText('◐ Cached run')).toBeNull();
+    // Offline source line (#144).
+    expect(screen.getAllByText('Source: AFAD home earthquake preparedness guidance').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/placeholder/i)).toBeNull();
     expect(screen.getByText('Consider anchoring the bookshelf to the wall')).toBeOnTheScreen();
     expect(screen.getByText('Consider keeping the skateboard on the floor')).toBeOnTheScreen();
     expect(within(screen.getByTestId('rec-rec_01')).getByText('✓ Verified')).toBeOnTheScreen();

@@ -9,3 +9,17 @@ export function plainDashes(text: string | null | undefined): string | null | un
   if (!text) return text;
   return text.replace(/\s+[—–]\s+/g, ', ').replace(/[—–]/g, '-');
 }
+
+/**
+ * A source title as shown: a trailing "(… placeholder …)" note (any case) is dropped, so
+ * a draft title from the server or fixtures never reaches the screen, then dashes go.
+ */
+export function sourceTitle(title: string): string {
+  return plainDashes(title.replace(/\s*\([^()]*placeholder[^()]*\)\s*$/i, '').trim());
+}
+
+/** "Title (Publisher)", without the publisher when the title already names it. */
+export function sourceLine(title: string, publisher: string): string {
+  const t = sourceTitle(title);
+  return publisher && !t.toLowerCase().includes(publisher.toLowerCase()) ? `${t} (${publisher})` : t;
+}
