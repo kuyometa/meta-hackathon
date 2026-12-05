@@ -44,7 +44,8 @@ paths:
       summary: Room photo → detected objects (SAM 3.1 live, cached, or demo fixture)
       description: |
         Send either an image (multipart) or `useDemo=true` to get the bundled demo room
-        analysis. Photos are processed for analysis only and not stored (spec §11).
+        analysis. Photos are not persisted (spec §11): a photo is kept in backend memory only
+        for that session's whole-room reconstruction (`/reconstruct`, ADR-0003), then dropped.
       requestBody:
         required: true
         content:
@@ -105,6 +106,80 @@ paths:
           content:
             application/json:
               schema: { $ref: "schemas/room-session.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/rooms/{sessionId}/reconstruct:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
+    post:
+      tags: [rooms]
+      operationId: reconstructRoom
+      summary: Start whole-room 3D reconstruction (SAM 3 + SAM 3D via fal.ai, ADR-0003)
+      description: >-
+        Runs in the background on Computer 1. The same photo is served from cache and never
+        calls fal twice. With live 3D off or fal unreachable the job finishes with source
+        cached, demo or fallback. The photo from `POST /rooms/analyze` is held in backend memory for that session only, never written to disk or logs, and dropped when the job finishes or the session ends. It is sent to fal.ai (the provider) for SAM 3 / SAM 3D. Results are cached by image hash (the hash and the GLBs, not the photo). 422 when the session has no photo in memory
+        (e.g. after a backend restart); the app then offers the demo room.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [apiVersion]
+              properties:
+                apiVersion: { const: v1 }
+                prompts:
+                  type: array
+                  maxItems: 20
+                  items: { type: string, minLength: 1, maxLength: 40 }
+                  description: Detection prompts; the backend default list is used when omitted.
+      responses:
+        "202":
+          description: Job accepted (or the existing job for this session)
+          content:
+            application/json:
+              schema: { $ref: "schemas/reconstruction-job.schema.json" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^job_[A-Za-z0-9_-]+$" }
+    get:
+      tags: [rooms]
+      operationId: getJob
+      summary: Poll a reconstruction job (queued | running | done | failed)
+      responses:
+        "200":
+          description: Job state; result holds the twin when done
+          content:
+            application/json:
+              schema: { $ref: "schemas/reconstruction-job.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/assets/{assetId}:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^ast_[A-Za-z0-9_-]+$" }
+    get:
+      tags: [rooms]
+      operationId: getAsset
+      summary: Normalized per-object GLB (object frame, <= 20k triangles, <= 1024px textures, <= 2 MB)
+      responses:
+        "200":
+          description: Binary glTF
+          content:
+            model/gltf-binary:
+              schema: { type: string, format: binary }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/objects/{objectId}/asset:

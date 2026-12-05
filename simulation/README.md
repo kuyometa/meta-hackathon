@@ -7,8 +7,12 @@ The backend imports it.
 
 ## Setup
 
-Python ≥ 3.9. Runtime dependencies: **none** (stdlib only). Dev tools (pytest, ruff,
-jsonschema for contract validation in tests) are pinned in `requirements-dev.lock`.
+Python ≥ 3.9. Runtime dependencies (ADR-0004, #52): `mujoco==3.3.7` (Apache-2.0),
+`coacd==1.0.14` (MIT) and `trimesh==4.12.2` (MIT), used only by `physics_mujoco` and
+physics prep; `physics_shake`, perception and the module API stay stdlib-only. Dev tools
+(pytest, ruff, jsonschema for contract validation in tests) and all transitive packages
+are pinned in `requirements-dev.lock`. mujoco 3.3.7 is the newest release with wheels
+for Python 3.9 (this Mac); it also has wheels for 3.10–3.13 on macOS arm64 and Windows x64.
 
 ```bash
 cd simulation
@@ -201,6 +205,43 @@ rotation, local +z = front.
 0.8 × 1.9 × 0.3 m bookshelf (tip threshold 1.55 m/s²) tips at 2.36 s and blocks
 `door_01` at 2.80 s. With `anchor_assumed` it does not move.
 
+## physics_mujoco: shake table and box test (#52)
+
+`safetwin_sim.engines.physics_mujoco` (skeleton; room events, verifier and the earthquake
+module follow in #54/#55). The MJCF is built in code, in the room frame (y up, meters,
+`gravity = (0, -9.81, 0)`): a floor body on two slide joints (x, z) whose position and
+velocity are set every step to the seeded training shake
+`d(t) = e(t)·A·sin(2πft + φ)` (same φ draw as `physics_shake`), plus free boxes.
+
+```python
+from safetwin_sim.engines.physics_mujoco import Box, FloorMotion, simulate, tip_onset
+
+box = Box("bookcase", width=0.8, height=1.9, depth=0.3)
+tr = simulate([box], FloorMotion(amplitude_m=0.05, frequency_hz=1.5, seed=42, ramp_s=3.0), 5.0)
+tr.positions, tr.quaternions   # (samples, boxes, 3) COM / (samples, boxes, 4) [w,x,y,z]
+tip_onset(tr, 0)               # {"timeSec", "acceleration"} or None
+```
+
+| Setting | Value | Why |
+|---|---|---|
+| timestep | 1 ms | |
+| contact `solref` | (0.002 s, 1) | MuJoCo's default (0.02 s) is soft: boxes rock at 0.6–0.85 × tan(α)·g. 0.002 s is the stiffest the docs allow at 1 ms (time constant ≥ 2 × timestep, mujoco.readthedocs.io/en/3.3.7/modeling.html, Solver parameters) |
+| floor mass | 1e6 kg | the floor is kinematic; a light floor (1000 kg) couples boxes through contact impulses |
+| box friction (test) | 1.0 | above tan(α) of every test box, so they rock, not slide |
+| uplift tilt | 1e-4 rad | 10 × the contact-compliance tilt at rest |
+
+**Box test** (`tests/test_mujoco_box.py`): floor shaken along the depth axis with a 60 s
+linear ramp; onset = peak |floor acceleration| up to first uplift, compared with the
+rigid-block threshold tan(α)·g, α = atan(d/h) (Housner 1963, BSSA 53(2)):
+
+| Box (w × h × d, m) | α | tan(α)·g (m/s²) | onset 1 Hz | onset 2 Hz |
+|---|---|---|---|---|
+| bookcase 0.8 × 1.9 × 0.3 | 9.0° | 1.55 | 1.066 × | 1.060 × |
+| dresser 1.0 × 1.2 × 0.5 | 22.6° | 4.09 | 1.028 × | 1.026 × |
+| cabinet 0.6 × 0.8 × 0.4 | 26.6° | 4.91 | 1.016 × | 1.021 × |
+
+Runtime: 10 s of simulation with 3 boxes ≈ 0.1 s wall on an Apple M2 (60 s ≈ 0.9 s).
+
 ## Verifier (#53, spec §10)
 
 `safetwin_sim.verifier.verify(objects, motion, engine_outcomes, rerun=None)` →
@@ -249,6 +290,7 @@ simulation/
   safetwin_sim/            # the package (public names in __init__.py)
     api.py                 # run_module(), load_module()
     engines/physics_shake.py
+    engines/physics_mujoco/  # MuJoCo shake table (#52)
     verifier/              # Housner rocking block + mass sensitivity (#53)
     perception/            # fal SAM 3 / SAM 3D -> twin, GLB tools
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads

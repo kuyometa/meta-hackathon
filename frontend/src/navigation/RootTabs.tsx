@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { HomeScreen } from '../screens/HomeScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
+import { SimulateScreen } from '../screens/SimulateScreen';
 import { useTheme } from '../theme/useTheme';
 import type { RootTabParamList } from './types';
 
@@ -9,12 +10,6 @@ const Tab = createBottomTabNavigator<RootTabParamList>();
 
 function ScanScreen() {
   return <PlaceholderScreen title="Scan" description="Capture or upload a room photo." />;
-}
-
-function SimulateScreen() {
-  return (
-    <PlaceholderScreen title="Simulate" description="Run a safety module in the 3D room." />
-  );
 }
 
 function AgentScreen() {

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/reconstruction-job.schema.json",
+  "title": "ReconstructionJob",
+  "description": "Whole-room 3D reconstruction job (ADR-0003): SAM 3 detection + SAM 3D per-object GLBs, run in the background on Computer 1. While it runs the app shows one box per object.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "jobId": {
+      "type": "string",
+      "pattern": "^job_[A-Za-z0-9_-]+$"
+    },
+    "sessionId": {
+      "$ref": "common.schema.json#/$defs/sessionId"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "done",
+        "failed"
+      ]
+    },
+    "stage": {
+      "enum": [
+        "queued",
+        "detecting",
+        "reconstructing",
+        "placing",
+        "done",
+        "failed"
+      ],
+      "description": "Pipeline step: SAM 3 detection, SAM 3D meshes, frame mapping + layout fix."
+    },
+    "progress": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "objectsTotal": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "objectsDone": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/pipelineSource"
+    },
+    "modelRun": {
+      "$ref": "common.schema.json#/$defs/modelRun"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "room-session.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The reconstructed twin when status is done (objects with source sam3 and asset kind sam3d), else null."
+    },
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "error.schema.json#/properties/error"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Set when status is failed; the app then keeps the boxes or offers the demo room."
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "jobId",
+    "sessionId",
+    "status",
+    "stage",
+    "progress",
+    "source",
+    "modelRun",
+    "result",
+    "error"
+  ]
+}

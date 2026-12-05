@@ -46,6 +46,8 @@ mapped to folders by [ADR-0001](../docs/adr/0001-stack-and-module-ownership.md).
   - model-derived data uses `source` = `live | cached | demo | fallback`
   - engine runs use `engine | deterministic_demo`
   - agent output uses `muse_glimmer | rule_fallback | demo`
+  - `object.source` = `sam3 | sam31 | user | demo`. `sam3` is SAM 3 via fal.ai (ADR-0003);
+    `sam31` stays for compatibility.
   - `modelRun.status` = `ok | degraded | mock | cached`. `cached` means real model output
     recorded earlier and replayed (e.g. a Glimmer analysis or SAM 3 / SAM 3D result for the
     demo room); the badge shows "cached". The `source` keeps the producing model
@@ -71,6 +73,8 @@ mapped to folders by [ADR-0001](../docs/adr/0001-stack-and-module-ownership.md).
 | `earthquake.run.json` | `module-run-result`: baseline run |
 | `earthquake.compare.json` | `comparison-result`: baseline vs. `anchor_assumed` on the bookshelf |
 | `earthquake.analysis.json` | `safety-analysis` with `source: "demo"` |
+| `reconstruction-job.running.json` | `reconstruction-job` mid-run: boxes only, `result: null` |
+| `reconstruction-job.done.json` | `reconstruction-job` done: the demo room with `source: "sam3"` objects and `sam3d` assets, `modelRun.status: "cached"` |
 
 The demo story: the bookshelf `obj_01` stands against the right wall next to `door_01`.
 In the moderate shake the TV `obj_03` falls from its stand (2.03 s), the bookshelf
@@ -83,9 +87,59 @@ on `obj_01` the exit stays clear.
 `source: "deterministic_demo"` are fixture values. If the engine changes, its PR updates
 these fixtures through a contract PR.
 
+## Spec v3 run (v1.3, #50, ADR-0004)
+
+All additions are optional, so the `physics_shake` fixtures above stay valid.
+
+| Fixture | Schema |
+|---|---|
+| `earthquake.run-request.mujoco.json` | `module-run-request` with `scenario.motion` (0.5 g, 0.75 Hz, 40°, seed 42) next to `groundMotion` |
+| `earthquake.run.mujoco.json` | `module-run-result` shaped like a `physics_mujoco` run: `collide`, `verification[]`, `poses.v2` playback |
+| `earthquake.compare.mujoco.json` | `comparison-result`: the same run vs. `anchor_assumed` on the bookshelf |
+
+- **Engine:** `physics_mujoco` is the v3 engine; `physics_shake` stays as the labelled
+  fallback. The app shows which engine ran.
+- **Scenario motion:** `scenario.motion` drives `physics_mujoco` (`synthetic_floor` with
+  `peakFloorAccelG`: Light 0.2 g, Moderate 0.5 g, Strong 0.8 g; `recorded_ground` with an
+  AFAD TADAS `record`, P1). `groundMotion` keeps driving `physics_shake`. A request can carry
+  both, so the fallback engine runs the same scenario.
+- **Events:** `collide` (`targetId` = the other object) and `on_bed` (`targetId` = the bed
+  object) join `wobble / slide / tip / fall / path_obstructed`.
+- **`verification[]`:** one entry per object the independent verifier checked (spec §10):
+  engine vs. analytic `tip` / `no_tip`, `massSensitivity` (`stable`, `flips_at_-20%`,
+  `flips_at_+20%`, `flips_both`, `not_run`) and `status` (`agree`, `uncertain`,
+  `not_checked`). The status can only lower confidence. `note` is short user-facing text.
+  Agent observations copy the status into `verification` and must not upgrade it. The
+  comparison lists status changes in `diff.verificationChanges`.
+- **Playback:** `format` is `scene.v1` (parametric tracks) or `poses.v2` (60 fps poses,
+  scene contract v2, #51). `meshesUrl` points to `rooms/{sessionId}/assets` (#49), relative
+  to the API base.
+- **Run source:** `cached_run` marks a run served from the cache (the demo room).
+
+The numbers in the MuJoCo fixtures are **illustrative**. The verifier statuses are not
+engine output, so #55 replaces them with real `physics_mujoco` output through a contract PR.
+
 ## Validating
 
 Fixtures must validate against their schema (mapping above). Any draft 2020-12 validator
 works, e.g. Python `jsonschema` with a `referencing` registry over `schemas/`, or
 `check-jsonschema`. Backend and simulation tests validate their outputs against these
 schemas. The validator package is approved per module through its task issue.
+
+## Whole-room 3D (v1.1, ADR-0003)
+
+- `POST /api/v1/rooms/{sessionId}/reconstruct` returns `202` + a `reconstruction-job`;
+  poll `GET /api/v1/jobs/{jobId}`. While it runs, the app shows one box per object from
+  the twin; when `status: done`, `result` is the twin with meshes.
+- Each object with a mesh has `asset: {kind: "sam3d", url: "/api/v1/assets/<assetId>"}`.
+  `GET /api/v1/assets/{assetId}` serves `model/gltf-binary`.
+- **GLB frame:** every served GLB is already in the **object frame**: origin at the
+  base-footprint centre, y up, local +z = front, metres (normalized by the simulation
+  pipeline, #32). The app places it with the object's `transform` only, like a box, so
+  `contracts/scene/` playback applies unchanged. There is no mesh-transform field.
+- **Budget per GLB:** <= 20k triangles, textures <= 1024 x 1024, <= 2 MB.
+- Cost rules: fal calls only from Computer 1, cached by image hash; tests use these fixtures.
+- **Photo retention:** The photo from `POST /rooms/analyze` is held in backend memory for that session only, never written to disk or logs, and dropped when the job finishes or the session ends. It is sent to fal.ai (the provider) for SAM 3 / SAM 3D. Results are cached by image hash (the hash and the GLBs, not the photo). With no photo in memory (e.g. after a backend restart)
+  `/reconstruct` returns `422` and the app offers the demo room.
+- `asset.url` is a path relative to the API base (`/api/v1/assets/<id>`); the app prefixes
+  its base URL.
