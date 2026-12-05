@@ -1,0 +1,22 @@
+{
+  "apiVersion": "v1",
+  "sessionId": "sess_f8cf4c17a1ff2f37",
+  "profile": {},
+  "scenario": {
+    "id": "shake_training_strong_v1",
+    "label": "Strong training shake",
+    "durationSec": 5,
+    "groundMotion": {
+      "type": "synthetic_sine",
+      "amplitudeM": 0.04,
+      "frequencyHz": 1.5,
+      "seed": 42
+    }
+  },
+  "interventions": [
+    {
+      "type": "anchor_assumed",
+      "objectId": "obj_01"
+    }
+  ]
+}

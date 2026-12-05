@@ -1,6 +1,7 @@
 // Scenes the viewer can play (#36): the demo room through SafeTwinApi (offline in mock
 // mode, the backend in http mode), and the #58 synthetic spike scene.
 
+import { demoV2 } from '../api/demoV2';
 import { fixtures } from '../api/fixtures';
 import type { SafeTwinApi } from '../api/SafeTwinApi';
 import type { ModuleRunRequest } from '../api/types';
@@ -20,9 +21,9 @@ export interface ViewerScene {
   meshStream?: { objectId: string; load: () => Promise<string> }[];
 }
 
-/** The scanned demo room's baseline request: the contract's MuJoCo request on its session. */
+/** The demo room's recorded baseline (demo-v2, Strong shake, #128). */
 export function scannedRunRequest(): ModuleRunRequest {
-  return { ...fixtures.runRequestMujoco, sessionId: fixtures.scannedRoom.sessionId };
+  return demoV2.requests.baseline;
 }
 
 /**
@@ -51,12 +52,12 @@ export async function realDemoRoomScene(
       : null;
   const meshes = objects.filter((o) => o.mesh).length + meshStream.length;
   return {
-    title: 'Scanned demo room',
+    title: 'Demo room',
     room,
     objects,
     poses: poses ?? syntheticShake(),
     badges: [
-      `room: ${assets.source} (SAM 3 + SAM 3D, auto scale)`,
+      `room: ${assets.source} (SAM 3.1 + SAM 3D, metric twin)`,
       `run: ${run.source}`,
       run.engine,
       poses ? 'poses: engine' : 'shake: synthetic, no object motion',

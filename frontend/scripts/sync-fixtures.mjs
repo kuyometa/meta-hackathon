@@ -4,6 +4,7 @@
 //   node scripts/sync-fixtures.mjs          copy contracts/fixtures → assets/demo
 //   node scripts/sync-fixtures.mjs --check  exit 1 if any copy is missing or stale
 
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,22 +37,52 @@ const SETS = [
     to: join(frontend, 'assets', 'demo', 'scanned-room'),
     ext: '.json',
   },
+  // The canonical demo room (#80, #128): twin, Strong runs, compares, poses.v2.
   {
-    from: join(contracts, 'fixtures', 'demo35', 'glb'),
+    from: join(contracts, 'fixtures', 'demo-v2'),
+    to: join(frontend, 'assets', 'demo', 'demo-v2'),
+    ext: '.json',
+    exclude: ['report.json'],
+  },
+  // Its SAM 3D meshes are the only GLBs in the app bundle (demo35's were dropped, #128).
+  {
+    from: join(contracts, 'fixtures', 'demo-v2', 'glb'),
     to: join(frontend, 'assets', 'demo', 'meshes'),
     ext: '.glb',
   },
 ];
+
+/** demo-v2 ships SHA256SUMS (#122): refuse to copy a file that doesn't match it. */
+function verifySums(dir) {
+  const sums = join(dir, 'SHA256SUMS');
+  if (!existsSync(sums)) return 0;
+  let bad = 0;
+  for (const line of readFileSync(sums, 'utf8').split('\n')) {
+    const m = line.match(/^([0-9a-f]{64})\s+\*?(.+)$/);
+    if (!m) continue;
+    const file = join(dir, m[2].trim());
+    const got = existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : 'missing';
+    if (got !== m[1]) {
+      bad += 1;
+      console.error(`checksum mismatch: ${file}`);
+    }
+  }
+  return bad;
+}
+if (verifySums(join(contracts, 'fixtures', 'demo-v2')) > 0) {
+  console.error('contracts/fixtures/demo-v2 does not match its SHA256SUMS; not syncing.');
+  process.exit(1);
+}
 const check = process.argv.includes('--check');
 
 let stale = 0;
-for (const { from, to, ext, only } of SETS) {
+for (const { from, to, ext, only, exclude } of SETS) {
   if (!existsSync(from)) {
     console.log(`skipped (no ${from})`);
     continue;
   }
   const wanted = readdirSync(from)
-    .filter((f) => f.endsWith(ext) && (!only || only.includes(f)))
+    .filter((f) => f.endsWith(ext) && (!only || only.includes(f)) && !(exclude ?? []).includes(f))
     .sort();
   if (!check) mkdirSync(to, { recursive: true });
   for (const name of wanted) {

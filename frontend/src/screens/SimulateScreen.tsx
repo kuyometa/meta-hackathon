@@ -2,7 +2,8 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { createSafeTwinApi, fixtures } from '../api';
+import { createSafeTwinApi } from '../api';
+import { DEMO_SESSION_ID } from '../api/demo';
 import type { SafeTwinApi } from '../api/SafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult } from '../api/types';
 import { SimulateFlow } from '../components/simulate/SimulateFlow';
@@ -68,7 +69,7 @@ function Debug3D() {
 /** Simulate (spec §5 steps 5–6, #91), testable without navigation. */
 export function Simulate({
   api,
-  sessionId = fixtures.demoRoom.sessionId,
+  sessionId = DEMO_SESSION_ID,
   onSeeWhatHelps,
 }: {
   api: SafeTwinApi;

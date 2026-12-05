@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { createSafeTwinApi, fixtures } from '../api';
+import { createSafeTwinApi } from '../api';
 import type { SafeTwinApi } from '../api/SafeTwinApi';
 import type {
   ComparisonResult,
+  Intervention,
   ModuleRunRequest,
   ModuleRunResult,
   RoomSession,
@@ -16,6 +17,7 @@ import { RecommendationCard } from '../components/agent/RecommendationCard';
 import {
   agentBadges,
   errorText,
+  assumptionText,
   interventionFor,
   nameOfTwin,
   verificationOf,
@@ -25,13 +27,19 @@ import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { useSession } from '../state/session';
+import { useTwin } from '../state/useTwin';
+import { demoV2 } from '../api/demoV2';
+import { isDemoSession } from '../api/demo';
 
 export const recCopy = {
   title: 'What to fix first',
   loading: 'Asking the safety agent…',
   observations: 'What happened',
   retry: 'Try again',
+  tryAll: 'Try all fixes',
 };
+
+const ALL = '__all__';
 
 /** At most three recommendations (spec §5 step 7). */
 const MAX_RECS = 3;
@@ -39,8 +47,8 @@ const MAX_RECS = 3;
 /** Recommendations (spec §5 step 7, #92), testable without navigation. */
 export function Recommendations({
   api,
-  twin = fixtures.demoRoom,
-  request = fixtures.runRequestMujoco,
+  twin: givenTwin,
+  request = demoV2.requests.baseline,
   run: givenRun,
   onCompare,
 }: {
@@ -53,6 +61,7 @@ export function Recommendations({
   onCompare: (c: ComparisonResult, sessionId: string) => void;
 }) {
   const { colors } = useTheme();
+  const twin = useTwin(request.sessionId, givenTwin);
   const nameOf = useMemo(() => nameOfTwin(twin), [twin]);
   const [run, setRun] = useState<ModuleRunResult | null>(null);
   const [analysis, setAnalysis] = useState<SafetyAnalysis | null>(null);
@@ -115,14 +124,27 @@ export function Recommendations({
     );
   }
 
+  const shown = analysis.recommendations.slice(0, MAX_RECS);
+  // All fixes at once (#128). The demo room uses its recorded set (the skateboard's new
+  // spot included); elsewhere each recommendation's own assumption.
+  const allFixes: Intervention[] = isDemoSession(request.sessionId)
+    ? demoV2.requests.fixed.interventions
+    : shown.map(interventionFor).filter((i): i is Intervention => !!i);
+
   const tryFix = async (recId: string) => {
-    const rec = analysis.recommendations.find((r) => r.id === recId);
-    const intervention = rec && interventionFor(rec);
-    if (!intervention) return;
+    let interventions: Intervention[];
+    if (recId === ALL) {
+      interventions = allFixes;
+    } else {
+      const rec = analysis.recommendations.find((r) => r.id === recId);
+      const intervention = rec && interventionFor(rec);
+      if (!intervention) return;
+      interventions = [intervention];
+    }
     setBusyRec(recId);
     setRecError(null);
     try {
-      const comparison = await api.compare('earthquake', { ...request, interventions: [intervention] });
+      const comparison = await api.compare('earthquake', { ...request, interventions });
       recordCompare(comparison);
       onCompare(comparison, request.sessionId);
     } catch (e) {
@@ -156,7 +178,7 @@ export function Recommendations({
         </View>
       ))}
 
-      {analysis.recommendations.slice(0, MAX_RECS).map((rec) => (
+      {shown.map((rec) => (
         <RecommendationCard
           key={rec.id}
           rec={rec}
@@ -171,6 +193,31 @@ export function Recommendations({
           onToggleDone={(d) => setDone(rec.id, run.runId, d)}
         />
       ))}
+
+      {allFixes.length > 1 ? (
+        <View style={styles.all}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${recCopy.tryAll}: compare ${allFixes.map((i) => assumptionText(i, nameOf)).join(', ')}`}
+            accessibilityState={{ busy: busyRec === ALL, disabled: busyRec !== null }}
+            disabled={busyRec !== null}
+            onPress={() => tryFix(ALL)}
+            style={[styles.allButton, { borderColor: colors.primary, opacity: busyRec === ALL ? 0.7 : 1 }]}
+          >
+            <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>
+              {busyRec === ALL ? 'Comparing…' : recCopy.tryAll}
+            </Text>
+          </Pressable>
+          <Text style={[typography.caption, { color: colors.textMuted }]}>
+            Runs the same shake again {allFixes.map((i) => assumptionText(i, nameOf)).join(', ')}.
+          </Text>
+          {recError?.id === ALL ? (
+            <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
+              {recError.text}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {analysis.followUpQuestion ? (
         <Text style={[typography.body, { color: colors.textMuted }]}>{analysis.followUpQuestion}</Text>
@@ -198,6 +245,14 @@ export function RecommendationsScreen({ navigation, route }: RootTabScreenProps<
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  all: { gap: spacing.xs },
+  allButton: {
+    minHeight: minTouchTarget,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
   content: { padding: spacing.md, gap: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

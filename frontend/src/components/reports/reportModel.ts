@@ -1,6 +1,6 @@
 // Reports (#111): the session store → what the report shows. Pure, tested without UI.
 
-import { fixtures } from '../../api/fixtures';
+import { bundledTwin } from '../../api/demo';
 import type {
   ComparisonResult,
   ModuleRunResult,
@@ -198,7 +198,7 @@ export function progress(analysis: SafetyAnalysis | null, done: string[]): Progr
 /** The twin to report on: the stored one, else that session's bundled room. */
 export function twinFor(stored: RoomSession | null, sessionId: string | undefined): RoomSession {
   if (stored && (!sessionId || stored.sessionId === sessionId)) return stored;
-  return sessionId === fixtures.scannedRoom.sessionId ? fixtures.scannedRoom : fixtures.demoRoom;
+  return bundledTwin(sessionId);
 }
 
 export { nameOfTwin };

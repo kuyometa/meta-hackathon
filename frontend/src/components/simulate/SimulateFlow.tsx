@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/errors';
-import { fixtures } from '../../api/fixtures';
+import { demoV2 } from '../../api/demoV2';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult, RoomSession, SafetyModuleSummary } from '../../api/types';
@@ -11,10 +11,11 @@ import { useTheme } from '../../theme/useTheme';
 import { errorText, nameOfTwin } from '../agent/agentCopy';
 import { Chip } from '../confirm/Chip';
 import { useSession } from '../../state/session';
+import { useTwin } from '../../state/useTwin';
 import { LazyPlayer } from './LazyPlayer';
 import { RunResults } from '../results/RunResults';
 import {
-  DEFAULT_LEVEL,
+  defaultLevel,
   LEVELS,
   buildRunRequest,
   sortModules,
@@ -27,20 +28,20 @@ export const simulateCopy = {
   running: 'Running…',
   retry: 'Try again',
   useDemo: 'Use the demo run',
-  demoNote: 'Showing the recorded demo run (Moderate shake on the demo room).',
+  demoNote: 'Showing the recorded demo run (Strong training shake on the demo room).',
   seeWhatHelps: 'See what helps',
 };
 
 /** The recorded demo run, with its own labels (never relabelled as the user's run). */
 function demoRun(): Promise<ModuleRunResult> {
-  return new MockSafeTwinApi({ latencyMs: 0 }).runModule('earthquake', fixtures.runRequestMujoco);
+  return new MockSafeTwinApi({ latencyMs: 0 }).runModule('earthquake', demoV2.requests.baseline);
 }
 
 /** Module + scenario → run → results (spec §5 steps 5–6, #91). */
 export function SimulateFlow({
   api,
   sessionId,
-  twin = fixtures.demoRoom,
+  twin: givenTwin,
   onResult,
   onSeeWhatHelps,
 }: {
@@ -52,9 +53,10 @@ export function SimulateFlow({
   onSeeWhatHelps: (request: ModuleRunRequest, run: ModuleRunResult) => void;
 }) {
   const { colors } = useTheme();
+  const twin = useTwin(sessionId, givenTwin);
   const nameOf = useMemo(() => nameOfTwin(twin), [twin]);
   const [modules, setModules] = useState<SafetyModuleSummary[] | null>(null);
-  const [level, setLevel] = useState<LevelKey>(DEFAULT_LEVEL);
+  const [level, setLevel] = useState<LevelKey>(() => defaultLevel(sessionId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; retry: boolean; demo: boolean } | null>(null);
   const [result, setResult] = useState<{ request: ModuleRunRequest; run: ModuleRunResult; demo: boolean } | null>(null);
@@ -99,7 +101,7 @@ export function SimulateFlow({
 
   const useDemo = async () => {
     setError(null);
-    show(fixtures.runRequestMujoco, await demoRun(), true);
+    show(demoV2.requests.baseline, await demoRun(), true);
   };
 
   return (

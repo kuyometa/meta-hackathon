@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ApiError } from '../../api/errors';
+import { demoV2 } from '../../api/demoV2';
 import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { RoomSession } from '../../api/types';
@@ -75,20 +76,23 @@ describe('Scan (mock API)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('demo room → steps with source badges → boxes become 3D → Check the objects', async () => {
+  it('demo room (demo-v2) → steps with cached badges → boxes become 3D → Check the objects', async () => {
     const { done } = await setup();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
     const progress = within(await screen.findByTestId('scan-progress'));
     expect(progress.getByLabelText('Detecting objects (SAM 3.1): done')).toBeOnTheScreen();
     expect(progress.getByLabelText('Making it life-size: done')).toBeOnTheScreen();
-    expect(progress.getByText('◇ Demo')).toBeOnTheScreen();
-    expect(progress.getAllByText('◐ Cached').length).toBe(2);
-    expect(progress.getByText('7 of 7 objects have a 3D model')).toBeOnTheScreen();
+    // Recorded SAM 3.1 / SAM 3D results: cached on every step, never live.
+    expect(progress.getAllByText('◐ Cached').length).toBe(3);
+    expect(progress.queryByText('● Live')).toBeNull();
+    expect(progress.getByText('10 of 10 objects have a 3D model')).toBeOnTheScreen();
     expect(progress.getByText('◆ Bookshelf')).toBeOnTheScreen();
+    expect(progress.getByText('◆ Skateboard')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.check }));
     expect(done).toHaveLength(1);
-    expect(done[0]).toEqual(fixtures.jobDone.result);
+    expect(done[0].sessionId).toBe(demoV2.sessionId);
+    expect(done[0].objects).toHaveLength(10);
   });
 
   it('shows boxes as soon as the twin exists, before the meshes', async () => {

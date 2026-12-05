@@ -23,7 +23,7 @@ function Harness() {
         <Text>open reports</Text>
       </Pressable>
       {tab === 'agent' ? (
-        <Recommendations api={api} onCompare={() => {}} />
+        <Recommendations api={api} request={fixtures.runRequestMujoco} onCompare={() => {}} />
       ) : (
         <Reports session={session} onSimulate={() => {}} />
       )}

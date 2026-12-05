@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { createSafeTwinApi, fixtures } from '../api';
+import { createSafeTwinApi } from '../api';
+import { DEMO_SESSION_ID } from '../api/demo';
 import type { SafeTwinApi } from '../api/SafeTwinApi';
 import type { ComparisonResult, RoomSession } from '../api/types';
 import { assumptionText, nameOfTwin } from '../components/agent/agentCopy';
@@ -12,11 +13,12 @@ import { LazyPlayer } from '../components/simulate/LazyPlayer';
 import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { useTwin } from '../state/useTwin';
 
 /** Before / after (spec §5 step 8, #92), testable without navigation. */
 export function Compare({
   comparison,
-  twin = fixtures.demoRoom,
+  twin: givenTwin,
   api,
   sessionId,
   onBack,
@@ -30,6 +32,7 @@ export function Compare({
 }) {
   const { colors } = useTheme();
   const [side, setSide] = useState<'before' | 'after'>('before');
+  const twin = useTwin(sessionId ?? DEMO_SESSION_ID, givenTwin);
   const nameOf = useMemo(() => nameOfTwin(twin), [twin]);
   const assumed = comparison.withInterventions.interventions.map((i) => assumptionText(i, nameOf));
   return (
