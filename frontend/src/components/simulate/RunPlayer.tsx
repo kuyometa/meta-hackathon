@@ -130,7 +130,7 @@ export function RunPlayer({
         onPress={(e) => seek(e.nativeEvent.locationX)}
         style={styles.barHit}
       >
-        <View style={[styles.bar, { backgroundColor: colors.border }]}>
+        <View style={[styles.bar, { backgroundColor: colors.surfaceMuted }]}>
           <View style={[styles.fill, { backgroundColor: colors.primary, width: `${progress * 100}%` }]} />
         </View>
       </Pressable>
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   stage: { borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   barHit: { minHeight: 32, justifyContent: 'center' },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: radius.sm, overflow: 'hidden' },
   fill: { height: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   button: { minHeight: minTouchTarget, minWidth: 96, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },

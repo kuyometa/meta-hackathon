@@ -59,6 +59,7 @@ export const palettes: Record<ColorScheme, Palette> = {
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
+/** lg: cards and chips; md: buttons, inputs, frames; sm: small marks (bars, boxes, checkboxes). */
 export const radius = { sm: 6, md: 12, lg: 16 } as const;
 
 /** One look for every button and chip: pressed dims a little, disabled a lot. */

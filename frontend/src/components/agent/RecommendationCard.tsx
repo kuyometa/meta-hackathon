@@ -176,7 +176,7 @@ export const doneCopy = {
 };
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs },
+  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   link: { minHeight: minTouchTarget, justifyContent: 'center' },
   grow: { flexGrow: 1, flexShrink: 1 },
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   check: { minHeight: minTouchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  box: { width: 22, height: 22, borderWidth: 2, borderRadius: 4 },
+  box: { width: 22, height: 22, borderWidth: 2, borderRadius: radius.sm },
   button: {
     marginTop: spacing.sm,
     minHeight: minTouchTarget,

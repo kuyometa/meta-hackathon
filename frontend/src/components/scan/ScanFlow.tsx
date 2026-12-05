@@ -153,7 +153,7 @@ export function ScanFlow({
               {s.source ? <SourceBadge source={s.source} /> : null}
             </View>
           ))}
-          <View style={[styles.bar, { backgroundColor: colors.border }]}>
+          <View style={[styles.bar, { backgroundColor: colors.surfaceMuted }]}>
             <View style={[styles.fill, { backgroundColor: colors.primary, width: `${pct}%` }]} />
           </View>
           <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   thumb: { width: 72, height: 72, borderRadius: radius.md, borderWidth: 1 },
   grow: { flexGrow: 1, flexShrink: 1 },
   step: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, minHeight: 32 },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: radius.sm, overflow: 'hidden' },
   fill: { height: 6 },
   objects: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   object: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 2 },

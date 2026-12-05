@@ -25,12 +25,12 @@ export function Chip({
         styles.chip,
         {
           borderColor: selected ? colors.primary : colors.border,
-          backgroundColor: selected ? colors.primary : colors.surface,
+          backgroundColor: selected ? colors.primarySoft : colors.surface,
           opacity: stateOpacity(pressed),
         },
       ]}
     >
-      <Text style={[typography.body, { color: selected ? colors.onPrimary : colors.text }]}>
+      <Text style={[typography.body, { color: selected ? colors.primary : colors.text, fontWeight: selected ? '600' : '400' }]}>
         {label}
       </Text>
     </Pressable>
