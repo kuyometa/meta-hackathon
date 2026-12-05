@@ -74,8 +74,19 @@ def _module_engine(module_id: str) -> str | None:
         return None
 
 
+def _accepts(name: str) -> bool:
+    try:
+        return name in inspect.signature(_sim.run_module).parameters  # type: ignore[union-attr]
+    except (TypeError, ValueError):
+        return False
+
+
 def _call(
-    module_id: str, twin: dict[str, Any], request: dict[str, Any], engine: str | None
+    module_id: str,
+    twin: dict[str, Any],
+    request: dict[str, Any],
+    engine: str | None,
+    extras: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     sim = _sim
     if sim is None:  # run_module checks this first; kept for type narrowing
@@ -83,7 +94,9 @@ def _call(
     if engine is None:
         return sim.run_module(module_id, twin, request)
     if _accepts_engine():
-        return sim.run_module(module_id, twin, request, engine=engine)
+        # meshes / cache_dir (physics_mujoco, #89) only when this library takes them.
+        kw = {k: v for k, v in (extras or {}).items() if v is not None and _accepts(k)}
+        return sim.run_module(module_id, twin, request, engine=engine, **kw)
     # A library without the engine parameter runs its module default; say so if it differs.
     result = sim.run_module(module_id, twin, request)
     if result.get("engine") != engine:
@@ -103,6 +116,7 @@ def run_module(
     twin: dict[str, Any],
     request: dict[str, Any],
     engine: str | None = None,
+    extras: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run a module and return a ``ModuleRunResult``; map library errors to API errors.
 
@@ -115,13 +129,13 @@ def run_module(
         return _fixture_run(module_id, request)
     try:
         try:
-            return _call(module_id, twin, request, engine)
+            return _call(module_id, twin, request, engine, extras)
         except _sim.UnsupportedEngineError:
             wanted = engine or _module_engine(module_id)
             if wanted == FALLBACK_ENGINE:
                 raise
             logger.warning("engine %s unavailable, using %s", wanted, FALLBACK_ENGINE)
-            result = _call(module_id, twin, request, FALLBACK_ENGINE)
+            result = _call(module_id, twin, request, FALLBACK_ENGINE, extras)
             note = _fallback_note(wanted, result.get("engine"))
             if note not in result["summary"]["limitations"]:
                 result["summary"]["limitations"].append(note)
@@ -145,3 +159,15 @@ def _fixture_run(module_id: str, request: dict[str, Any]) -> dict[str, Any]:
         retryable=True,
         fallback_available=True,
     )
+
+
+def get_poses(run_id: str) -> dict[str, Any] | None:
+    """``poses.v2`` of a recent ``physics_mujoco`` run in this process (#88), or ``None``."""
+    getter = getattr(_sim, "get_poses", None)
+    if getter is None:
+        return None
+    try:
+        return getter(run_id)
+    except Exception:  # noqa: BLE001 - a missing pose file is a 404, never a 500
+        logger.warning("get_poses failed for a run")
+        return None

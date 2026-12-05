@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Request
+from fastapi.concurrency import run_in_threadpool
 
 from app import runs
 from app.api.v1.deps import get_store, require_session
@@ -52,7 +53,11 @@ async def run_module(
     twin = _twin_for_run(module_id, body, store)
     payload = body.model_dump(mode="json", exclude_none=True)
     engine = request.app.state.settings.safetwin_engine
-    result = runs.run(request.app.state.run_cache, module_id, twin, payload, engine)
+    # MuJoCo runs take seconds: keep them off the event loop.
+    result = await run_in_threadpool(
+        runs.run, request.app.state.run_cache, module_id, twin, payload, engine,
+        _extras(request, twin, engine), request.app.state.poses,
+    )  # fmt: skip
     store.add_run(body.sessionId, result)
     return result
 
@@ -65,11 +70,37 @@ async def compare_runs(
     twin = _twin_for_run(module_id, body, store)
     payload = body.model_dump(mode="json", exclude_none=True)
     names = {o["id"]: o.get("displayName") or o.get("label") or o["id"] for o in twin["objects"]}
-    result = runs.compare(
-        request.app.state.run_cache, module_id, twin, payload, names,
-        engine=request.app.state.settings.safetwin_engine,
+    engine = request.app.state.settings.safetwin_engine
+    result = await run_in_threadpool(
+        runs.compare, request.app.state.run_cache, module_id, twin, payload, names,
+        engine, _extras(request, twin, engine), request.app.state.poses,
     )  # fmt: skip
     # Both runs can be analysed by the agent afterwards (the "after" screen).
     store.add_run(body.sessionId, result["baseline"])
     store.add_run(body.sessionId, result["withInterventions"])
     return result
+
+
+def _extras(request: Request, twin: dict[str, Any], engine: str | None) -> dict[str, Any] | None:
+    """``physics_mujoco`` inputs (#89): the twin's GLBs from the asset store and the CoACD
+    hull cache under ``DATA_DIR``. Objects without a stored mesh are simulated as boxes."""
+    if engine != "physics_mujoco":
+        return None
+    assets = request.app.state.assets
+    meshes: dict[str, Any] = {}
+    for obj in twin.get("objects", []):
+        url = (obj.get("asset") or {}).get("url") or ""
+        path = assets.path(url.rsplit("/", 1)[-1]) if url else None
+        if path is not None:
+            meshes[obj["id"]] = path
+    cache_dir = request.app.state.settings.data_dir / "hulls"
+    return {"meshes": meshes, "cache_dir": cache_dir}
+
+
+@router.get("/runs/{runId}.poses.json", operation_id="getRunPoses")
+async def get_run_poses(request: Request, run_id: Annotated[str, Path(alias="runId")]):
+    """``poses.v2`` keyframes of a ``physics_mujoco`` run (``playback.keyframesUrl``)."""
+    poses = request.app.state.poses.get(run_id)
+    if poses is None:
+        raise ApiError(404, "NOT_FOUND", "No playback is available for this run.")
+    return poses

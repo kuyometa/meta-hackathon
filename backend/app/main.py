@@ -12,6 +12,7 @@ from concurrent.futures import Executor
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import runs
 from app.adapters.fal_sam import FalClient
 from app.adapters.glimmer import GlimmerAttributeModel, GlimmerClient
 from app.agent.recordings import RecordingStore
@@ -19,10 +20,11 @@ from app.api.v1 import router as v1_router
 from app.assets import AssetStore
 from app.attributes import AttributeModel
 from app.config import Settings, get_settings
-from app.contracts import DEMO_SESSION_ID, fixture, scanned_glbs
+from app.contracts import DEMO_SESSION_ID, SCANNED_ROOM, fixture, scanned_glbs
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
 from app.jobs import JobStore, default_executor
 from app.jobs.reconstruct import FalFactory, Reconstructor
+from app.poses import PoseStore
 from app.runs import RunCache
 from app.store import SessionStore
 
@@ -99,6 +101,9 @@ def create_app(
     app.state.store.put_twin(DEMO_SESSION_ID, fixture("demo-room"))
     # Same twin + request -> same result (seeded engines): served as source cached_run.
     app.state.run_cache = RunCache()
+    _seed_scanned_runs(app.state.run_cache, settings)
+    # poses.v2 keyframes of MuJoCo runs (#89): local store, library cache, fixtures.
+    app.state.poses = PoseStore(settings.data_dir / "poses")
 
     # Whole-room 3D (ADR-0003): jobs, the local GLB store and the fal adapter.
     app.state.jobs = JobStore()
@@ -117,6 +122,29 @@ def create_app(
         default_prompts=settings.reconstruct_prompts,
     )
     return app
+
+
+def _seed_scanned_runs(cache: RunCache, settings: Settings) -> None:
+    """#98's engine results for the scanned demo room, served as ``cached_run`` (#89).
+
+    Keyed exactly as a live run would be: the scanned twin (sessionId and provenance are
+    not part of the key), the canonical earthquake request, and the engine setting. A
+    request that differs simply runs the engine.
+    """
+    try:
+        twin = fixture(SCANNED_ROOM)
+        request = fixture("earthquake.run-request")
+    except FileNotFoundError:
+        return
+    shake = [None, "physics_shake"] if settings.safetwin_engine != "physics_mujoco" else []
+    for engine, engines in (("shake", shake), ("mujoco", ["physics_mujoco"])):
+        try:
+            compare = fixture(f"scanned-room/earthquake.compare.{engine}")
+        except FileNotFoundError:
+            continue
+        for result in (compare["baseline"], compare["withInterventions"]):
+            body = {**request, "interventions": result.get("interventions", [])}
+            runs.seed(cache, "earthquake", twin, body, result, engines)
 
 
 def _fal_factory(settings: Settings) -> FalFactory:

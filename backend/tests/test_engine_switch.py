@@ -47,15 +47,18 @@ def test_shake_requested_runs_shake_without_a_note(settings: Settings) -> None:
     assert result["engine"] == "physics_shake" and not note_in(result)
 
 
-def test_mujoco_requested_but_not_offered_falls_back_with_a_note(settings: Settings) -> None:
+def test_mujoco_requested_runs_mujoco_or_says_it_fell_back(settings: Settings) -> None:
+    """With mujoco installed the run is physics_mujoco; without it, shake plus a note."""
     result = (
         client_with(settings, "physics_mujoco")
         .post(f"{API}/modules/earthquake/run", json=run_body())
         .json()
     )
     assert_valid(result, "module-run-result")
-    assert result["engine"] == "physics_shake"
-    assert note_in(result)
+    if result["engine"] == "physics_mujoco":
+        assert not note_in(result)
+    else:
+        assert result["engine"] == "physics_shake" and note_in(result)
 
 
 def test_engine_must_be_a_known_name(clean_env) -> None:
