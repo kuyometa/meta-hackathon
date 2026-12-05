@@ -31,7 +31,7 @@ const SCENES: { id: SceneId; label: string }[] = [
 ];
 
 function loadScene(id: SceneId, api: ReturnType<typeof createSafeTwinApi>): Promise<ViewerScene> {
-  if (id === 'room') return Promise.resolve(realDemoRoomScene(bundledMeshLoaders));
+  if (id === 'room') return realDemoRoomScene(api, bundledMeshLoaders);
   if (id === 'fixtures') return loadDemoRoomScene(api);
   return Promise.resolve(spikeScene());
 }

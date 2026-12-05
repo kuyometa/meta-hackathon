@@ -4,6 +4,7 @@
 
 import { ApiError } from './errors';
 import { fixtures as defaultFixtures, type Fixtures } from './fixtures';
+import { roomAssetsFromSession } from './roomAssets';
 import type { AnalyzeRoomInput, ReconstructInput, SafeTwinApi } from './SafeTwinApi';
 import type {
   AgentAnalyzeRequest,
@@ -92,12 +93,21 @@ export class MockSafeTwinApi implements SafeTwinApi {
     return this.respond(twin);
   }
 
-  /** The last twin saved in this mock, or the demo room. */
-  getSavedTwin(sessionId: SessionId): RoomSession {
-    return clone(this.twins.get(sessionId) ?? this.fx.demoRoom);
+  /** The scanned demo room (#80) has its own runs, compare and poses. */
+  private isScanned(sessionId: SessionId): boolean {
+    return sessionId === this.fx.scannedRoom.sessionId;
   }
 
-  async getRoomAssets(_sessionId: SessionId): Promise<RoomAssets> {
+  /** The last twin saved in this mock, or that session's demo room. */
+  getSavedTwin(sessionId: SessionId): RoomSession {
+    const fallback = this.isScanned(sessionId) ? this.fx.scannedRoom : this.fx.demoRoom;
+    return clone(this.twins.get(sessionId) ?? fallback);
+  }
+
+  async getRoomAssets(sessionId: SessionId): Promise<RoomAssets> {
+    if (this.isScanned(sessionId)) {
+      return this.respond(roomAssetsFromSession(this.getSavedTwin(sessionId)));
+    }
     return this.respond(this.fx.roomAssets);
   }
 
@@ -111,6 +121,11 @@ export class MockSafeTwinApi implements SafeTwinApi {
    */
   private runSet(input: ModuleRunRequest) {
     const shake = input.scenario !== undefined && input.scenario.motion === undefined;
+    if (this.isScanned(input.sessionId)) {
+      return shake
+        ? { run: this.fx.scannedRunShake, compare: this.fx.scannedCompareShake }
+        : { run: this.fx.scannedRunMujoco, compare: this.fx.scannedCompareMujoco };
+    }
     return shake
       ? { run: this.fx.run, compare: this.fx.compare }
       : { run: this.fx.runMujoco, compare: this.fx.compareMujoco };
@@ -152,6 +167,14 @@ export class MockSafeTwinApi implements SafeTwinApi {
   }
 
   async getPoses(keyframesUrl: string): Promise<PosesDocument> {
+    // The scanned room's runs have their own engine poses (#98).
+    const scanned = this.fx.scannedCompareMujoco;
+    if (keyframesUrl === scanned.baseline.playback.keyframesUrl) {
+      return this.respond(this.fx.scannedPoses);
+    }
+    if (keyframesUrl === scanned.withInterventions.playback.keyframesUrl) {
+      return this.respond(this.fx.scannedPosesAnchored);
+    }
     const known = [this.fx.runMujoco, this.fx.compareMujoco.baseline, this.fx.compareMujoco.withInterventions]
       .map((r) => r.playback.keyframesUrl)
       .filter((u): u is string => typeof u === 'string');
@@ -169,6 +192,15 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {
     this.checkModule(input.moduleId);
+    // The bundled analysis describes the synthetic demo room (TV, dresser); never pair it
+    // with the scanned room. Its analysis comes from Glimmer window 4 / the backend (#80).
+    if (this.isScanned(input.sessionId)) {
+      throw mockError(
+        'analysis_unavailable',
+        'No recorded agent analysis for the scanned room in offline demo mode yet.',
+        503,
+      );
+    }
     return this.respond(this.fx.analysis);
   }
 

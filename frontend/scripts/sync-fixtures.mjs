@@ -24,6 +24,12 @@ const SETS = [
     ext: '.json',
     only: ['room-session.json', 'earthquake.run.json'],
   },
+  // The scanned demo room's poses.v2 (#98).
+  {
+    from: join(contracts, 'scene', 'fixtures', 'scanned-room'),
+    to: join(frontend, 'assets', 'demo', 'scene', 'scanned-room'),
+    ext: '.json',
+  },
   // The scanned demo room (#80, #97): the metric twin and its runs.
   {
     from: join(contracts, 'fixtures', 'scanned-room'),
