@@ -43,6 +43,19 @@ def available() -> bool:
     return _sim is not None
 
 
+def perception() -> tuple[ModuleType, ModuleType] | None:
+    """``(safetwin_sim.perception, safetwin_sim.layout_fix)``, or ``None`` if unavailable."""
+    if _sim is None:
+        return None
+    try:
+        return (
+            importlib.import_module("safetwin_sim.perception"),
+            importlib.import_module("safetwin_sim.layout_fix"),
+        )
+    except ImportError:
+        return None
+
+
 def run_module(module_id: str, twin: dict[str, Any], request: dict[str, Any]) -> dict[str, Any]:
     """Run a module and return a ``ModuleRunResult``; map library errors to API errors."""
     if _sim is None:
