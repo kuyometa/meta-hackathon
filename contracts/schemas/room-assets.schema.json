@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/room-assets.schema.json",
+  "title": "Room assets for the 3D view, GET /rooms/{sessionId}/assets (spec §7.3)",
+  "description": "Everything the viewer needs to place meshes: room box, openings and per-object transform, size and asset. URLs are relative to the API base.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "sessionId": {
+      "$ref": "common.schema.json#/$defs/sessionId"
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/pipelineSource"
+    },
+    "dimensionsM": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "length",
+        "height"
+      ]
+    },
+    "openings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/openingId"
+          },
+          "kind": {
+            "enum": [
+              "door",
+              "window",
+              "opening"
+            ]
+          },
+          "position": {
+            "$ref": "common.schema.json#/$defs/vec3"
+          },
+          "widthM": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "heightM": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "kind",
+          "position",
+          "widthM"
+        ]
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "objectId": {
+            "$ref": "common.schema.json#/$defs/objectId"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "transform": {
+            "$ref": "object.schema.json#/properties/transform"
+          },
+          "dimensionsM": {
+            "$ref": "object.schema.json#/properties/dimensionsM"
+          },
+          "asset": {
+            "$ref": "object.schema.json#/properties/asset"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "objectId",
+          "displayName",
+          "transform",
+          "dimensionsM",
+          "asset"
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "sessionId",
+    "source",
+    "dimensionsM",
+    "openings",
+    "objects"
+  ]
+}

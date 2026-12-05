@@ -26,6 +26,13 @@
     },
     "modelRun": {
       "$ref": "common.schema.json#/$defs/modelRun"
+    },
+    "modelRuns": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/modelRun"
+      },
+      "description": "All model runs behind this analysis, e.g. sam3-adapter and glimmer-attributes (spec §7.4). modelRun stays the detection run."
     }
   },
   "additionalProperties": false,
