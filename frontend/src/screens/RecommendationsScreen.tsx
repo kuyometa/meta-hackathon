@@ -24,6 +24,7 @@ import { EngineBadge, SourceBadge, VerificationBadge } from '../components/badge
 import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { useSession } from '../state/session';
 
 export const recCopy = {
   title: 'What to fix first',
@@ -59,6 +60,7 @@ export function Recommendations({
   const [attempt, setAttempt] = useState(0);
   const [busyRec, setBusyRec] = useState<string | null>(null);
   const [recError, setRecError] = useState<{ id: string; text: string } | null>(null);
+  const { recordRun, recordAnalysis, recordCompare } = useSession();
 
   useEffect(() => {
     let live = true;
@@ -75,6 +77,8 @@ export function Recommendations({
         if (live) {
           setRun(r);
           setAnalysis(a);
+          recordRun(request, r);
+          recordAnalysis(a, r.runId);
         }
       } catch (e) {
         if (live) setError(errorText(e));
@@ -83,7 +87,7 @@ export function Recommendations({
     return () => {
       live = false;
     };
-  }, [api, request, givenRun, attempt]);
+  }, [api, request, givenRun, attempt, recordRun, recordAnalysis]);
 
   const retry = useCallback(() => {
     setError(null);
@@ -118,10 +122,9 @@ export function Recommendations({
     setBusyRec(recId);
     setRecError(null);
     try {
-      onCompare(
-        await api.compare('earthquake', { ...request, interventions: [intervention] }),
-        request.sessionId,
-      );
+      const comparison = await api.compare('earthquake', { ...request, interventions: [intervention] });
+      recordCompare(comparison);
+      onCompare(comparison, request.sessionId);
     } catch (e) {
       setRecError({ id: recId, text: errorText(e) });
     } finally {

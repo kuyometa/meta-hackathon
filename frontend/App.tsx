@@ -3,6 +3,7 @@ import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { RootTabs } from './src/navigation/RootTabs';
+import { SessionProvider } from './src/state/session';
 import { useTheme } from './src/theme/useTheme';
 
 export default function App() {
@@ -23,9 +24,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
-      <NavigationContainer theme={navTheme}>
-        <RootTabs />
-      </NavigationContainer>
+      <SessionProvider>
+        <NavigationContainer theme={navTheme}>
+          <RootTabs />
+        </NavigationContainer>
+      </SessionProvider>
     </SafeAreaProvider>
   );
 }

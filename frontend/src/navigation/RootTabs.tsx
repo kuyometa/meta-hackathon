@@ -3,20 +3,14 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { CompareScreen } from '../screens/CompareScreen';
 import { ConfirmObjectsScreen } from '../screens/ConfirmObjectsScreen';
 import { HomeScreen } from '../screens/HomeScreen';
-import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { RecommendationsScreen } from '../screens/RecommendationsScreen';
+import { ReportsScreen } from '../screens/ReportsScreen';
 import { ScanScreen } from '../screens/ScanScreen';
 import { SimulateScreen } from '../screens/SimulateScreen';
 import { useTheme } from '../theme/useTheme';
 import type { RootTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
-
-function ReportsScreen() {
-  return (
-    <PlaceholderScreen title="Reports" description="Findings, completed fixes and data sources." />
-  );
-}
 
 export function RootTabs() {
   const { colors } = useTheme();
