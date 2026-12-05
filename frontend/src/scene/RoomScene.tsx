@@ -1,6 +1,8 @@
 // On-device 3D spike (#11): @react-three/fiber/native + expo-gl.
 // A hard-coded room shakes with d(t); the bookshelf tips about its front-bottom edge.
 
+// First: patches process.emitWarning before three.cjs loads (see nodeShims.ts).
+import './nodeShims';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';

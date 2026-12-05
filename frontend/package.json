@@ -12,6 +12,7 @@
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
+    "react-native-webview": "14.0.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
@@ -33,6 +34,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "build:viewer": "node viewer/build.mjs",
+    "postinstall": "node viewer/build.mjs",
     "sync:fixtures": "node scripts/sync-fixtures.mjs",
     "check:fixtures": "node scripts/sync-fixtures.mjs --check"
   },
