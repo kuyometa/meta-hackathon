@@ -148,12 +148,18 @@ export function ConfirmObjects({
   );
 }
 
-export function ConfirmObjectsScreen({ navigation }: RootTabScreenProps<'Confirm'>) {
+export function ConfirmObjectsScreen({ navigation, route }: RootTabScreenProps<'Confirm'>) {
   const { colors } = useTheme();
   const api = useMemo(() => createSafeTwinApi(), []);
+  const given = route.params?.twin;
+  const loadTwin = useMemo(() => (given ? () => Promise.resolve(clone(given)) : demoTwin), [given]);
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
-      <ConfirmObjects api={api} onConfirmed={(t) => navigation.navigate('Simulate', { sessionId: t.sessionId })} />
+      <ConfirmObjects
+        key={given?.sessionId ?? 'demo'}
+        api={api}
+        loadTwin={loadTwin}
+        onConfirmed={(t) => navigation.navigate('Simulate', { sessionId: t.sessionId })} />
     </SafeAreaView>
   );
 }

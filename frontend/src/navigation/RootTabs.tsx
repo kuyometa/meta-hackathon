@@ -5,15 +5,12 @@ import { ConfirmObjectsScreen } from '../screens/ConfirmObjectsScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { RecommendationsScreen } from '../screens/RecommendationsScreen';
+import { ScanScreen } from '../screens/ScanScreen';
 import { SimulateScreen } from '../screens/SimulateScreen';
 import { useTheme } from '../theme/useTheme';
 import type { RootTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
-
-function ScanScreen() {
-  return <PlaceholderScreen title="Scan" description="Capture or upload a room photo." />;
-}
 
 function ReportsScreen() {
   return (
