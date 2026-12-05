@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/comparison-result.schema.json",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "$ref": "common.schema.json#/$defs/apiVersion"
+    },
+    "moduleId": {
+      "$ref": "common.schema.json#/$defs/moduleId"
+    },
+    "scenario": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/scenarioRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "baseline": {
+      "$ref": "module-run-result.schema.json"
+    },
+    "withInterventions": {
+      "$ref": "module-run-result.schema.json"
+    },
+    "diff": {
+      "type": "object",
+      "properties": {
+        "removedEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "module-run-result.schema.json#/$defs/event"
+          }
+        },
+        "addedEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "module-run-result.schema.json#/$defs/event"
+          }
+        },
+        "removedFindings": {
+          "type": "array",
+          "items": {
+            "$ref": "module-run-result.schema.json#/$defs/finding"
+          }
+        },
+        "addedFindings": {
+          "type": "array",
+          "items": {
+            "$ref": "module-run-result.schema.json#/$defs/finding"
+          }
+        },
+        "blockedRoutesBefore": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/openingId"
+          }
+        },
+        "blockedRoutesAfter": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/openingId"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "removedEvents",
+        "addedEvents",
+        "removedFindings",
+        "addedFindings",
+        "blockedRoutesBefore",
+        "blockedRoutesAfter"
+      ]
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "moduleId",
+    "scenario",
+    "baseline",
+    "withInterventions",
+    "diff",
+    "assumptions"
+  ],
+  "title": "Before/after comparison, POST /modules/{moduleId}/compare (spec §7.7). Same module, scenario, seed, engine, profile; only interventions differ."
+}

@@ -123,9 +123,9 @@ SafeTwin AI turns the user's own room into a personalized prevention scenario: *
 
 1. Mobile app with the core flow; demo room available offline.
 2. Camera capture / gallery upload (optional) and a bundled demo room.
-3. Object detection: SAM 3.1 live call, or a clearly labelled editable fixture.
+3. Object detection: SAM 3 via fal.ai (live from Computer 1, cached for the demo room), or a clearly labelled editable fixture (ADR-0003).
 4. Twin editor: user confirms/edits objects, positions and dimensions.
-5. On-device 3D scene of key objects (SAM 3D mesh for a hero object, or primitive with a source label).
+5. On-device 3D scene of the **whole room**: one SAM 3D GLB per object via fal.ai, a box per object as fallback, each with a source label (ADR-0003).
 6. **Module system:** module hub + generic `SafetyModule` contract; earthquake runs through it (not hard-coded).
 7. **Earthquake module:** seeded synthetic shake; events `wobble / slide / tip / fall / path_obstructed`.
 8. Glimmer safety agent: tool calling + schema-validated analysis; rule-based fallback.
@@ -227,11 +227,11 @@ Bottom tab bar: **Home · Scan · Simulate · Agent · Reports**.
 | 3D view | `@react-three/fiber/native` + `expo-gl` (Three.js) | Room, objects, hazard markers, playback |
 | Physics | Backend-computed events + on-device keyframed playback; on-device physics (e.g. cannon-es) only if the spike is stable | Repeatable shake results |
 | API | Python FastAPI (or Node) | Keys, model adapters, module loader, validation |
-| AI orchestration | Muse Glimmer behind a provider adapter | Tool calling, structured safety analysis |
-| Perception | SAM 3.1 adapter | Object detection & masks |
-| 3D assets | SAM 3D Objects adapter | Approximate mesh for hero objects |
+| AI orchestration | Muse Glimmer, **self-hosted** from open weights on Computer 1's GPU, behind a provider adapter (ADR-0002) | Tool calling, structured safety analysis |
+| Perception | SAM 3 via fal.ai adapter (ADR-0003) | Object detection & masks |
+| 3D assets | SAM 3D Objects via fal.ai adapter (ADR-0003) | Approximate per-object meshes for the whole room |
 | Data | In-memory/session store for MVP; Supabase/Postgres later | Rooms, sessions, fixes, reports |
-| Deployment | Hosted backend + dev/preview build on the demo phone; local backend as backup | Live demo |
+| Deployment | Backend + local Glimmer server on Computer 1; dev/preview build on the demo phone over the same Wi-Fi or a hotspot; bundled demo room as offline backup (ADR-0002) | Live demo |
 
 > Validate the **mobile 3D path on a real device** and **model access** in the first hours. No critical path may depend on an unreachable service.
 
@@ -506,12 +506,13 @@ No stack traces, keys or internal details in client responses. No raw photos or 
 
 **Future agent features (built on the same runtime):** Room Optimizer (generate layouts → run modules → rank by criteria, respecting budget and "don't move" items), Scenario Generator, Chain Reactions, Safety Instructor.
 
-### SAM 3.1 — perception
+### SAM 3 (via fal.ai) — perception
+- Per ADR-0003 the hosted model is SAM 3, labelled as such.
 - Detect and segment visible objects (bookshelf, TV, wardrobe, table, bed, sockets, rugs, cables, door/window).
 - Output is candidates; the user confirms the final twin.
 
-### SAM 3D Objects — approximate 3D
-- Mesh for one or a few hero objects from confirmed masks; no guarantee of hidden surfaces or real dimensions.
+### SAM 3D Objects (via fal.ai) — approximate 3D
+- Per-object meshes for the whole room from SAM 3 masks (ADR-0003); a deterministic layout fix cleans placement; no guarantee of hidden surfaces or real dimensions.
 - Primitive/GLB fallback with a visible source label.
 
 ### Muse Image
@@ -548,7 +549,7 @@ Fallback is an explicit, labelled operating mode — not a way to hide errors.
 ### Early technical risks to test
 
 - Does `@react-three/fiber/native` + `expo-gl` render and animate smoothly on the demo phone?
-- Do Glimmer / SAM 3.1 / SAM 3D keys, endpoints and quotas work? Is latency acceptable live?
+- Does the self-hosted Glimmer fit 8 GB VRAM with acceptable latency (ADR-0002)? Do SAM 3.1 / SAM 3D access, endpoints and quotas work?
 - Can SAM 3D output (format, scale, texture) load on device?
 - Can the phone reach the backend on venue Wi-Fi? Is there a hotspot backup?
 - Does the full P0 flow complete with the network off?
@@ -720,7 +721,7 @@ README sections:
 9. License and third-party attributions.
 10. Screenshots and known limitations.
 
-`.env.example`: `GLIMMER_API_KEY=`, `SAM31_API_KEY=`, `SAM3D_API_KEY=`, `MODEL_PROVIDER=`, `DATABASE_URL=`, `EXPO_PUBLIC_API_URL=`. No real keys.
+`.env.example`: `GLIMMER_BASE_URL=`, `GLIMMER_MODEL=`, `FAL_KEY=` (SAM 3 + SAM 3D via fal.ai, Computer 1 only, ADR-0003), `MODEL_PROVIDER=`, `DATABASE_URL=`, `EXPO_PUBLIC_API_URL=`. No real keys. (Updated per ADR-0002.)
 
 ---
 

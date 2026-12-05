@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuyometa/meta-hackathon/contracts/schemas/object.schema.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/objectId"
+    },
+    "label": {
+      "type": "string",
+      "description": "Machine label, e.g. bookshelf, tv, socket, rug."
+    },
+    "displayName": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "examples": [
+        "furniture",
+        "appliance",
+        "electrical",
+        "decor",
+        "textile",
+        "other"
+      ]
+    },
+    "source": {
+      "enum": [
+        "sam31",
+        "user",
+        "demo"
+      ]
+    },
+    "confidence": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/confidence"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bbox2d": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "description": "Normalized to the source image (0..1), top-left origin."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "transform": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "$ref": "common.schema.json#/$defs/vec3",
+          "description": "Center of the object's footprint on its base (y = bottom), room frame, meters."
+        },
+        "rotation": {
+          "$ref": "common.schema.json#/$defs/vec3",
+          "description": "Euler XYZ radians. Local +z is the object's front."
+        },
+        "scale": {
+          "$ref": "common.schema.json#/$defs/vec3"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "position",
+        "rotation",
+        "scale"
+      ]
+    },
+    "dimensionsM": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Along local x."
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Along local y."
+        },
+        "depth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Along local z."
+        },
+        "source": {
+          "enum": [
+            "user_confirmed",
+            "user_estimate",
+            "model_estimate",
+            "demo"
+          ]
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "depth",
+        "source"
+      ]
+    },
+    "physics": {
+      "type": "object",
+      "properties": {
+        "massKg": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "anchored": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ],
+          "default": "unknown"
+        },
+        "mobility": {
+          "enum": [
+            "static",
+            "movable"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "massKg",
+        "anchored",
+        "mobility"
+      ]
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Open map read by modules (e.g. sharpEdges, electrical, heightFromFloorM). Unknown values stay \"unknown\"."
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "primitive",
+            "glb",
+            "sam3d"
+          ]
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri-reference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "url"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "label",
+    "displayName",
+    "category",
+    "source",
+    "transform",
+    "dimensionsM",
+    "physics",
+    "attributes",
+    "asset"
+  ],
+  "title": "Object (spec §7.1)"
+}

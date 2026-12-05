@@ -1,0 +1,16 @@
+# Secrets and local environment (spec §11, CLAUDE.md rule 7). Keep .env.example tracked.
+.env
+.env.*
+!.env.example
+
+# Model weights and large data are never committed (protocol §7)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.gguf
+
+# OS / editor
+.DS_Store
+Thumbs.db

@@ -48,6 +48,70 @@ result = run_physics_shake(
 
 `run_module()` (the module-aware entry point) arrives with #18.
 
+### Perception (fal SAM 3 / SAM 3D → twin, ADR-0003, #32)
+
+The backend makes the fal calls (`FAL_KEY` lives only on Computer 1) and passes JSON and
+GLB bytes in. These functions are pure: no network, no keys.
+
+```python
+from safetwin_sim.perception import (
+    detections_from_fal, build_twin_objects, local_bounds, normalize_glb, glb_stats)
+
+dets = detections_from_fal(fal_sam3_json, "sofa")   # [{label, maskIndex, confidence, bbox2d}]
+entries = [{"label": "sofa", "translation": [...], "scale": [...], "rotation": [...],
+            "boundsLocal": local_bounds(glb_bytes)}, ...]          # fal object_index order
+twin = build_twin_objects(entries, detections=dets_aligned_by_index)
+# -> {"room": {"dimensionsM"}, "objects": [Object...], "glbRoots": {objectId: TRS}, "warnings"}
+glb_out = normalize_glb(glb_bytes, **twin["glbRoots"]["obj_01"])   # object-frame GLB
+glb_stats(glb_out)   # {"triangles", "textures", "bytes", "warnings"} vs 20k / 1024² / 2 MB
+```
+
+**Convention (tested):**
+- **fal camera frame:** +x = photo-left, +y = up, +z = away from the camera, meters. A
+  GLB vertex `v` sits at `translation + scale ⊙ v`. fal's `rotation` is already baked
+  into the GLB and is **not applied again**.
+- **Room frame:** camera → room is a **180° rotation about y**, `(x, y, z) → (−x, y, −z)`.
+  Photo-left becomes room −x, the camera side is +z, and objects face +z. The farthest
+  object from the camera gets the lowest z.
+- **Translation:** y = 0 is the lowest bottom of the floor-standing objects. x = z = 0
+  is the centre of all objects' footprint.
+- **Wall-mounted labels** (default `television, tv, shelf, curtain, window, socket`)
+  don't define the floor and keep their height (`attributes.mount: "wall"`).
+- **Objects:** `rotation [0,0,0]`, `dimensionsM` = scaled GLB bounds (width x, height y,
+  depth z), `source: "model_estimate"`. `confidence` is `null` because SAM 3D gives no
+  metric-scale guarantee and the user confirms in the twin editor. Other fields:
+  `source: "sam3"`, `asset.kind: "sam3d"`, `anchored: "unknown"`.
+- **Room size:** the objects' extent + 0.3 m on each side (`model_estimate`).
+- **GLB normalization:** the scene is wrapped in one root node (TRS = 180° about y,
+  `scale`, translation to the base-footprint centre). Vertices and the BIN chunk are
+  untouched. The result is in the scene.v1 object frame: meters, base-footprint origin,
+  +z front.
+
+Snapping to the floor and separating overlaps is the layout fix (#33).
+
+### Layout fix (#33)
+
+```python
+from safetwin_sim.layout_fix import fix_layout
+
+out = fix_layout(objects, room["dimensionsM"])   # room dims optional (bounds clamp)
+# -> {"objects": corrected copy, "moves": [{objectId, axis, deltaM, reason}], "warnings": [...]}
+```
+
+This runs after the perception pipeline and before physics and rendering. It is pure
+and deterministic, and never modifies its input.
+1. **One floor:** floor-standing objects get base y = 0. Wall objects are left exactly
+   as they are: `attributes.mount == "wall"`, or a label in
+   `television, tv, shelf, curtain, window, socket` (configurable). `mount: "floor"`
+   overrides the label.
+2. **Overlaps (x/z):** footprints come from `dimensionsM` and the yaw. Of each
+   overlapping pair, the **smaller by volume** moves along the least-overlap axis, away
+   from the other, by the overlap + **3 cm**. The largest object stays. There are at
+   most 30 passes, and objects stay inside the room.
+   - If the room edge blocks that move, it tries the other axis, then the far side of
+     the larger object. This is an addition to the human's reference.
+   - Overlaps that are still left are reported in `warnings`.
+
 ## physics_shake v0: model and assumptions
 
 Every output is "observed in this simplified scenario" (spec §10). This is not a
