@@ -69,6 +69,7 @@ describe('Reports (mock API)', () => {
     expect(fix.getByText(/^No longer: Bookshelf tipped over/)).toBeOnTheScreen();
 
     // Sources
+    expect(within(screen.getByTestId('report-source-detect')).getByText('Objects: demo values')).toBeOnTheScreen();
     expect(within(screen.getByTestId('report-source-detect')).getByText('◇ Demo')).toBeOnTheScreen();
     expect(within(screen.getByTestId('report-source-meshes')).getByText('↺ Fallback')).toBeOnTheScreen();
     expect(within(screen.getByTestId('report-source-engine')).getByText('⚙ MuJoCo')).toBeOnTheScreen();
@@ -86,6 +87,7 @@ describe('Reports (mock API)', () => {
       />,
     );
     expect(screen.getByText(`3D models: SAM 3D (9 of 9)`)).toBeOnTheScreen();
+    expect(screen.getByText('Objects: SAM 3')).toBeOnTheScreen();
     expect(screen.getByText('Not asked yet (Agent tab).')).toBeOnTheScreen();
     expect(screen.getByText(reportCopy.noFixes)).toBeOnTheScreen();
   });

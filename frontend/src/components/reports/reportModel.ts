@@ -136,6 +136,25 @@ export interface SourceLine {
   note?: string;
 }
 
+const DETECTOR: Record<RoomSession['objects'][number]['source'], string> = {
+  sam31: 'SAM 3.1',
+  sam3: 'SAM 3',
+  user: 'added by you',
+  demo: 'demo values',
+};
+
+/** "SAM 3 (8), added by you (1)": the detector named from each object's own `source`. */
+export function detectorText(twin: RoomSession): string {
+  const counts = new Map<string, number>();
+  for (const o of twin.objects) {
+    const k = DETECTOR[o.source] ?? o.source;
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  if (counts.size === 0) return 'none';
+  if (counts.size === 1) return [...counts.keys()][0];
+  return [...counts].map(([k, n]) => `${k} (${n})`).join(', ');
+}
+
 /** Every model and engine behind the report, each with its own label. */
 export function dataSources(
   twin: RoomSession,
@@ -145,7 +164,7 @@ export function dataSources(
   const meshes = twin.objects.filter((o) => o.asset.kind === 'sam3d' || o.asset.kind === 'glb').length;
   const pipeline: AnySource = twin.provenance.pipelineSource === 'user' ? 'demo' : twin.provenance.pipelineSource;
   return [
-    { key: 'detect', label: 'Objects: SAM 3.1', badges: [pipeline] },
+    { key: 'detect', label: `Objects: ${detectorText(twin)}`, badges: [pipeline] },
     {
       key: 'meshes',
       label: meshes > 0 ? `3D models: SAM 3D (${meshes} of ${twin.objects.length})` : '3D models: simple boxes (no SAM 3D meshes)',
