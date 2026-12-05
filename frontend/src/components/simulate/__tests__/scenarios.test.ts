@@ -1,6 +1,6 @@
 import { fixtures } from '../../../api/fixtures';
 import { MockSafeTwinApi } from '../../../api/MockSafeTwinApi';
-import { demoV2 } from '../../../api/demoV2';
+import { demoV3 } from '../../../api/demoV3';
 import { FLOOR_MOTION, LEVELS, buildRunRequest, defaultLevel, levelOf, sortModules, trainingNote } from '../scenarios';
 
 const quake = fixtures.modules.modules.find((m) => m.id === 'earthquake')!;
@@ -31,7 +31,7 @@ describe('scenarios', () => {
   });
 
   it('Violent sends the demo room\'s recorded request exactly', () => {
-    const base = demoV2.requests.baseline;
+    const base = demoV3.requests.baseline;
     const r = buildRunRequest(quake, 'violent', base.sessionId, base);
     expect(r).toEqual({ ...base, interventions: [] });
   });
@@ -43,8 +43,19 @@ describe('scenarios', () => {
     expect(r.scenario?.label).toBe('Very strong training shake');
     expect(r.scenario?.motion).toEqual({ ...FLOOR_MOTION, peakFloorAccelG: 0.25 });
     // The demo room's recorded request has no motion; new levels still get the full floor motion.
-    const demo = buildRunRequest(undefined, 'moderate', demoV2.requests.baseline.sessionId, demoV2.requests.baseline);
+    const demo = buildRunRequest(undefined, 'moderate', demoV3.requests.baseline.sessionId, demoV3.requests.baseline);
     expect(demo.scenario?.motion).toEqual({ ...FLOOR_MOTION, peakFloorAccelG: 0.06 });
+  });
+
+  it('the demo room sends each stop\'s recorded request exactly, matching levels.json (#155)', () => {
+    const sid = demoV3.sessionId;
+    expect(LEVELS.map((l) => l.scenarioId)).toEqual(demoV3.levels.map((l) => l.scenarioId));
+    for (const l of LEVELS) {
+      const recorded = demoV3.levelFor(l.scenarioId)!.requests.baseline;
+      expect(buildRunRequest(quake, l.key, sid)).toEqual(recorded);
+      // The floor acceleration the recording used is the one the slider shows.
+      expect(recorded.scenario?.motion?.peakFloorAccelG ?? 0.8).toBe(l.g);
+    }
   });
 
   it('puts available modules first', () => {
@@ -54,7 +65,7 @@ describe('scenarios', () => {
 
   it('mock: the demo room plays its recorded Violent run', async () => {
     const api = new MockSafeTwinApi();
-    const base = demoV2.requests.baseline;
+    const base = demoV3.requests.baseline;
     const run = await api.runModule('earthquake', buildRunRequest(quake, 'violent', base.sessionId, base));
     expect(run.engine).toBe('physics_mujoco');
   });

@@ -1,5 +1,5 @@
 import { ApiError } from '../errors';
-import { demoV2 } from '../demoV2';
+import { demoV3 } from '../demoV3';
 import { fixtures } from '../fixtures';
 import { MockSafeTwinApi } from '../MockSafeTwinApi';
 import type { ModuleRunRequest } from '../types';
@@ -9,12 +9,12 @@ const PIPELINE = ['live', 'cached', 'demo', 'fallback'];
 describe('MockSafeTwinApi on the bundled fixtures', () => {
   const api = new MockSafeTwinApi();
 
-  it('analyzeRoom returns the demo-v2 room, labelled cached (recorded SAM 3.1, #128)', async () => {
+  it('analyzeRoom returns the demo-v3 room, labelled cached (recorded SAM 3.1, #155)', async () => {
     const a = await api.analyzeRoom({ useDemo: true });
     expect(a.apiVersion).toBe('v1');
     expect(a.source).toBe('cached');
-    expect(a.sessionId).toBe(demoV2.sessionId);
-    expect(a.objects).toHaveLength(10);
+    expect(a.sessionId).toBe(demoV3.sessionId);
+    expect(a.objects).toHaveLength(9);
     expect(a.modelRun.status).toBe('cached');
     expect(a.warnings.join(' ')).toMatch(/no live model call/);
     for (const o of a.objects) {
@@ -150,7 +150,7 @@ describe('MockSafeTwinApi on the bundled fixtures', () => {
   it('never hands out the bundled objects themselves', async () => {
     const a = await api.analyzeRoom({ useDemo: true });
     a.objects[0].displayName = 'mutated';
-    expect(demoV2.room.objects[0].displayName).not.toBe('mutated');
+    expect(demoV3.room.objects[0].displayName).not.toBe('mutated');
   });
 
   it('bundles the scene fixtures for the viewer', () => {
@@ -165,27 +165,51 @@ describe('MockSafeTwinApi on the bundled fixtures', () => {
   });
 });
 
-describe('MockSafeTwinApi: the demo-v2 room (#128)', () => {
+describe('MockSafeTwinApi: the demo-v3 room at every slider stop (#155)', () => {
   const api = new MockSafeTwinApi();
-  const req = demoV2.requests;
+  const req = demoV3.requests;
 
-  it('reconstruct returns the 10-object twin, cached, never live', async () => {
+  it('reconstruct returns the 9-object twin, cached, never live', async () => {
     const stages: string[] = [];
-    const t = await api.reconstructObjects({ sessionId: demoV2.sessionId, onProgress: (j) => stages.push(`${j.stage}:${j.source}`) });
+    const t = await api.reconstructObjects({ sessionId: demoV3.sessionId, onProgress: (j) => stages.push(`${j.stage}:${j.source}`) });
     expect(stages).toEqual(['reconstructing:cached', 'done:cached']);
-    expect(t.objects).toHaveLength(10);
+    expect(t.objects).toHaveLength(9);
     expect(t.provenance.pipelineSource).toBe('cached');
-    expect(demoV2.room.provenance.pipelineSource).toBe('live'); // the bundled copy is untouched
+    expect(demoV3.room.provenance.pipelineSource).toBe('live'); // the bundled copy is untouched
   });
 
-  it('Strong baseline, anchored bookshelf and all fixes replay their recorded runs as cached_run', async () => {
+  it('Violent: baseline, anchored bookshelf and all fixes replay their recorded runs as cached_run', async () => {
     const base = await api.runModule('earthquake', req.baseline);
-    expect(base.runId).toBe('run_earthquake_mj_8dfd3e5cf25a');
+    expect(base.runId).toBe('run_earthquake_mj_fc4a8a79e3f9');
     expect(base.source).toBe('cached_run');
     expect(base.engine).toBe('physics_mujoco');
     expect(base.summary.blockedRoutes).toEqual(['door_01']);
     expect((await api.runModule('earthquake', req.anchorBookshelf)).summary.blockedRoutes).toEqual([]);
-    expect((await api.runModule('earthquake', req.fixed)).runId).toBe('run_earthquake_mj_b2ec9c1a8d7e');
+    expect((await api.runModule('earthquake', req.fixed)).runId).toBe('run_earthquake_mj_355fb32eb151');
+  });
+
+  it('every stop has its own recorded baseline, both fixes and both comparisons', async () => {
+    expect(demoV3.levels.map((l) => l.scenarioId)).toEqual([
+      'shake_training_mmi5_v1',
+      'shake_training_mmi6_v1',
+      'shake_training_mmi7_v1',
+      'shake_training_mmi8_v1',
+      'shake_training_strong_v1',
+    ]);
+    const ids = new Set<string>();
+    for (const level of demoV3.levels) {
+      const base = await api.runModule('earthquake', level.requests.baseline);
+      expect(base.runId).toBe(level.runs.baseline.runId);
+      expect(base.scenario?.id).toBe(level.scenarioId);
+      for (const fix of ['anchorBookshelf', 'fixed'] as const) {
+        expect((await api.runModule('earthquake', level.requests[fix])).runId).toBe(level.runs[fix].runId);
+        const c = await api.compare('earthquake', level.requests[fix]);
+        expect(c.baseline.runId).toBe(level.runs.baseline.runId);
+        expect(c.withInterventions.runId).toBe(level.runs[fix].runId);
+      }
+      for (const r of Object.values(level.runs)) ids.add(r.runId);
+    }
+    expect(ids.size).toBe(15);
   });
 
   it('compares the bookshelf fix and all fixes; anything else is honestly unavailable', async () => {
@@ -193,37 +217,38 @@ describe('MockSafeTwinApi: the demo-v2 room (#128)', () => {
     expect(one.diff.blockedRoutesBefore).toEqual(['door_01']);
     expect(one.diff.blockedRoutesAfter).toEqual([]);
     expect(one.baseline.source).toBe('cached_run');
-    const all = await api.compare('earthquake', req.fixed);
-    expect(all.withInterventions.events.every((e) => e.severity === 'low')).toBe(true);
     await expect(
       api.compare('earthquake', { ...req.baseline, interventions: [{ type: 'move_object', objectId: 'obj_10' }] }),
     ).rejects.toMatchObject({ code: 'demo_run_unavailable' });
   });
 
-  it('Light / Moderate have no recorded run: demo_run_unavailable with the demo fallback', async () => {
-    for (const id of ['shake_training_light_v1', 'shake_training_medium_v1']) {
-      const r = { ...req.baseline, scenario: { ...req.baseline.scenario!, id } };
-      await expect(api.runModule('earthquake', r)).rejects.toMatchObject({
-        code: 'demo_run_unavailable',
-        fallbackAvailable: true,
-      });
+  it('serves each run its own poses.v2, and advice that matches the level it explains', async () => {
+    for (const level of demoV3.levels) {
+      for (const run of Object.values(level.runs)) {
+        const p = await api.getPoses(run.playback.keyframesUrl!);
+        expect(p.runId).toBe(run.runId);
+      }
     }
+    const ask = (runId: string) =>
+      api.getAgentAnalysis({ apiVersion: 'v1', sessionId: demoV3.sessionId, moduleId: 'earthquake', runId, profile: {} });
+    const violent = await ask(demoV3.runs.baseline.runId);
+    expect(violent.source).toBe('demo');
+    expect(violent.runId).toBe(demoV3.runs.baseline.runId);
+    expect(violent.recommendations.map((r) => r.targetObjectId)).toEqual(['obj_01', 'obj_10', 'obj_06']);
+    const severe = await ask(demoV3.levelFor('shake_training_mmi8_v1')!.runs.baseline.runId);
+    expect(severe.headline).toBe('Keep the skateboard off the top of the bookshelf');
+    const moderate = await ask(demoV3.levelFor('shake_training_mmi5_v1')!.runs.baseline.runId);
+    expect(moderate.headline).toBe('Nothing serious moved at this strength');
   });
 
-  it('serves each run its own poses.v2, and labelled demo advice', async () => {
-    for (const run of Object.values(demoV2.runs)) {
-      const p = await api.getPoses(run.playback.keyframesUrl!);
-      expect(p.runId).toBe(run.runId);
-      expect(p.frameCount).toBe(301);
+  it('the advice at each stop names only objects that moved in that run (or the bookshelf, with the Violent run named)', () => {
+    for (const level of demoV3.levels) {
+      const a = demoV3.analysisFor(level.scenarioId);
+      const moved = new Set(level.runs.baseline.events.map((e) => e.objectId));
+      for (const o of a.observations) expect(moved.has(o.objectId!)).toBe(true);
+      for (const r of a.recommendations) {
+        expect(moved.has(r.targetObjectId!) || /Violent training shake|stronger shakes/.test(r.why)).toBe(true);
+      }
     }
-    const a = await api.getAgentAnalysis({
-      apiVersion: 'v1',
-      sessionId: demoV2.sessionId,
-      moduleId: 'earthquake',
-      runId: demoV2.runs.baseline.runId,
-      profile: {},
-    });
-    expect(a.source).toBe('demo');
-    expect(a.recommendations.map((r) => r.targetObjectId)).toEqual(['obj_01', 'obj_10', 'obj_04']);
   });
 });

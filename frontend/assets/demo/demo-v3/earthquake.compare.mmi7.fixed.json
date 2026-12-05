@@ -1,0 +1,190 @@
+{
+  "apiVersion": "v1",
+  "moduleId": "earthquake",
+  "scenario": {
+    "id": "shake_training_mmi7_v1",
+    "seed": 42
+  },
+  "baseline": {
+    "runId": "run_earthquake_mj_dc594ab14ed4",
+    "moduleId": "earthquake",
+    "engine": "physics_mujoco",
+    "source": "engine",
+    "scenario": {
+      "id": "shake_training_mmi7_v1",
+      "seed": 42
+    },
+    "interventions": [],
+    "events": [
+      {
+        "objectId": "obj_04",
+        "event": "wobble",
+        "timeSec": 0.024,
+        "severity": "low",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_01",
+        "event": "wobble",
+        "timeSec": 3.632,
+        "severity": "low",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_10",
+        "event": "slide",
+        "timeSec": 4.152,
+        "severity": "low",
+        "evidence": "engine_observed"
+      }
+    ],
+    "findings": [],
+    "verification": [
+      {
+        "objectId": "obj_01",
+        "engine": "no_tip",
+        "analytic": "no_tip",
+        "massSensitivity": "stable",
+        "status": "agree"
+      },
+      {
+        "objectId": "obj_09",
+        "engine": "no_tip",
+        "analytic": "no_tip",
+        "massSensitivity": "stable",
+        "status": "agree",
+        "note": "Anchoring assumed: treated as fixed to the wall."
+      }
+    ],
+    "playback": {
+      "keyframesUrl": "runs/run_earthquake_mj_dc594ab14ed4.poses.json",
+      "format": "poses.v2",
+      "fps": 60,
+      "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"
+    },
+    "summary": {
+      "eventCount": 3,
+      "findingCount": 0,
+      "blockedRoutes": [],
+      "limitations": [
+        "Rigid bodies; masses and contents are estimates confirmed by the user.",
+        "Synthetic floor-acceleration training shake; not an earthquake magnitude and not a prediction.",
+        "Walls and floor are idealized; the building's own response is not modelled.",
+        "Unknown anchoring is treated as not anchored.",
+        "Verifier: analytic rigid rocking block (Housner 1963), uniform mass, no sliding, rocking checked separately about the width and depth base edges."
+      ]
+    }
+  },
+  "withInterventions": {
+    "runId": "run_earthquake_mj_19679ec52bea",
+    "moduleId": "earthquake",
+    "engine": "physics_mujoco",
+    "source": "engine",
+    "scenario": {
+      "id": "shake_training_mmi7_v1",
+      "seed": 42
+    },
+    "interventions": [
+      {
+        "type": "anchor_assumed",
+        "objectId": "obj_01"
+      },
+      {
+        "type": "move_object",
+        "objectId": "obj_10",
+        "params": {
+          "position": [
+            -1.5,
+            0.0,
+            0.8
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "type": "anchor_assumed",
+        "objectId": "obj_06"
+      }
+    ],
+    "events": [
+      {
+        "objectId": "obj_04",
+        "event": "wobble",
+        "timeSec": 0.024,
+        "severity": "low",
+        "evidence": "engine_observed"
+      }
+    ],
+    "findings": [],
+    "verification": [
+      {
+        "objectId": "obj_01",
+        "engine": "no_tip",
+        "analytic": "no_tip",
+        "massSensitivity": "stable",
+        "status": "agree",
+        "note": "Anchoring assumed: treated as fixed to the wall."
+      },
+      {
+        "objectId": "obj_09",
+        "engine": "no_tip",
+        "analytic": "no_tip",
+        "massSensitivity": "stable",
+        "status": "agree",
+        "note": "Anchoring assumed: treated as fixed to the wall."
+      }
+    ],
+    "playback": {
+      "keyframesUrl": "runs/run_earthquake_mj_19679ec52bea.poses.json",
+      "format": "poses.v2",
+      "fps": 60,
+      "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"
+    },
+    "summary": {
+      "eventCount": 1,
+      "findingCount": 0,
+      "blockedRoutes": [],
+      "limitations": [
+        "Rigid bodies; masses and contents are estimates confirmed by the user.",
+        "Synthetic floor-acceleration training shake; not an earthquake magnitude and not a prediction.",
+        "Walls and floor are idealized; the building's own response is not modelled.",
+        "Unknown anchoring is treated as not anchored.",
+        "Verifier: analytic rigid rocking block (Housner 1963), uniform mass, no sliding, rocking checked separately about the width and depth base edges."
+      ]
+    }
+  },
+  "diff": {
+    "removedEvents": [
+      {
+        "objectId": "obj_01",
+        "event": "wobble",
+        "timeSec": 3.632,
+        "severity": "low",
+        "evidence": "engine_observed"
+      },
+      {
+        "objectId": "obj_10",
+        "event": "slide",
+        "timeSec": 4.152,
+        "severity": "low",
+        "evidence": "engine_observed"
+      }
+    ],
+    "addedEvents": [],
+    "removedFindings": [],
+    "addedFindings": [],
+    "blockedRoutesBefore": [],
+    "blockedRoutesAfter": [],
+    "verificationChanges": []
+  },
+  "assumptions": [
+    "Bookshelf anchoring is assumed (anchor_assumed); this does not confirm a real fix was installed.",
+    "move_object is assumed for skateboard; this does not confirm it was done.",
+    "Office chair anchoring is assumed (anchor_assumed); this does not confirm a real fix was installed.",
+    "Same module, scenario, seed, engine, profile and room scale; only interventions differ."
+  ]
+}

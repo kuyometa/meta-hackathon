@@ -1,7 +1,7 @@
 // Scenes the viewer can play (#36): the demo room through SafeTwinApi (offline in mock
 // mode, the backend in http mode), and the #58 synthetic spike scene.
 
-import { demoV2 } from '../api/demoV2';
+import { demoV3 } from '../api/demoV3';
 import { fixtures } from '../api/fixtures';
 import type { SafeTwinApi } from '../api/SafeTwinApi';
 import type { ModuleRunRequest } from '../api/types';
@@ -23,7 +23,7 @@ export interface ViewerScene {
 
 /** The demo room's recorded baseline (demo-v2, Strong shake, #128). */
 export function scannedRunRequest(): ModuleRunRequest {
-  return demoV2.requests.baseline;
+  return demoV3.requests.baseline;
 }
 
 /**

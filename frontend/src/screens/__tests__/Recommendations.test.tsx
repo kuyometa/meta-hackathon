@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
-import { demoV2 } from '../../api/demoV2';
+import { demoV3 } from '../../api/demoV3';
 import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ComparisonResult } from '../../api/types';
@@ -115,15 +115,15 @@ describe('Recommendations with the run from Simulate', () => {
 describe('Compare replay (#91)', () => {
   it('opens on the assumed fix (the fix moment, #129) and toggles back to the baseline', async () => {
     const api = new MockSafeTwinApi();
-    const cmp = await api.compare('earthquake', demoV2.requests.anchorBookshelf);
-    await render(<Compare comparison={cmp} api={api} sessionId={demoV2.sessionId} />);
+    const cmp = await api.compare('earthquake', demoV3.requests.anchorBookshelf);
+    await render(<Compare comparison={cmp} api={api} sessionId={demoV3.sessionId} />);
     expect(screen.getByRole('radio', { name: 'After (assumed fix)' })).toBeChecked();
-    expect(screen.getByTestId('player')).toHaveTextContent(`${demoV2.sessionId}:${cmp.withInterventions.runId}`);
+    expect(screen.getByTestId('player')).toHaveTextContent(`${demoV3.sessionId}:${cmp.withInterventions.runId}`);
     // The strip: words, not colour only, and still an assumption.
     expect(screen.getByLabelText('Door: blocked before, clear with the assumed fix')).toBeOnTheScreen();
     expect(screen.getByText(/run again if the bookshelf were anchored\. This is an assumption/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('radio', { name: 'Before' }));
-    expect(screen.getByTestId('player')).toHaveTextContent(`${demoV2.sessionId}:${cmp.baseline.runId}`);
+    expect(screen.getByTestId('player')).toHaveTextContent(`${demoV3.sessionId}:${cmp.baseline.runId}`);
   });
 
   it('has no replay without a session', async () => {
@@ -132,7 +132,7 @@ describe('Compare replay (#91)', () => {
   });
 });
 
-describe('Recommendations on the demo-v2 room (#128)', () => {
+describe('Recommendations on the demo-v3 room (#155)', () => {
   async function demoSetup() {
     const compared: ComparisonResult[] = [];
     await render(<Recommendations api={new MockSafeTwinApi()} onCompare={(c) => compared.push(c)} />);
@@ -140,7 +140,7 @@ describe('Recommendations on the demo-v2 room (#128)', () => {
     return compared;
   }
 
-  it('defaults to the demo room: demo-labelled advice on the Strong run, three fixes', async () => {
+  it('defaults to the demo room: demo-labelled advice on the Violent run, three fixes', async () => {
     await demoSetup();
     // No source or engine labels on Agent (the human, #141); verification stays.
     expect(screen.queryByTestId('agent-badges')).toBeNull();
@@ -157,7 +157,7 @@ describe('Recommendations on the demo-v2 room (#128)', () => {
     const compared = await demoSetup();
     await fireEvent.press(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ }));
     await waitFor(() => expect(compared).toHaveLength(1));
-    expect(compared[0].withInterventions.runId).toBe(demoV2.runs.anchorBookshelf.runId);
+    expect(compared[0].withInterventions.runId).toBe(demoV3.runs.anchorBookshelf.runId);
     expect(compared[0].diff.blockedRoutesAfter).toEqual([]);
   });
 
@@ -170,13 +170,33 @@ describe('Recommendations on the demo-v2 room (#128)', () => {
     expect(screen.getByText(/Runs the same shake again if the bookshelf were anchored, if the skateboard were moved, if the office chair were anchored\./)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /^Try all fixes/ }));
     await waitFor(() => expect(compared).toHaveLength(1));
-    expect(spy.mock.calls[0][1].interventions).toEqual(demoV2.requests.fixed.interventions);
-    expect(compared[0].withInterventions.runId).toBe(demoV2.runs.fixed.runId);
+    expect(spy.mock.calls[0][1].interventions).toEqual(demoV3.requests.fixed.interventions);
+    expect(compared[0].withInterventions.runId).toBe(demoV3.runs.fixed.runId);
   });
 
-  it('the skateboard alone has no recorded run: says what is recorded', async () => {
+  it('only recorded fixes offer Try this fix, so no "not recorded" message can appear (#155)', async () => {
     await demoSetup();
-    await fireEvent.press(within(screen.getByTestId('rec-rec_02')).getByRole('button', { name: /Try this fix/ }));
-    expect(await screen.findByText(/no recorded run in demo mode.*anchored bookshelf, or all fixes together/)).toBeOnTheScreen();
+    expect(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ })).toBeOnTheScreen();
+    expect(within(screen.getByTestId('rec-rec_02')).queryByRole('button', { name: /Try this fix/ })).toBeNull();
+    expect(within(screen.getByTestId('rec-rec_03')).queryByRole('button', { name: /Try this fix/ })).toBeNull();
+    expect(screen.queryByText(/not recorded|no recorded run/i)).toBeNull();
+  });
+
+  it('explains the run it is given: a Severe run gets Severe advice, and its fixes compare at Severe', async () => {
+    const severe = demoV3.levelFor('shake_training_mmi8_v1')!;
+    const compared: ComparisonResult[] = [];
+    await render(
+      <Recommendations
+        api={new MockSafeTwinApi()}
+        request={severe.requests.baseline}
+        run={severe.runs.baseline}
+        onCompare={(c) => compared.push(c)}
+      />,
+    );
+    expect(await screen.findByText('Keep the skateboard off the top of the bookshelf')).toBeOnTheScreen();
+    await fireEvent.press(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ }));
+    await waitFor(() => expect(compared).toHaveLength(1));
+    expect(compared[0].baseline.runId).toBe(severe.runs.baseline.runId);
+    expect(compared[0].withInterventions.runId).toBe(severe.runs.anchorBookshelf.runId);
   });
 });

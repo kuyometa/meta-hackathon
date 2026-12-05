@@ -37,22 +37,23 @@ const SETS = [
     to: join(frontend, 'assets', 'demo', 'scanned-room'),
     ext: '.json',
   },
-  // The canonical demo room (#80, #128): twin, Strong runs, compares, poses.v2.
+  // The demo room (#155): demo-v3, its twin and the runs, compares and poses.v2 at every
+  // intensity stop (levels.json).
   {
-    from: join(contracts, 'fixtures', 'demo-v2'),
-    to: join(frontend, 'assets', 'demo', 'demo-v2'),
+    from: join(contracts, 'fixtures', 'demo-v3'),
+    to: join(frontend, 'assets', 'demo', 'demo-v3'),
     ext: '.json',
     exclude: ['report.json'],
   },
-  // Its SAM 3D meshes are the only GLBs in the app bundle (demo35's were dropped, #128).
+  // Its SAM 3D meshes are the only GLBs in the app bundle (#128, #155).
   {
-    from: join(contracts, 'fixtures', 'demo-v2', 'glb'),
+    from: join(contracts, 'fixtures', 'demo-v3', 'glb'),
     to: join(frontend, 'assets', 'demo', 'meshes'),
     ext: '.glb',
   },
 ];
 
-/** demo-v2 ships SHA256SUMS (#122): refuse to copy a file that doesn't match it. */
+/** The demo room ships SHA256SUMS (#122): refuse to copy a file that doesn't match it. */
 function verifySums(dir) {
   const sums = join(dir, 'SHA256SUMS');
   if (!existsSync(sums)) return 0;
@@ -69,8 +70,8 @@ function verifySums(dir) {
   }
   return bad;
 }
-if (verifySums(join(contracts, 'fixtures', 'demo-v2')) > 0) {
-  console.error('contracts/fixtures/demo-v2 does not match its SHA256SUMS; not syncing.');
+if (verifySums(join(contracts, 'fixtures', 'demo-v3')) > 0) {
+  console.error('contracts/fixtures/demo-v3 does not match its SHA256SUMS; not syncing.');
   process.exit(1);
 }
 const check = process.argv.includes('--check');

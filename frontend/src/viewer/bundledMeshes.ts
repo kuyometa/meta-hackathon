@@ -16,7 +16,6 @@ const MESHES: Record<string, number> = {
   obj_05: require('../../assets/demo/meshes/obj_05.glb'),
   obj_06: require('../../assets/demo/meshes/obj_06.glb'),
   obj_07: require('../../assets/demo/meshes/obj_07.glb'),
-  obj_08: require('../../assets/demo/meshes/obj_08.glb'),
   obj_09: require('../../assets/demo/meshes/obj_09.glb'),
   obj_10: require('../../assets/demo/meshes/obj_10.glb'),
 };

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
-import { demoV2 } from '../../api/demoV2';
+import { demoV3 } from '../../api/demoV3';
 import { ApiError } from '../../api/errors';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
@@ -43,12 +43,12 @@ describe('Simulate (mock API)', () => {
     expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     expect(result.getByText(/^Bookshelf tipped over/)).toBeOnTheScreen();
     expect(result.getAllByText(/^Skateboard fell/).length).toBeGreaterThan(0);
-    expect(result.getByTestId('player')).toHaveTextContent(/:run_earthquake_mj_8dfd3e5cf25a$/);
+    expect(result.getByTestId('player')).toHaveTextContent(/:run_earthquake_mj_fc4a8a79e3f9$/);
 
     await fireEvent.press(result.getByRole('button', { name: simulateCopy.seeWhatHelps }));
     expect(handed).toHaveLength(1);
     // The recorded request exactly, so the backend's cache serves it too.
-    expect(handed[0].request).toEqual(demoV2.requests.baseline);
+    expect(handed[0].request).toEqual(demoV3.requests.baseline);
     expect(handed[0].run.engine).toBe('physics_mujoco');
   });
 
