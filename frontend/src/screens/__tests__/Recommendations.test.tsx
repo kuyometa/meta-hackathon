@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
+import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ComparisonResult } from '../../api/types';
 import { Compare } from '../CompareScreen';
@@ -76,5 +77,16 @@ describe('Recommendations (mock API)', () => {
     fail = false;
     await fireEvent.press(screen.getByRole('button', { name: recCopy.retry }));
     expect(await screen.findByText(recCopy.title)).toBeOnTheScreen();
+  });
+});
+
+describe('Recommendations with the run from Simulate', () => {
+  it('explains the given run without re-running it', async () => {
+    const api = new MockSafeTwinApi();
+    const run = await api.runModule('earthquake', fixtures.runRequestMujoco);
+    const spy = jest.spyOn(api, 'runModule');
+    await render(<Recommendations api={api} run={run} onCompare={() => {}} />);
+    expect(await screen.findByText(recCopy.title)).toBeOnTheScreen();
+    expect(spy).not.toHaveBeenCalled();
   });
 });

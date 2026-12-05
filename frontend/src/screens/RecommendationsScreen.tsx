@@ -40,12 +40,15 @@ export function Recommendations({
   api,
   twin = fixtures.demoRoom,
   request = fixtures.runRequestMujoco,
+  run: givenRun,
   onCompare,
 }: {
   api: SafeTwinApi;
   twin?: RoomSession;
   /** The baseline run request (the Simulate hand-off, #91). */
   request?: ModuleRunRequest;
+  /** The run from Simulate; when given it is explained as is, not re-run. */
+  run?: ModuleRunResult;
   onCompare: (c: ComparisonResult) => void;
 }) {
   const { colors } = useTheme();
@@ -61,7 +64,7 @@ export function Recommendations({
     let live = true;
     (async () => {
       try {
-        const r = await api.runModule('earthquake', request);
+        const r = givenRun ?? (await api.runModule('earthquake', request));
         const a = await api.getAgentAnalysis({
           apiVersion: 'v1',
           sessionId: request.sessionId,
@@ -80,7 +83,7 @@ export function Recommendations({
     return () => {
       live = false;
     };
-  }, [api, request, attempt]);
+  }, [api, request, givenRun, attempt]);
 
   const retry = useCallback(() => {
     setError(null);
@@ -170,12 +173,17 @@ export function Recommendations({
   );
 }
 
-export function RecommendationsScreen({ navigation }: RootTabScreenProps<'Agent'>) {
+export function RecommendationsScreen({ navigation, route }: RootTabScreenProps<'Agent'>) {
   const { colors } = useTheme();
   const api = useMemo(() => createSafeTwinApi(), []);
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
-      <Recommendations api={api} onCompare={(comparison) => navigation.navigate('Compare', { comparison })} />
+      <Recommendations
+        key={route.params?.run.runId ?? 'demo'}
+        api={api}
+        request={route.params?.request}
+        run={route.params?.run}
+        onCompare={(comparison) => navigation.navigate('Compare', { comparison })} />
     </SafeAreaView>
   );
 }
