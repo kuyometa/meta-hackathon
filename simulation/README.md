@@ -201,6 +201,45 @@ rotation, local +z = front.
 0.8 × 1.9 × 0.3 m bookshelf (tip threshold 1.55 m/s²) tips at 2.36 s and blocks
 `door_01` at 2.80 s. With `anchor_assumed` it does not move.
 
+## Verifier (#53, spec §10)
+
+`safetwin_sim.verifier.verify(objects, motion, engine_outcomes, rerun=None)` →
+`ModuleRunResult.verification[]` entries (contract v1.3, PR #62). Stdlib only and
+engine-agnostic: it takes plain outcomes and a `FloorAcceleration` (room x/z samples).
+
+```python
+from safetwin_sim.verifier import (FloorAcceleration, floor_acceleration_from_physics_shake,
+                                   outcomes_from_events, verify)
+
+motion = floor_acceleration_from_physics_shake(scenario)          # or FloorAcceleration(dt, x, z)
+outcomes = outcomes_from_events(result["events"], [o["id"] for o in room["objects"]])
+verify(room["objects"], motion, outcomes, rerun=lambda scale: outcomes_at(scale),
+       worst_case_direction=True)                                  # True for physics_shake
+# [{"objectId": "obj_06", "engine": "no_tip", "analytic": "no_tip",
+#   "massSensitivity": "stable", "status": "agree"}, ...]
+```
+
+* **Checked objects:** listed in `engine_outcomes`, height ≥ 1.2 m and base ≤ 0.05 m
+  (same cut-offs as `physics_shake`). Anchored objects (`physics.anchored == "yes"` or
+  `anchored_ids`) are `no_tip` with a note. Other objects get no entry.
+* **Analytic:** rigid rocking block (Housner 1963; Makris & Roussos 2000, eq. 1–3):
+  uplift at |a| > g·tan(α), `θ'' = −p²[sin(α·sgnθ − θ) + (a/g)·cos(α·sgnθ − θ)]`,
+  `p² = 3g/4R`, restitution `r = 1 − 1.5·sin²α` at each impact, overturn at |θ| ≥ α.
+  RK4, 4 substeps per sample. Checked about both base axes (motion projected onto the
+  object's width and depth, or the full magnitude with `worst_case_direction=True`).
+  Uniform block (COM at h/2), no sliding.
+* **Mass sensitivity:** `rerun(0.8)` and `rerun(1.2)`: `stable`, `flips_at_-20%`,
+  `flips_at_+20%`, `flips_both`, or `not_run` without a rerun.
+* **Status:** `agree` only if engine = analytic and the mass result is `stable`;
+  otherwise `uncertain`. It never upgrades anything.
+
+Cross-check against `physics_mujoco` (#52) on the same motions (bookcase 0.8×1.9×0.3 m,
+dresser 1.0×1.2×0.5 m; 0.75–3 Hz; peak 1–8 m/s²): **58/60 outcomes agree**. The two
+disagreements are the dresser near its overturning boundary at 1 Hz, where an
+`uncertain` is appropriate. On the moderate `physics_shake` preset the bookshelf
+exceeds the quasi-static rule (2.22 > 1.55 m/s²) and the engine tips it, but the
+dynamic model only rocks it. The verifier reports `uncertain` there.
+
 ## Layout
 
 ```
@@ -210,6 +249,7 @@ simulation/
   safetwin_sim/            # the package (public names in __init__.py)
     api.py                 # run_module(), load_module()
     engines/physics_shake.py
+    verifier/              # Housner rocking block + mass sensitivity (#53)
     perception/            # fal SAM 3 / SAM 3D -> twin, GLB tools
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```
