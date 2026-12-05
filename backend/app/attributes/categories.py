@@ -29,7 +29,7 @@ class CategoryPrior:
 
 
 PRIORS: dict[str, CategoryPrior] = {
-    "bookshelf": CategoryPrior(0.8, 1.9, 0.3, "particle_board", 45.0, 0.35, "books, partly full"),
+    "bookshelf": CategoryPrior(0.8, 1.9, 0.35, "particle_board", 45.0, 0.35, "books, partly full"),
     "shelf": CategoryPrior(0.8, 1.8, 0.3, "particle_board", 35.0, 0.4, "unknown"),
     "dresser": CategoryPrior(1.0, 1.1, 0.5, "particle_board", 55.0, 0.35, "clothes"),
     "wardrobe": CategoryPrior(1.0, 2.0, 0.6, "particle_board", 80.0, 0.35, "clothes"),
