@@ -43,6 +43,17 @@ MAX_OBJECTS = 20
 FalFactory = Callable[[], FalClient | None]
 
 
+def _unbatch(value: Any) -> Any:
+    """SAM 3D metadata vectors may come with a batch row: ``[[x, y, z]]`` -> ``[x, y, z]``.
+
+    Seen in the live #35 run (the #16 recording was flat). Anything else is passed on
+    unchanged, and simulation's own checks reject it.
+    """
+    if isinstance(value, list) and len(value) == 1 and isinstance(value[0], list):
+        return value[0]
+    return value
+
+
 class Reconstructor:
     def __init__(
         self,
@@ -204,9 +215,9 @@ class Reconstructor:
             entries.append(
                 {
                     "label": detections[obj_index]["label"],
-                    "translation": m["translation"],
-                    "scale": m["scale"],
-                    "rotation": m.get("rotation", [0, 0, 0, 1]),
+                    "translation": _unbatch(m["translation"]),
+                    "scale": _unbatch(m["scale"]),
+                    "rotation": _unbatch(m.get("rotation", [0, 0, 0, 1])),
                     "boundsLocal": perception.local_bounds(data),
                 }
             )
