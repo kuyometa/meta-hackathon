@@ -25,7 +25,8 @@ already settled.
 State of `main` when this ADR was written (f3ac50e): contracts v1 and scene.v1 (#21, #22,
 #25), `physics_shake` v0 (#24), layout fix (#40), earthquake module (#41), playback
 keyframes (#43), fal pipeline with GLB normalization (#39), fixture-backed API v1 (#44),
-Expo scaffold (#23). The frontend has no 3D library yet.
+Expo scaffold (#23). The R3F device spike (#38: `three`, `@react-three/fiber`, `expo-gl`,
+room + shake playback) is leader-approved but not yet merged.
 
 ## Decision
 
@@ -43,7 +44,11 @@ Expo scaffold (#23). The frontend has no 3D library yet.
    verifier can only lower confidence.
 4. **3D view: three.js in `react-native-webview`**, in `frontend/` (e.g. `frontend/viewer/`).
    This replaces `@react-three/fiber/native` + `expo-gl` from ADR-0001. three.js is
-   bundled with the app, not loaded from a CDN, so the demo works offline.
+   bundled with the app, not loaded from a CDN, so the demo works offline. **Human
+   decision:** the R3F spike (#38) merges anyway and stays the labelled 3D fallback until
+   the WebView viewer passes its device test (glTF + pose playback on the demo phone);
+   only then are `@react-three/fiber` and `expo-gl` removed. Its motion and controller
+   maths are reused in the viewer.
 5. **Glimmer attribute estimation** is a backend adapter on Computer 1 (ADR-0002),
    schema-validated, with cached or fixture estimates as the labelled fallback.
 6. **Contracts first.** The leader opens `type:contract` issues for the v3 fields:
@@ -84,7 +89,8 @@ Expo scaffold (#23). The frontend has no 3D library yet.
   suggests). Rejected: ADR-0003 found no hosted Meta endpoint and no team GPU with enough
   VRAM; fal.ai works and is merged (#39).
 - **`@react-three/fiber/native` + `expo-gl`.** Replaced by the WebView viewer that v3
-  specifies; nothing was built on it yet, so the switch costs little.
+  specifies. The working spike (#38) is kept as the fallback until the viewer is proven
+  on the device, so the switch carries no demo risk.
 
 ## Consequences
 
