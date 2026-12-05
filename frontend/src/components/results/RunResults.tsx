@@ -40,10 +40,13 @@ export function RunResults({
   run,
   nameOf = idName,
   title,
+  showBadges = true,
 }: {
   run: ModuleRunResult;
   nameOf?: NameOf;
   title?: string;
+  /** false when a SourceRow for this run is already on screen (Simulate, #141). */
+  showBadges?: boolean;
 }) {
   const { colors } = useTheme();
   const quiet = quietVerifications(run);
@@ -54,10 +57,12 @@ export function RunResults({
           {title}
         </Text>
       ) : null}
-      <View style={styles.badges}>
-        <EngineBadge engine={run.engine} />
-        <SourceBadge source={run.source} />
-      </View>
+      {showBadges ? (
+        <View style={styles.badges}>
+          <EngineBadge engine={run.engine} />
+          <SourceBadge source={run.source} />
+        </View>
+      ) : null}
       {run.events.length === 0 && quiet.length === 0 ? (
         <Text style={[typography.body, { color: colors.textMuted }]}>
           Nothing moved in this scenario.

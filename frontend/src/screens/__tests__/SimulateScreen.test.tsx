@@ -5,7 +5,7 @@ import { ApiError } from '../../api/errors';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
 import { simulateCopy } from '../../components/simulate/SimulateFlow';
-import { Simulate } from '../SimulateScreen';
+import { Simulate, simulateScreenCopy } from '../SimulateScreen';
 
 // The 3D replay is a WebView; here it is a marker that shows which run it would play.
 jest.mock('../../components/simulate/LazyPlayer', () => {
@@ -79,5 +79,34 @@ describe('Simulate (mock API)', () => {
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.retry }));
     await waitFor(() => expect(screen.getByTestId('run-result')).toBeOnTheScreen());
     expect(screen.queryByText(simulateCopy.demoNote)).toBeNull();
+  });
+
+  describe('demo-clean Simulate (#141)', () => {
+    const debugToggle = () => screen.queryByRole('button', { name: new RegExp(simulateScreenCopy.debug.replace(/[()]/g, '\\$&')) });
+    const dev = (global as unknown as { __DEV__: boolean }).__DEV__;
+    afterEach(() => {
+      (global as unknown as { __DEV__: boolean }).__DEV__ = dev;
+    });
+
+    it('a release build (__DEV__ false) has no debug toggle, but keeps the source row: room, run and engine', async () => {
+      (global as unknown as { __DEV__: boolean }).__DEV__ = false;
+      await setup();
+      expect(debugToggle()).toBeNull();
+      expect(screen.queryByText('WebView viewer')).toBeNull();
+      await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+      const result = within(await screen.findByTestId('run-result'));
+      const row = within(result.getByLabelText('Sources'));
+      expect(await row.findByText(/^◐ Room: |^◇ Room: |^● Room: |^↺ Room: /)).toBeOnTheScreen();
+      expect(row.getByText('◐ Cached run')).toBeOnTheScreen();
+      expect(row.getByText('⚙ MuJoCo')).toBeOnTheScreen();
+      // Not repeated in the results below the row.
+      expect(result.getAllByText('⚙ MuJoCo')).toHaveLength(1);
+    });
+
+    it('a development build keeps the debug toggle and opens the 3D debug panel', async () => {
+      await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} showDevTools />);
+      await screen.findByRole('radio', { name: 'Earthquake' });
+      expect(debugToggle()).toBeOnTheScreen();
+    });
   });
 });

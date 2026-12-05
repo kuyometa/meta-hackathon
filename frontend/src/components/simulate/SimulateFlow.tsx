@@ -5,7 +5,7 @@ import { ApiError } from '../../api/errors';
 import { demoV2 } from '../../api/demoV2';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
-import type { ModuleRunRequest, ModuleRunResult, RoomSession, SafetyModuleSummary } from '../../api/types';
+import type { ModuleRunRequest, ModuleRunResult, PipelineSource, RoomSession, SafetyModuleSummary } from '../../api/types';
 import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { errorText, nameOfTwin } from '../agent/agentCopy';
@@ -13,6 +13,7 @@ import { Chip } from '../confirm/Chip';
 import { useSession } from '../../state/session';
 import { useTwin } from '../../state/useTwin';
 import { LazyPlayer } from './LazyPlayer';
+import { SourceRow } from '../badges';
 import { RunResults } from '../results/RunResults';
 import {
   defaultLevel,
@@ -71,6 +72,21 @@ export function SimulateFlow({
       live = false;
     };
   }, [api]);
+
+  // The room's source for the source row (#141); the run carries its own.
+  const [roomSource, setRoomSource] = useState<PipelineSource | null>(null);
+  const resultSession = result?.request.sessionId;
+  useEffect(() => {
+    if (!resultSession) return;
+    let live = true;
+    api.getRoomAssets(resultSession).then(
+      (a) => live && setRoomSource(a.source),
+      () => live && setRoomSource(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, resultSession]);
 
   const earthquake = modules?.find((m) => m.id === 'earthquake' && m.status !== 'coming_soon');
 
@@ -172,7 +188,8 @@ export function SimulateFlow({
             <Text style={[typography.caption, { color: colors.textMuted }]}>{simulateCopy.demoNote}</Text>
           ) : null}
           <LazyPlayer api={api} sessionId={result.request.sessionId} run={result.run} />
-          <RunResults run={result.run} nameOf={nameOf} title="What happened" />
+          <SourceRow room={roomSource} run={result.run.source} engine={result.run.engine} />
+          <RunResults run={result.run} nameOf={nameOf} title="What happened" showBadges={false} />
           <Pressable
             accessibilityRole="button"
             onPress={() => onSeeWhatHelps(result.request, result.run)}

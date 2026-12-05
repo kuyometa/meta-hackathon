@@ -51,6 +51,31 @@ export function SourceBadge({ source }: { source: AnySource }) {
   return <Badge copy={sourceCopy(source)} testID={`source-${source}`} />;
 }
 
+/** The room's (twin and meshes) source, labelled as such: "◐ Room: Cached". */
+export function RoomSourceBadge({ source }: { source: AnySource }) {
+  const c = sourceCopy(source);
+  return (
+    <Badge
+      copy={{ ...c, label: `Room: ${c.label}`, a11y: `Room source: ${c.label}` }}
+      testID={`room-source-${source}`}
+    />
+  );
+}
+
+/**
+ * One compact, quiet row of source labels for a run (#141): room, run and engine. Shown in
+ * every build; the spec never hides `source`.
+ */
+export function SourceRow({ room, run, engine }: { room: AnySource | null; run: AnySource; engine: Engine }) {
+  return (
+    <View style={styles.row} accessibilityLabel="Sources">
+      {room ? <RoomSourceBadge source={room} /> : null}
+      <SourceBadge source={run} />
+      <EngineBadge engine={engine} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start',
@@ -60,4 +85,5 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   text: { fontWeight: '600' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });
