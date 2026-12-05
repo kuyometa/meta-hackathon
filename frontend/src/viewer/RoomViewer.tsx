@@ -1,0 +1,102 @@
+// React Native wrapper around the bundled three.js viewer page (#58, ADR-0004 §4).
+// The page is an inline HTML string (viewer/build.mjs), so it needs no network.
+
+import { useCallback, useImperativeHandle, useRef, type Ref } from 'react';
+import { StyleSheet } from 'react-native';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+
+import { VIEWER_HTML } from '../../viewer/dist/viewerBundle';
+import {
+  commandScript,
+  parseViewerEvent,
+  type PoseTrackSet,
+  type ViewerCommand,
+  type ViewerEvent,
+  type ViewerObject,
+  type ViewerRoom,
+} from './messages';
+
+export interface RoomViewerHandle {
+  loadRoom(room: ViewerRoom, objects: ViewerObject[]): void;
+  play(poses?: PoseTrackSet): void;
+  pause(): void;
+  seek(t: number): void;
+}
+
+interface Props {
+  ref?: Ref<RoomViewerHandle>;
+  onEvent?: (event: ViewerEvent) => void;
+}
+
+// A real origin (not about:blank) so blob: module URLs resolve on both platforms.
+const BASE_URL = 'https://localhost/';
+
+// react-native-webview defaults its extra-props parameter to `undefined`, which makes
+// the props type `never` under this TypeScript version; pass an empty props type.
+type NoExtraProps = Record<never, never>;
+
+export function RoomViewer({ ref, onEvent }: Props) {
+  const webview = useRef<WebView<NoExtraProps>>(null);
+  const ready = useRef(false);
+  const queue = useRef<ViewerCommand[]>([]);
+
+  const send = useCallback((command: ViewerCommand) => {
+    if (!ready.current || !webview.current) {
+      queue.current.push(command);
+      return;
+    }
+    webview.current.injectJavaScript(commandScript(command));
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      loadRoom: (room, objects) => send({ type: 'loadRoom', room, objects }),
+      play: (poses) => send({ type: 'play', poses }),
+      pause: () => send({ type: 'pause' }),
+      seek: (t) => send({ type: 'seek', t }),
+    }),
+    [send],
+  );
+
+  const onMessage = useCallback(
+    (e: WebViewMessageEvent) => {
+      const event = parseViewerEvent(e.nativeEvent.data);
+      if (event.type === 'ready') {
+        ready.current = true;
+        const pending = queue.current;
+        queue.current = [];
+        pending.forEach(send);
+      }
+      onEvent?.(event);
+    },
+    [onEvent, send],
+  );
+
+  return (
+    <WebView<NoExtraProps>
+      ref={webview}
+      style={styles.fill}
+      source={{ html: VIEWER_HTML, baseUrl: BASE_URL }}
+      originWhitelist={['*']}
+      onMessage={onMessage}
+      onError={(e) => onEvent?.({ type: 'error', message: 'WebView error', detail: e.nativeEvent.description })}
+      onContentProcessDidTerminate={() => {
+        ready.current = false;
+        onEvent?.({ type: 'error', message: 'WebView content process terminated' });
+        webview.current?.reload();
+      }}
+      javaScriptEnabled
+      scrollEnabled={false}
+      bounces={false}
+      overScrollMode="never"
+      setSupportMultipleWindows={false}
+      allowsInlineMediaPlayback
+      webviewDebuggingEnabled={__DEV__}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: 'transparent' },
+});
