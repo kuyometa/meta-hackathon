@@ -119,6 +119,50 @@ def local_bounds(data: bytes) -> Dict[str, List[float]]:
     return {"min": [round(v, 6) for v in lo], "max": [round(v, 6) for v in hi]}
 
 
+def vertices(data: bytes) -> List[Tuple[float, float, float]]:
+    """Every mesh vertex of the default scene in the GLB's own frame, node transforms
+    applied. Supports FLOAT VEC3 ``POSITION`` accessors (what SAM 3D writes)."""
+    gltf, binary = read_glb(data)
+    out: List[Tuple[float, float, float]] = []
+    for matrix, mesh in _mesh_instances(gltf):
+        for prim in mesh.get("primitives", []):
+            acc_index = (prim.get("attributes") or {}).get("POSITION")
+            if acc_index is None:
+                continue
+            acc = gltf["accessors"][acc_index]
+            if acc.get("componentType") != 5126 or acc.get("type") != "VEC3":
+                raise GlbError("POSITION accessor is not FLOAT VEC3")
+            view = gltf["bufferViews"][acc["bufferView"]]
+            stride = view.get("byteStride") or 12
+            start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            for i in range(acc["count"]):
+                p = struct.unpack_from("<3f", binary, start + i * stride)
+                out.append(_transform_point(matrix, p))
+    return out
+
+
+def tall_end(data: bytes, *, margin: float = 0.15) -> Optional[str]:
+    """``"+z"`` or ``"-z"``: the end of the mesh (outer quarter along z) whose top is
+    clearly higher, e.g. a bed's headboard or a chair's backrest; ``None`` if neither end
+    is higher by ``margin`` × the mesh height. Uses the 95th-percentile height per end."""
+    pts = vertices(data)
+    zs = [p[2] for p in pts]
+    ys = [p[1] for p in pts]
+    z0, z1 = min(zs), max(zs)
+    quarter = (z1 - z0) / 4
+    height = max(ys) - min(ys)
+
+    def top(points: List[float]) -> float:
+        points = sorted(points)
+        return points[int(0.95 * (len(points) - 1))] if points else -math.inf
+
+    back = top([p[1] for p in pts if p[2] <= z0 + quarter])
+    front = top([p[1] for p in pts if p[2] >= z1 - quarter])
+    if abs(front - back) < margin * height:
+        return None
+    return "+z" if front > back else "-z"
+
+
 def glb_stats(data: bytes) -> Dict[str, Any]:
     """Triangles (per mesh instance), texture sizes, byte size, and budget warnings."""
     gltf, binary = read_glb(data)

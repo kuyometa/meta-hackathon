@@ -138,15 +138,15 @@ def test_detections_attach_by_index(entries):
 
 
 def test_root_transform_puts_glb_in_object_frame(twin, entries):
-    """R180·(s⊙v) + translation maps the GLB bounds onto the base-footprint box."""
+    """s⊙v + translation (no rotation, #103) maps the GLB bounds onto the footprint box."""
     for entry, obj in zip(entries, twin["objects"]):
         root = twin["glbRoots"][obj["id"]]
         s, t = root["scale"], root["translation"]
+        assert root["rotation"] == [0.0, 0.0, 0.0, 1.0]
         lo, hi = entry["boundsLocal"]["min"], entry["boundsLocal"]["max"]
-        # 180° about y: (x, y, z) -> (-x, y, -z)
-        xs = sorted([-s[0] * lo[0] + t[0], -s[0] * hi[0] + t[0]])
+        xs = sorted([s[0] * lo[0] + t[0], s[0] * hi[0] + t[0]])
         ys = sorted([s[1] * lo[1] + t[1], s[1] * hi[1] + t[1]])
-        zs = sorted([-s[2] * lo[2] + t[2], -s[2] * hi[2] + t[2]])
+        zs = sorted([s[2] * lo[2] + t[2], s[2] * hi[2] + t[2]])
         w, h, d = (obj["dimensionsM"][k] for k in ("width", "height", "depth"))
         assert xs == pytest.approx([-w / 2, w / 2], abs=2e-3)
         assert ys == pytest.approx([0.0, h], abs=2e-3)

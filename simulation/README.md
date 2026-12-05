@@ -132,9 +132,14 @@ glb_stats(glb_out)   # {"triangles", "textures", "bytes", "warnings"} vs 20k / 1
   depth z), `source: "model_estimate"`. `confidence` is `null` because SAM 3D gives no
   metric-scale guarantee and the user confirms in the twin editor. Other fields:
   `source: "sam3"`, `asset.kind: "sam3d"`, `anchored: "unknown"`.
-- **Room size:** the objects' extent + 0.3 m on each side (`model_estimate`).
-- **GLB normalization:** the scene is wrapped in one root node (TRS = 180° about y,
-  `scale`, translation to the base-footprint centre). Vertices and the BIN chunk are
+- **Room size:** the objects' extent + 0.3 m on each side (`model_estimate`). After
+  the metric scale (#78) the walls are the footprint + 0.1 m (#103).
+- **GLB normalization:** the scene is wrapped in one root node (TRS = **no rotation**,
+  `scale`, translation to the base-footprint centre). The positions get the 180°
+  camera→room turn, but SAM 3D's mesh axes are already turned 180° against the pose frame,
+  so turning the mesh too showed every object back to front (#103; checked with
+  `glb.tall_end`: the bed headboard, chair backs and the bookshelf back end up at −z, away
+  from the camera). Vertices and the BIN chunk are
   untouched. The result is in the scene.v1 object frame: meters, base-footprint origin,
   +z front.
 

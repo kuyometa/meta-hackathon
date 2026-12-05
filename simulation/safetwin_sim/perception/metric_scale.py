@@ -27,8 +27,13 @@ is known:
    * (The issue says "pulled to the bound"; ADR-0005's example, a 0.45 m desk → 0.75 m,
      and the acceptance range 0.65–0.85 m both mean the prior value, which is what this
      does.) The priors themselves stay the backend's table.
-5. **Room:** the floor is the scaled objects' footprint plus ``ROOM_MARGIN_M`` on every
-   side, at least ``MIN_ROOM_M`` × ``MIN_ROOM_M``, re-centred on the origin. The ceiling
+5. **Room** (#103: tight walls). Each wall item (``attributes.mount == "wall"`` or a
+   wall-mounted label) is assigned, in ``attributes.wall`` (``+x``/``-x``/``+z``/``-z``),
+   to the nearest side of the **floor objects'** footprint, i.e. before the walls exist, so
+   a room box made wider by margins can't pull it to the wrong wall. The walls are then the
+   footprint of all objects except floor coverings, plus ``ROOM_MARGIN_M`` (0.1 m), so they
+   touch the outermost objects; ``MIN_ROOM_M`` × ``MIN_ROOM_M`` only applies when the
+   objects span less. The room is re-centred on the origin. The ceiling
    is the prior ``CEILING_M`` (2.6 m), not the object spread.
 
 ``priors`` is passed in by the backend (its #56 category table); simulation keeps no size
@@ -62,7 +67,7 @@ ANCHOR_LABELS = frozenset(
 MIN_ANCHORS = 2
 CLAMP_FACTOR = 1.5
 CEILING_M = 2.6
-ROOM_MARGIN_M = 0.3
+ROOM_MARGIN_M = 0.1
 MIN_ROOM_M = 2.5
 CLAMPED_CONFIDENCE_FACTOR = 0.5
 STANDARD_SIZE_LABELS = ANCHOR_LABELS | {"table", "dresser", "tv_stand"}
@@ -260,8 +265,25 @@ def _footprint(objects: Sequence[Mapping[str, Any]]) -> Tuple[float, float, floa
 
 
 def _room_box(objects: List[Dict[str, Any]], dims: Mapping[str, Any]) -> Dict[str, Any]:
-    recentre(objects)
-    lo_x, hi_x, lo_z, hi_z = _footprint(objects)
+    from safetwin_sim.layout_fix import FLOOR_COVERING_LABELS, WALL_LABELS, _is_wall
+
+    walls = set(WALL_LABELS)
+    solid = [o for o in objects if str(o.get("label")) not in FLOOR_COVERING_LABELS] or objects
+    floor = [o for o in solid if not _is_wall(o, walls)] or solid
+    fx0, fx1, fz0, fz1 = _footprint(floor)
+    for obj in solid:
+        if obj in floor or not _is_wall(obj, walls):
+            continue
+        x, _, z = obj["transform"]["position"]
+        distances = {"+x": abs(fx1 - x), "-x": abs(x - fx0), "+z": abs(fz1 - z), "-z": abs(z - fz0)}
+        obj.setdefault("attributes", {})["wall"] = min(distances, key=lambda k: (distances[k], k))
+
+    lo_x, hi_x, lo_z, hi_z = _footprint(solid)
+    dx, dz = -(lo_x + hi_x) / 2, -(lo_z + hi_z) / 2
+    for obj in objects:
+        p = obj["transform"]["position"]
+        p[0], p[2] = _r(p[0] + dx), _r(p[2] + dz)
+    lo_x, hi_x, lo_z, hi_z = lo_x + dx, hi_x + dx, lo_z + dz, hi_z + dz
     width = max(MIN_ROOM_M, hi_x - lo_x + 2 * ROOM_MARGIN_M)
     length = max(MIN_ROOM_M, hi_z - lo_z + 2 * ROOM_MARGIN_M)
     return {
