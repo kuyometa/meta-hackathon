@@ -1,6 +1,9 @@
 // Desktop preview of demo rooms in the real viewer page (#151). Throw-away, not merged.
 //
-//   node viewer/tools/preview-demo.mjs <out-dir> <name>=<fixture-dir> [<name>=<fixture-dir> ...]
+//   node viewer/tools/preview-demo.mjs <out-dir> <name>=<fixture-dir>[@<objId>:<yawDeg>,...] ...
+//
+// `@obj_02:180` turns an object about its vertical axis, in place (preview only: a what-if
+// for the human, the fixture is not changed; the poses are the recorded run's).
 //
 // Writes <out-dir>/<name>/index.html (the bundled viewer page plus a small control strip),
 // the room's GLBs and its poses.v2 files, and <out-dir>/index.html with every room side by
@@ -23,7 +26,9 @@ const RUNS = ['baseline', 'anchor-bookshelf', 'fixed'];
 const names = [];
 
 for (const spec of specs) {
-  const [name, dir] = spec.split('=');
+  const [name, rest] = spec.split('=');
+  const [dir, yawSpec] = rest.split('@');
+  const yaw = Object.fromEntries((yawSpec ? yawSpec.split(',') : []).map((y) => { const [id, deg] = y.split(':'); return [id, Number(deg)]; }));
   names.push(name);
   const out = join(outDir, name);
   mkdirSync(join(out, 'glb'), { recursive: true });
@@ -40,7 +45,7 @@ for (const spec of specs) {
     runs[key] = { runId: run.runId, poses: `runs/${poses}`, engine: run.engine };
   }
   const glbs = new Set(readdirSync(join(out, 'glb')));
-  const config = { name, session, runs, glbs: [...glbs] };
+  const config = { name, session, runs, glbs: [...glbs], yaw };
   const harness = `<script>window.__preview = ${JSON.stringify(config)};</script>\n<script>${HARNESS}</script>\n`;
   writeFileSync(join(out, 'index.html'), viewerHtml.replace('</body>', `${harness}</body>`));
   console.log(`${name}: ${session.objects.length} objects, ${glbs.size} GLBs, runs ${Object.keys(runs).join(', ')}`);
@@ -68,11 +73,19 @@ function harness() {
     return [s1 * c2 * c3 + c1 * s2 * s3, c1 * s2 * c3 - s1 * c2 * s3, c1 * c2 * s3 + s1 * s2 * c3, c1 * c2 * c3 - s1 * s2 * s3];
   };
   const s = P.session;
+  // q * yaw(deg): a turn about the object's own vertical axis (preview what-if).
+  const turn = (q, id) => {
+    const deg = P.yaw[id];
+    if (!deg) return q;
+    const h = (deg * Math.PI) / 360, by = Math.sin(h), bw = Math.cos(h);
+    const [x, y, z, w] = q;
+    return [x * bw - z * by, y * bw + w * by, z * bw + x * by, w * bw - y * by];
+  };
   const objects = s.objects.map((o, i) => ({
     id: o.id,
     label: o.displayName,
     position: [...o.transform.position],
-    quaternion: quat(o.transform.rotation),
+    quaternion: turn(quat(o.transform.rotation), o.id),
     size: { width: o.dimensionsM.width, height: o.dimensionsM.height, depth: o.dimensionsM.depth },
     color: BOX[i % BOX.length],
     mesh: P.glbs.includes(`${o.id}.glb`) ? { uri: new URL(`glb/${o.id}.glb`, location.href).href } : undefined,
@@ -104,7 +117,12 @@ function harness() {
     const doc = await (await fetch(P.runs[key].poses)).json();
     return {
       fps: doc.fps, durationSec: doc.durationSec, floor: doc.floor.positions,
-      tracks: doc.tracks.map((t) => ({ objectId: t.objectId, positions: t.positions, quaternions: t.quaternions })),
+      tracks: doc.tracks.map((t) => {
+        if (!P.yaw[t.objectId]) return { objectId: t.objectId, positions: t.positions, quaternions: t.quaternions };
+        const q = t.quaternions.slice();
+        for (let i = 0; i < q.length; i += 4) q.splice(i, 4, ...turn(q.slice(i, i + 4), t.objectId));
+        return { objectId: t.objectId, positions: t.positions, quaternions: q };
+      }),
       markers: (doc.markers || []).map((m) => ({ objectId: m.objectId, timeSec: m.timeSec, severity: m.severity, event: m.event, ...(m.targetId ? { targetId: m.targetId } : {}) })),
     };
   }
@@ -139,7 +157,7 @@ function harness() {
     bar.appendChild(b);
   };
   const title = document.createElement('strong');
-  title.textContent = `${P.name} · ${s.objects.length} objects`;
+  title.textContent = `${P.name} · ${s.objects.length} objects${Object.keys(P.yaw).length ? ' · what-if: ' + Object.entries(P.yaw).map(([k, v]) => k + ' turned ' + v + '°').join(', ') : ''}`;
   bar.appendChild(title);
   for (const key of Object.keys(P.runs)) btn(key, () => play((current = key)), key);
   btn('Replay', () => play(current));
