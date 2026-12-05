@@ -13,6 +13,8 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.fal_sam import FalClient
+from app.adapters.glimmer import GlimmerClient
+from app.agent.recordings import RecordingStore
 from app.api.v1 import router as v1_router
 from app.assets import AssetStore
 from app.config import Settings, get_settings
@@ -38,6 +40,7 @@ def create_app(
     *,
     fal_factory: FalFactory | None = None,
     executor: Executor | None = None,
+    glimmer: GlimmerClient | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(
@@ -48,6 +51,19 @@ def create_app(
         redoc_url=None,
     )
     app.state.settings = settings
+    # Muse Glimmer (#28): recordings are always served; live calls only with GLIMMER_LIVE.
+    app.state.recordings = RecordingStore(settings.recordings_dir)
+    app.state.glimmer = (
+        glimmer
+        if glimmer is not None
+        else GlimmerClient(
+            settings.glimmer_base_url or "",
+            settings.glimmer_model or "",
+            max_tokens=settings.glimmer_max_tokens,
+        )
+        if settings.glimmer_enabled
+        else None
+    )
 
     @app.middleware("http")
     async def add_request_id(
