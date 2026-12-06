@@ -27,6 +27,7 @@ import {
 } from './scenarios';
 import { plainDashes } from '../text/plainDashes';
 import { CreditLine } from '../text/Credits';
+import { ModulePicker } from './ModulePicker';
 
 export const simulateCopy = {
   run: 'Run the shake',
@@ -41,10 +42,8 @@ export const simulateCopy = {
   nothingFlagged: 'Nothing flagged after the fixes.',
 };
 
-/** A module chip's label: words only, with "Beta" for beta modules (#168). */
-export function moduleLabel(m: SafetyModuleSummary): string {
-  return m.status === 'beta' ? `${plainDashes(m.title)} · Beta` : plainDashes(m.title);
-}
+/** A module's label: words only, with "Beta" for beta modules (#168). */
+export { moduleLabel } from './ModulePicker';
 
 /** The recorded demo run, with its own labels (never relabelled as the user's run). */
 function demoRun(): Promise<ModuleRunResult> {
@@ -142,30 +141,10 @@ export function SimulateFlow({
 
   return (
     <View style={styles.block}>
-      <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
-        SAFETY MODULE
-      </Text>
       {modules === null ? (
         <ActivityIndicator color={colors.primary} accessibilityLabel="Loading modules" />
       ) : (
-        <View style={styles.chips}>
-          {modules.map((m) =>
-            m.status === 'coming_soon' ? (
-              <View
-                key={m.id}
-                accessible
-                accessibilityLabel={`${m.title}, coming soon`}
-                accessibilityState={{ disabled: true }}
-                style={[styles.soon, { borderColor: colors.border }]}
-              >
-                <Text style={[typography.body, { color: colors.textMuted }]}>{plainDashes(m.title)}</Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>Coming soon</Text>
-              </View>
-            ) : (
-              <Chip key={m.id} label={moduleLabel(m)} selected={m.id === moduleId} onPress={() => pick(m.id)} />
-            ),
-          )}
-        </View>
+        <ModulePicker modules={modules} selectedId={moduleId} onPick={pick} />
       )}
 
       {rule ? (
