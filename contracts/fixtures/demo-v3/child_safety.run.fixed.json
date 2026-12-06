@@ -1,0 +1,43 @@
+{
+  "runId": "run_child_safety_demo_v3_fixed",
+  "moduleId": "child_safety",
+  "engine": "static_rules",
+  "source": "cached_run",
+  "scenario": null,
+  "interventions": [
+    {
+      "type": "anchor_assumed",
+      "objectId": "obj_01"
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_10"
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_04"
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_05"
+    }
+  ],
+  "events": [],
+  "findings": [],
+  "verification": [],
+  "playback": {
+    "keyframesUrl": null,
+    "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"
+  },
+  "summary": {
+    "eventCount": 0,
+    "findingCount": 0,
+    "blockedRoutes": [],
+    "limitations": [
+      "Rule checks on the confirmed room only; nothing is simulated.",
+      "Sizes, positions and anchoring are estimates confirmed by the user; unknown anchoring is treated as not anchored.",
+      "Sockets, cords, sharp edges and small objects are not in the room data, so they are not checked.",
+      "The window position is taken from the curtain."
+    ]
+  }
+}
