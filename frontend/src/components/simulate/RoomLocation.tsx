@@ -1,6 +1,7 @@
 // Where the room is (#184): an Istanbul district and a floor, asked before an Earthquake
-// check, with a short general note. Display only: it never changes the shake, the slider,
-// the request or any result. No location permission; remembered for this app session.
+// check, with a short general note. For Earthquake the district's ground and the floor
+// quietly pick which recorded shake plays (#204, siteLevel.ts); nothing else uses them and
+// the weights are never shown. No location permission; remembered for this app session.
 
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -36,7 +37,12 @@ function remember(patch: Partial<RoomLocation>) {
   Object.assign(remembered, patch);
 }
 
-/** What was picked this session (tests, and the results if shown there). */
+/** Forget the picks (tests). */
+export function forgetLocation() {
+  remember({ district: null, floor: null });
+}
+
+/** What was picked this session (#204: the Earthquake run reads it). */
 export function rememberedLocation(): RoomLocation {
   return { ...remembered };
 }

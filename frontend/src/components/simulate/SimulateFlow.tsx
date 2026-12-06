@@ -15,7 +15,8 @@ import { Chip } from '../confirm/Chip';
 import { useSession } from '../../state/session';
 import { useTwin } from '../../state/useTwin';
 import { IntensitySlider } from './IntensitySlider';
-import { RoomLocationPicker } from './RoomLocation';
+import { rememberedLocation, RoomLocationPicker } from './RoomLocation';
+import { playedLevel } from './siteLevel';
 import { IdeasAfterPlayback } from './IdeasAfterPlayback';
 import { LazyPlayer } from './LazyPlayer';
 import { RunResults } from '../results/RunResults';
@@ -131,8 +132,10 @@ export function SimulateFlow({
 
   const run = async (id: string = moduleId) => {
     const ruleOf = RULE_MODULES[id];
-    const request = ruleOf ? ruleOf.request(sessionId, age) : buildRunRequest(earthquake, level, sessionId);
-    const steps = ruleOf ? ruleOf.steps(age) : earthquakeSteps(levelOf(level).words);
+    // Earthquake: the district and floor may move the shake a stop (#204, never shown).
+    const played = playedLevel(level, rememberedLocation());
+    const request = ruleOf ? ruleOf.request(sessionId, age) : buildRunRequest(earthquake, played, sessionId);
+    const steps = ruleOf ? ruleOf.steps(age) : earthquakeSteps(levelOf(played).words);
     setStage('check');
     setCheckSteps(steps);
     setResult(null);
@@ -208,7 +211,7 @@ export function SimulateFlow({
             </>
           ) : (
             <>
-              {/* Where the room is (#184): display only, never part of the request. */}
+              {/* Where the room is (#184); its ground and floor pick the played stop (#204). */}
               <RoomLocationPicker disabled={busy} />
               <Text accessibilityRole="header" style={[typography.overline, styles.label, { color: colors.textMuted }]}>
                 Training shake

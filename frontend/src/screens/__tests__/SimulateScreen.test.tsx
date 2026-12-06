@@ -6,6 +6,7 @@ import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
 import { ideasCopy, ideasTiming } from '../../components/simulate/IdeasAfterPlayback';
 import { childCheckTiming, simulateCopy } from '../../components/simulate/SimulateFlow';
+import { forgetLocation } from '../../components/simulate/RoomLocation';
 import { Simulate, simulateScreenCopy } from '../SimulateScreen';
 
 childCheckTiming.stepMs = 0;
@@ -39,6 +40,8 @@ async function setup(api = new MockSafeTwinApi()) {
 }
 
 describe('Simulate (mock API)', () => {
+  beforeEach(() => forgetLocation());
+
   it('lists modules: earthquake available, the others coming soon; Earthquake asks its questions', async () => {
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} />);
     expect(await screen.findByLabelText('Fire, coming soon')).toBeOnTheScreen();
@@ -117,6 +120,48 @@ describe('Simulate (mock API)', () => {
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.retry }));
     await waitFor(() => expect(screen.getByTestId('run-result')).toBeOnTheScreen());
     expect(screen.queryByText(simulateCopy.demoNote)).toBeNull();
+  });
+
+  it('district and floor quietly change the played level (#204): Beşiktaş, floor 10, Very strong → Violent', async () => {
+    const api = new MockSafeTwinApi();
+    const asked: ModuleRunRequest[] = [];
+    const real = api.runModule.bind(api);
+    api.runModule = (id, req) => {
+      asked.push(req);
+      return real(id, req);
+    };
+    await setup(api);
+    await fireEvent.press(screen.getByRole('button', { name: 'District: not set' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Beşiktaş' }));
+    for (let i = 0; i <= 10; i += 1) await fireEvent.press(screen.getByRole('button', { name: 'Higher floor' }));
+    expect(screen.getByText('Floor 10')).toBeOnTheScreen();
+    const slider = screen.getByTestId('intensity-slider');
+    await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(slider).toHaveAccessibilityValue({ text: 'Very strong' });
+    // The questions show no weights or ground class (the general note stays as it was).
+    expect(screen.queryByText(/firm|\+1|−1|one stop/i)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+    await screen.findByTestId('run-result');
+    expect(asked[0].scenario?.id).toBe('shake_training_strong_v1'); // Violent's recording
+    expect(within(screen.getByTestId('check-steps')).getByLabelText('Shaking the room · Violent: done')).toBeOnTheScreen();
+    // Never shown: the weights or the ground class.
+    expect(screen.queryByText(/soft|firm|\+1|−1|-1/i)).toBeNull();
+  });
+
+  it('no district or floor: the chosen level plays unchanged (#204)', async () => {
+    const api = new MockSafeTwinApi();
+    const asked: ModuleRunRequest[] = [];
+    const real = api.runModule.bind(api);
+    api.runModule = (id, req) => {
+      asked.push(req);
+      return real(id, req);
+    };
+    await setup(api);
+    await fireEvent(screen.getByTestId('intensity-slider'), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+    await screen.findByTestId('run-result');
+    expect(asked[0].scenario?.id).toBe('shake_training_mmi8_v1'); // Severe
   });
 
   describe('the shake first, then Glimmer (#203)', () => {
