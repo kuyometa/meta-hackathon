@@ -25,7 +25,7 @@ import { loadDemoRoomScene, realDemoRoomScene, spikeScene, type ViewerScene } fr
 type SceneId = 'room' | 'fixtures' | 'spike';
 
 const SCENES: { id: SceneId; label: string }[] = [
-  { id: 'room', label: 'Demo room' },
+  { id: 'room', label: 'Room' },
   { id: 'fixtures', label: 'Fixtures' },
   { id: 'spike', label: 'Spike' },
 ];

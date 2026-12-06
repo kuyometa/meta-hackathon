@@ -61,7 +61,7 @@ describe('Scan (mock API)', () => {
     expect(analyze).toHaveBeenCalledWith({ imageUri: PHOTO.uri, demoRoom: 'bedroom' });
     expect(screen.getByLabelText('Your room photo')).toBeOnTheScreen();
     expect(screen.getByText(/1600 × 1200/)).toBeOnTheScreen();
-    expect(screen.getByText('Demo mode: your photo was not analysed; showing the recorded bedroom.')).toBeOnTheScreen();
+    expect(screen.getByText('Your photo was not analysed; showing the recorded bedroom.')).toBeOnTheScreen();
     expect(screen.getByText(PRIVACY_LINE)).toBeOnTheScreen();
     await fireEvent.press(await screen.findByRole('button', { name: scanCopy.check }));
     expect(done).toHaveLength(1);
@@ -113,13 +113,39 @@ describe('Scan (mock API)', () => {
     expect(done[0].objects).toHaveLength(9);
   });
 
-  it('the scan reveal (#129) shows the detected objects and a tap skips it', async () => {
+  it('bedroom: its photo comes first, with SAM 3.1 boxes once found, and no demo text (#197)', async () => {
     await setup();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
     await chooseRoom('Bedroom');
+    await screen.findByRole('button', { name: scanCopy.check });
+    const frame = screen.getByTestId('processing-photo');
+    expect(frame).toHaveProp('accessibilityLabel', `The bedroom photo, ${demoV3.room.objects.length} objects marked`);
+    expect(within(frame).getAllByText(demoV3.room.objects[0].displayName).length).toBeGreaterThan(0);
+    // The photo is the first thing in the processing block.
+    const progress = screen.getByTestId('scan-progress');
+    expect(within(progress).getAllByTestId('processing-photo')).toHaveLength(1);
+    expect(screen.queryByTestId('scan-reveal')).toBeNull();
+    expect(screen.queryByText(/demo|cached/i)).toBeNull();
+  });
+
+  it('a user photo offline is shown without the recorded room’s boxes (#197)', async () => {
+    pick.mockResolvedValue(PHOTO);
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    await chooseRoom('Bedroom');
+    await screen.findByRole('button', { name: scanCopy.check });
+    expect(screen.getByTestId('processing-photo')).toHaveProp('accessibilityLabel', 'Your room photo');
+    expect(screen.queryByText(/Demo mode/)).toBeNull();
+  });
+
+  it('the scan reveal (#129) shows the lobby’s detected objects (no photo) and a tap skips it', async () => {
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await chooseRoom('Office lobby');
     const reveal = await screen.findByTestId('scan-reveal');
+    expect(screen.queryByTestId('processing-photo')).toBeNull();
     expect(within(reveal).getByText(revealCopy.noPhoto)).toBeOnTheScreen();
-    expect(within(reveal).getAllByText(demoV3.room.objects[0].displayName).length).toBeGreaterThan(0);
+    expect(within(reveal).getAllByText(demoLobby.room.objects[0].displayName).length).toBeGreaterThan(0);
     await fireEvent.press(reveal);
     expect(screen.queryByTestId('scan-reveal')).toBeNull();
     expect(screen.getByRole('button', { name: scanCopy.check })).toBeOnTheScreen();

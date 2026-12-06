@@ -30,7 +30,7 @@ const SIZE_SOURCE: Record<RoomSession['room']['dimensionsM']['source'], string> 
   model_estimate: 'estimated automatically',
   user_estimate: 'your estimate',
   user_confirmed: 'confirmed by you',
-  demo: 'demo values',
+  demo: 'recorded values',
 };
 
 export interface RoomSummary {
@@ -145,7 +145,7 @@ const DETECTOR: Record<RoomSession['objects'][number]['source'], string> = {
   sam31: 'SAM 3.1',
   sam3: 'SAM 3',
   user: 'added by you',
-  demo: 'demo values',
+  demo: 'recorded values',
 };
 
 /** "SAM 3 (8), added by you (1)": the detector named from each object's own `source`. */

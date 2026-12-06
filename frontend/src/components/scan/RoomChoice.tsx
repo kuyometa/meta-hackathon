@@ -12,7 +12,7 @@ import { DotHeadline, Overline } from '../deck/Deck';
 
 export const roomChoiceCopy = {
   title: 'Which room',
-  note: 'Offline demo: your photo is not analysed here. Pick a recorded room to continue.',
+  note: 'Offline: your photo is not analysed here. Pick a recorded room to continue.',
 };
 
 const PLAN_H = 112;

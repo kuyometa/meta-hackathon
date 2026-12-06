@@ -44,7 +44,7 @@ describe('badge copy', () => {
     ];
     for (const s of all) expect(sourceCopy(s).label).not.toBe(s === 'mock' ? '' : s);
     expect(sourceCopy('fallback').tone).toBe('caution');
-    expect(sourceCopy('cached_run').label).toBe('Cached run');
+    expect(sourceCopy('cached_run').label).toBe('Saved run');
   });
 
   it('says which input matters', () => {
@@ -73,7 +73,7 @@ describe('badge components', () => {
     );
     expect(screen.getByText('? Uncertain')).toBeOnTheScreen();
     expect(screen.getByText('≈ Simplified fallback')).toBeOnTheScreen();
-    expect(screen.getByText('◐ Cached')).toBeOnTheScreen();
+    expect(screen.getByText('◐ Saved result')).toBeOnTheScreen();
     expect(screen.getByLabelText(/Uncertain: the result depends on an estimated input/)).toBeOnTheScreen();
   });
 });

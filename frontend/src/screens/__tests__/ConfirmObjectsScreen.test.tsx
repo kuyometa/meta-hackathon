@@ -25,7 +25,7 @@ describe('ConfirmObjects (demo room, mock API)', () => {
   it('shows every object with its estimates and labels, then saves with one tap', async () => {
     const { api, saved } = await setup();
     for (const o of fixtures.demoRoom.objects) expect(screen.getByText(o.displayName)).toBeOnTheScreen();
-    expect(screen.getAllByText('~ Demo values').length).toBe(fixtures.demoRoom.objects.length);
+    expect(screen.getAllByText('~ Recorded values').length).toBe(fixtures.demoRoom.objects.length);
     expect(screen.getByText('45 kg (about 36 to 54 kg)')).toBeOnTheScreen();
     expect(screen.getAllByText('Unknown is treated as not anchored.').length).toBeGreaterThan(0);
     // The demo room has a door, so no door prompt.
@@ -46,7 +46,7 @@ describe('ConfirmObjects (demo room, mock API)', () => {
     await fireEvent.press(card.getByRole('radio', { name: 'top-heavy' }));
     await fireEvent.changeText(card.getByLabelText('Mass in kilograms'), '60');
     await fireEvent.press(card.getByRole('button', { name: 'Use these values' }));
-    expect(card.getByText('~ Demo values')).toBeOnTheScreen(); // size still estimated
+    expect(card.getByText('~ Recorded values')).toBeOnTheScreen(); // size still estimated
     expect(card.getByText('60 kg')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: confirmCopy.confirm }));

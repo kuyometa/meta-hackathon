@@ -121,7 +121,7 @@ describe('Simulate (mock API)', () => {
       await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
       const result = within(await screen.findByTestId('run-result'));
       expect(result.getByTestId('player')).toBeOnTheScreen();
-      expect(result.queryByText('◐ Cached run')).toBeNull();
+      expect(result.queryByText('◐ Saved run')).toBeNull();
       expect(result.queryByText('⚙ MuJoCo')).toBeNull();
       expect(result.getByTestId('credit-line')).toHaveTextContent('Muse Glimmer · SAM 3D · MuJoCo');
       // Verification badges on the outcomes stay.

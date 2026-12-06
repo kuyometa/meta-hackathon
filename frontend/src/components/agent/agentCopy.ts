@@ -96,7 +96,7 @@ export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === 'demo_run_unavailable') {
       // The mock and the backend say what *is* recorded; keep their words.
-      return `There is no recorded run in demo mode for this. ${e.message}`;
+      return `There is no recorded run for this. ${e.message}`;
     }
     return e.retryable ? `${e.message} Please try again.` : e.message;
   }

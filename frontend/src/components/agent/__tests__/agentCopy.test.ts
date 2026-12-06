@@ -59,6 +59,6 @@ describe('agent copy', () => {
 
   it('explains demo_run_unavailable', () => {
     const e = new ApiError({ code: 'demo_run_unavailable', message: 'x', retryable: false, fallbackAvailable: false }, 422);
-    expect(errorText(e)).toMatch(/no recorded run in demo mode/);
+    expect(errorText(e)).toMatch(/There is no recorded run for this/);
   });
 });
