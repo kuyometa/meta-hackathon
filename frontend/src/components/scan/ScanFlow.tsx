@@ -27,10 +27,10 @@ export const scanCopy = {
   ready: 'Ready.',
   retry: 'Try again',
   offlineDemo: 'Continue offline',
-  /** #202: before the camera or the picker opens, when the photo goes to the GPU server. */
+  /** #202, the human: before the camera or the picker opens, online or offline. */
   waitNote:
-    'Your own photo runs SAM 3.1 and SAM 3D on our GPU server, which has limited memory, so it can take several minutes.',
-  continue: 'Continue',
+    'Scanning your own room runs SAM 3.1 and SAM 3D on our GPU server and can take 5 to 10 minutes. For a quick look, use the demo room.',
+  continue: 'Continue anyway',
   back: 'Back',
 };
 
@@ -141,9 +141,8 @@ export function ScanFlow({
     return start(api);
   };
 
-  /** Live, the long-wait note comes first (#202); offline the source opens at once. */
+  /** The long-wait note comes first (#202), online and offline (the human). */
   const requestPick = (source: PhotoSource) => {
-    if (api.mode === 'mock') return pick(source);
     setError(null);
     setWaitNote(source);
     return Promise.resolve();
@@ -218,17 +217,17 @@ export function ScanFlow({
           <Text style={[typography.body, { color: colors.text }]}>{scanCopy.waitNote}</Text>
           <Pressable
             accessibilityRole="button"
-            onPress={() => pick(waitNote)}
+            onPress={startBedroom}
             style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
           >
-            <Text style={[typography.headline, { color: colors.onPrimary }]}>{scanCopy.continue}</Text>
+            <Text style={[typography.headline, { color: colors.onPrimary }]}>{scanCopy.useDemo}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={startBedroom}
+            onPress={() => pick(waitNote)}
             style={({ pressed }) => [styles.secondary, { borderColor: colors.primary, opacity: stateOpacity(pressed) }]}
           >
-            <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>{scanCopy.useDemo}</Text>
+            <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>{scanCopy.continue}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => setWaitNote(null)} style={styles.link}>
             <Text style={[typography.body, { color: colors.primary }]}>{scanCopy.back}</Text>

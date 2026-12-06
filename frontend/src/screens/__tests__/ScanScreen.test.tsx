@@ -56,6 +56,7 @@ describe('Scan (mock API)', () => {
     const analyze = jest.spyOn(api, 'analyzeRoom');
     const { done } = await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: label }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     expect(pick).toHaveBeenCalledWith(src);
     expect(analyze).not.toHaveBeenCalled();
     await chooseRoom('Bedroom');
@@ -74,6 +75,7 @@ describe('Scan (mock API)', () => {
     const analyze = jest.spyOn(api, 'analyzeRoom');
     await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.camera }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     expect(screen.getByText(pickerCopy.denied)).toBeOnTheScreen();
     expect(analyze).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
@@ -87,6 +89,7 @@ describe('Scan (mock API)', () => {
     const analyze = jest.spyOn(api, 'analyzeRoom');
     await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     expect(analyze).not.toHaveBeenCalled();
     expect(screen.queryByTestId('scan-progress')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -148,11 +151,16 @@ describe('Scan (mock API)', () => {
     expect(pick).not.toHaveBeenCalled();
   });
 
-  it('offline: no note, the picker opens at once (#202)', async () => {
+  it('offline too: 5 to 10 minutes, the demo room first, then Continue anyway opens the picker (the human)', async () => {
     pick.mockResolvedValue({ kind: 'cancel' });
     await setup();
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.camera }));
-    expect(screen.queryByTestId('wait-note')).toBeNull();
+    const note = within(screen.getByTestId('wait-note'));
+    expect(note.getByText(/5 to 10 minutes/)).toBeOnTheScreen();
+    // The demo room is the first choice on the note.
+    expect(note.getAllByRole('button')[0]).toHaveTextContent(scanCopy.useDemo);
+    expect(pick).not.toHaveBeenCalled();
+    await fireEvent.press(note.getByRole('button', { name: scanCopy.continue }));
     expect(pick).toHaveBeenCalledWith('camera');
   });
 
@@ -176,6 +184,7 @@ describe('Scan (mock API)', () => {
     pick.mockResolvedValue(PHOTO);
     await setup();
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     await chooseRoom('Bedroom');
     await screen.findByRole('button', { name: scanCopy.check });
     expect(screen.getByTestId('processing-photo')).toHaveProp('accessibilityLabel', 'Your room photo');
@@ -244,6 +253,7 @@ describe('Scan (mock API)', () => {
     pick.mockResolvedValue(PHOTO);
     await setup();
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     const choice = within(screen.getByTestId('room-choice'));
     expect(choice.getByRole('button', { name: 'Bedroom, 9 objects' })).toBeOnTheScreen();
     expect(choice.getByRole('button', { name: 'Office lobby, 7 objects' })).toBeOnTheScreen();
