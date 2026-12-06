@@ -28,6 +28,9 @@ import {
 import { plainDashes } from '../text/plainDashes';
 import { CreditLine } from '../text/Credits';
 import { ModulePicker } from './ModulePicker';
+import { DotHeadline, Overline } from '../deck/Deck';
+import { NumberedSteps } from '../deck/NumberedSteps';
+import { levelOf } from './scenarios';
 
 export const simulateCopy = {
   run: 'Run the shake',
@@ -39,6 +42,9 @@ export const simulateCopy = {
   childAge: 'How old is the child?',
   checkRoom: 'Check room',
   checking: 'Checking…',
+  another: 'Choose another check',
+  checkingTitle: 'Checking your room',
+  doneTitle: 'Here is what happened',
   nothingFlagged: 'Nothing flagged after the fixes.',
 };
 
@@ -73,6 +79,9 @@ export function SimulateFlow({
   const [moduleId, setModuleId] = useState<string>('earthquake');
   const [age, setAge] = useState(CHILD_AGE_YEARS);
   const [step, setStep] = useState<number | null>(null);
+  /** pick a module → its questions → the check (#190). */
+  const [stage, setStage] = useState<'pick' | 'questions' | 'check'>('pick');
+  const [checkSteps, setCheckSteps] = useState<string[]>([]);
   const rule = RULE_MODULES[moduleId];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; retry: boolean; demo: boolean } | null>(null);
@@ -100,26 +109,32 @@ export function SimulateFlow({
   };
 
   const pick = (id: string) => {
-    if (busy || id === moduleId) return;
+    if (busy) return;
     setModuleId(id);
     setResult(null);
     setError(null);
+    // Wheelchair Accessibility has no questions: straight to the check (#190).
+    if (RULE_MODULES[id] && !RULE_MODULES[id].age) void run(id);
+    else setStage('questions');
   };
 
-  const run = async () => {
-    const request = rule ? rule.request(sessionId, age) : buildRunRequest(earthquake, level, sessionId);
+  const run = async (id: string = moduleId) => {
+    const ruleOf = RULE_MODULES[id];
+    const request = ruleOf ? ruleOf.request(sessionId, age) : buildRunRequest(earthquake, level, sessionId);
+    const steps = ruleOf ? ruleOf.steps(age) : earthquakeSteps(levelOf(level).words);
+    setStage('check');
+    setCheckSteps(steps);
+    setResult(null);
     setBusy(true);
     setError(null);
     try {
-      const pending = api.runModule(rule ? moduleId : 'earthquake', request);
-      if (rule) {
-        // The room check, step by step (#168, #178): what it looks at, then the result.
-        setResult(null);
-        for (let i = 0; i < rule.steps(age).length; i += 1) {
-          setStep(i);
-          await wait(childCheckTiming.stepMs);
-        }
+      const pending = api.runModule(ruleOf ? id : 'earthquake', request);
+      // The check plays as it happens (#168, #178, #190): each step, then the result.
+      for (let i = 0; i < steps.length; i += 1) {
+        setStep(i);
+        await wait(childCheckTiming.stepMs);
       }
+      setStep(steps.length);
       show(request, await pending, false);
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
@@ -130,96 +145,106 @@ export function SimulateFlow({
       });
     } finally {
       setBusy(false);
-      setStep(null);
     }
   };
+
+  const restart = () => {
+    if (busy) return;
+    setStage('pick');
+    setResult(null);
+    setError(null);
+    setStep(null);
+  };
+  const shownModule = modules?.find((m) => m.id === moduleId);
+  const title = plainDashes(shownModule?.title ?? 'Earthquake');
 
   const useDemo = async () => {
     setError(null);
     show(demoV3.requests.baseline, await demoRun(), true);
   };
 
+  const link = (label: string, onPress: () => void) => (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={busy} style={styles.link}>
+      <Text style={[typography.body, { color: busy ? colors.textMuted : colors.primary }]}>{label}</Text>
+    </Pressable>
+  );
+
   return (
     <View style={styles.block}>
-      {modules === null ? (
-        <ActivityIndicator color={colors.primary} accessibilityLabel="Loading modules" />
-      ) : (
-        <ModulePicker modules={modules} selectedId={moduleId} onPick={pick} />
-      )}
+      {stage === 'pick' ? (
+        modules === null ? (
+          <ActivityIndicator color={colors.primary} accessibilityLabel="Loading modules" />
+        ) : (
+          <ModulePicker modules={modules} selectedId={moduleId} onPick={pick} />
+        )
+      ) : null}
 
-      {rule ? (
-        <>
-          {rule.age ? (
+      {stage === 'questions' ? (
+        <View style={styles.block} testID="questions">
+          <Overline parts={['04', title]} />
+          <DotHeadline>{title}</DotHeadline>
+          {rule ? (
             <>
-              <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
-                {simulateCopy.childAge.toUpperCase()}
-              </Text>
-              <AgeStepper value={age} onChange={setAge} disabled={busy} />
+              {rule.age ? (
+                <>
+                  <Text accessibilityRole="header" style={[typography.overline, styles.label, { color: colors.textMuted }]}>
+                    {simulateCopy.childAge}
+                  </Text>
+                  <AgeStepper value={age} onChange={setAge} disabled={busy} />
+                </>
+              ) : null}
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{rule.note}</Text>
             </>
-          ) : null}
-          <Text style={[rule.age ? typography.caption : typography.body, { color: rule.age ? colors.textMuted : colors.text }]}>
-            {rule.note}
-          </Text>
-        </>
-      ) : (
-        <>
-          {/* Where the room is (#184): display only, never part of the request. */}
-          <RoomLocationPicker disabled={busy} />
-          <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
-            TRAINING SHAKE
-          </Text>
-          <IntensitySlider value={level} onChange={setLevel} disabled={busy} />
-          <Text style={[typography.caption, { color: colors.textMuted }]}>{trainingNote(level)}</Text>
-        </>
-      )}
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ busy, disabled: busy || !runnable }}
-        disabled={busy || !runnable}
-        onPress={run}
-        style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, busy || !runnable) }]}
-      >
-        <Text style={[typography.headline, { color: colors.onPrimary }]}>
-          {rule ? (busy ? simulateCopy.checking : simulateCopy.checkRoom) : busy ? simulateCopy.running : simulateCopy.run}
-        </Text>
-      </Pressable>
-
-      {rule && step !== null ? (
-        <View style={styles.block} testID="rule-steps" accessibilityLiveRegion="polite">
-          <View style={[styles.track, { backgroundColor: colors.surfaceMuted }]}>
-            <View
-              style={[
-                styles.fill,
-                { backgroundColor: colors.primary, width: `${((step + 1) / rule.steps(age).length) * 100}%` },
-              ]}
-            />
-          </View>
-          {rule.steps(age).map((s, i) => (
-            <Text
-              key={s}
-              style={[typography.body, { color: i <= step ? colors.text : colors.textMuted, fontWeight: i === step ? '600' : '400' }]}
-            >
-              {i < step ? '✓ ' : i === step ? '› ' : '  '}
-              {s}
-            </Text>
-          ))}
+          ) : (
+            <>
+              {/* Where the room is (#184): display only, never part of the request. */}
+              <RoomLocationPicker disabled={busy} />
+              <Text accessibilityRole="header" style={[typography.overline, styles.label, { color: colors.textMuted }]}>
+                Training shake
+              </Text>
+              <IntensitySlider value={level} onChange={setLevel} disabled={busy} />
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{trainingNote(level)}</Text>
+            </>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy, disabled: busy || !runnable }}
+            disabled={busy || !runnable}
+            onPress={() => run()}
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, busy || !runnable) }]}
+          >
+            <Text style={[typography.headline, { color: colors.onPrimary }]}>{rule ? simulateCopy.checkRoom : simulateCopy.run}</Text>
+          </Pressable>
+          {link(simulateCopy.another, restart)}
         </View>
       ) : null}
 
-      {error ? (
+      {stage === 'check' ? (
+        <View style={styles.block}>
+          <Overline parts={['05', title]} />
+          <DotHeadline>{result ? simulateCopy.doneTitle : simulateCopy.checkingTitle}</DotHeadline>
+          {step !== null ? (
+            <NumberedSteps
+              testID={rule ? 'rule-steps' : 'check-steps'}
+              steps={checkSteps.map((label, i) => ({ label, state: i < step ? 'done' : i === step ? 'active' : 'waiting' }))}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {stage === 'check' && error ? (
         <View style={[styles.error, { borderColor: colors.riskHigh }]}>
           <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
             {plainDashes(error.text)}
           </Text>
           <View style={styles.chips}>
-            {error.retry ? <Chip role="button" label={simulateCopy.retry} selected={false} onPress={run} /> : null}
+            {error.retry ? <Chip role="button" label={simulateCopy.retry} selected={false} onPress={() => run()} /> : null}
             {error.demo && !rule ? <Chip role="button" label={simulateCopy.useDemo} selected={false} onPress={useDemo} /> : null}
           </View>
         </View>
       ) : null}
 
-      {result ? (
+      {stage === 'check' && result ? (
         <View style={styles.block} testID="run-result">
           {result.demo ? (
             <Text style={[typography.caption, { color: colors.textMuted }]}>{simulateCopy.demoNote}</Text>
@@ -244,8 +269,15 @@ export function SimulateFlow({
           </Pressable>
         </View>
       ) : null}
+
+      {stage === 'check' && !busy ? link(simulateCopy.another, restart) : null}
     </View>
   );
+}
+
+/** What the Earthquake check does, in order (#190). */
+export function earthquakeSteps(levelWords: string): string[] {
+  return ['Building the physics scene · MuJoCo', `Shaking the room · ${levelWords}`, 'Double-checking with the tipping model'];
 }
 
 /** A rule check's findings (#168, #178): severity, object name and the rule's detail, worst first. */
@@ -394,4 +426,5 @@ const styles = StyleSheet.create({
   soon: { minHeight: minTouchTarget, justifyContent: 'center', paddingHorizontal: spacing.md, borderWidth: 1, borderStyle: 'dashed', borderRadius: radius.lg },
   primary: { minHeight: minTouchTarget + 4, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
   error: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm },
+  link: { minHeight: minTouchTarget, alignItems: 'center', justifyContent: 'center' },
 });

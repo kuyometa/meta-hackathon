@@ -5,8 +5,10 @@ import { demoV3 } from '../../../api/demoV3';
 import { MockSafeTwinApi } from '../../../api/MockSafeTwinApi';
 import type { ModuleRunRequest } from '../../../api/types';
 import { Simulate } from '../../../screens/SimulateScreen';
-import { simulateCopy } from '../SimulateFlow';
+import { childCheckTiming, simulateCopy } from '../SimulateFlow';
 import { ISTANBUL_DISTRICTS, OUTSIDE_ISTANBUL, locationNote, rememberedLocation } from '../RoomLocation';
+
+childCheckTiming.stepMs = 0;
 
 jest.mock('../LazyPlayer', () => {
   const { Text } = jest.requireActual('react-native');
@@ -55,7 +57,7 @@ describe('room location (#184)', () => {
       return real(id, req);
     };
     await render(<Simulate api={api} onSeeWhatHelps={() => {}} />);
-    await screen.findByRole('radio', { name: 'Earthquake' });
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Earthquake' }));
     await fireEvent.press(screen.getByRole('button', { name: /^District:/ }));
     await fireEvent.press(within(screen.getByTestId('district-list')).getByRole('radio', { name: 'Kadıköy' }));
     for (let i = 0; i < 7; i += 1) await fireEvent.press(screen.getByRole('button', { name: 'Higher floor' }));
@@ -75,7 +77,7 @@ describe('room location (#184)', () => {
 
   it('is remembered for the session, and Skip clears it', async () => {
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} />);
-    await screen.findByRole('radio', { name: 'Earthquake' });
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Earthquake' }));
     expect(screen.getByRole('button', { name: 'District: Kadıköy' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'District: Kadıköy' }));
     await fireEvent.press(within(screen.getByTestId('district-list')).getByRole('radio', { name: 'Skip' }));

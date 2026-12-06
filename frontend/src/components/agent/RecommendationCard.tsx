@@ -13,10 +13,11 @@ import {
 } from './agentCopy';
 import { plainDashes, sourceLine, uncertaintyText } from '../text/plainDashes';
 
+/** The level tag before each idea (#190): "HIGH · Anchor the bookshelf to the wall". */
 const PRIORITY: Record<Recommendation['priority'], string> = {
-  high: 'High priority',
-  medium: 'Medium priority',
-  low: 'Low priority',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
 };
 
 export function RecommendationCard({
@@ -95,17 +96,21 @@ export function RecommendationCard({
   return (
     <View
       testID={`rec-${rec.id}`}
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      style={[styles.card, styles.idea, { borderTopColor: colors.rule }]}
     >
-      <Text style={[typography.caption, { color: rec.priority === 'high' ? colors.riskHigh : colors.textMuted, fontWeight: '600' }]}>
-        {rec.priority === 'high' ? '▲ ' : ''}
-        {PRIORITY[rec.priority]}
-      </Text>
-      <Text style={[typography.headline, { color: colors.text }]}>{plainDashes(rec.title)}</Text>
-      <Text style={[typography.body, { color: colors.text }]}>
-        <Text style={{ fontWeight: '600' }}>Why: </Text>
-        {plainDashes(rec.why)}
-      </Text>
+      <View style={styles.head}>
+        <Text
+          style={[
+            typography.overline,
+            styles.tag,
+            { color: rec.priority === 'high' ? colors.riskHigh : rec.priority === 'medium' ? colors.riskMedium : colors.textMuted },
+          ]}
+        >
+          {PRIORITY[rec.priority]} ·
+        </Text>
+        <Text style={[typography.headline, styles.grow, { color: colors.text }]}>{plainDashes(rec.title)}</Text>
+      </View>
+      <Text style={[typography.body, { color: colors.textMuted }]}>{plainDashes(rec.why)}</Text>
       <View style={styles.row}>
         <VerificationBadge status={verification} />
       </View>
@@ -180,6 +185,9 @@ export const doneCopy = {
 };
 
 const styles = StyleSheet.create({
+  idea: { borderWidth: 0, borderTopWidth: 2, paddingHorizontal: 0 },
+  head: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
+  tag: { fontWeight: '700' },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   link: { minHeight: minTouchTarget, justifyContent: 'center' },

@@ -29,8 +29,8 @@ describe('Accessibility (beta, #178)', () => {
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={(request, run) => handed.push({ request, run })} />);
     await fireEvent.press(await screen.findByRole('radio', { name: 'Wheelchair Accessibility' }));
     expect(screen.queryByRole('adjustable')).toBeNull();
-    expect(screen.getByText('Checks how a wheelchair user can move through this room.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.checkRoom }));
+    // No questions: straight to the check, played step by step (#190).
+    expect(screen.queryByTestId('questions')).toBeNull();
     const result = within(await screen.findByTestId('run-result'));
     expect(result.getByTestId('player')).toHaveTextContent(new RegExp(`:${accessibility.runs.baseline.runId}$`));
     const findings = within(result.getByTestId('rule-findings'));
@@ -101,6 +101,8 @@ describe('Accessibility (beta, #178)', () => {
   it('Earthquake is unchanged next to it', async () => {
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} />);
     await fireEvent.press(await screen.findByRole('radio', { name: 'Wheelchair Accessibility' }));
+    await screen.findByTestId('run-result');
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.another }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Earthquake' }));
     expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toHaveAccessibilityValue({ text: 'Violent' });
   });

@@ -10,6 +10,9 @@ import { SessionProvider, useSession } from '../../state/session';
 import { Recommendations, recCopy } from '../RecommendationsScreen';
 import { Reports } from '../ReportsScreen';
 
+/** Either advice title (#190): Glimmer's ideas on Glimmer's advice, else What to fix first. */
+const ADVICE_TITLE = new RegExp(`^(${recCopy.title}|${recCopy.ruleTitle})\\.$`);
+
 jest.mock('../../components/simulate/LazyPlayer', () => ({ LazyPlayer: () => null }));
 
 /** Agent then Reports, sharing one store, like the tabs do. */
@@ -46,7 +49,7 @@ describe('Reports (mock API)', () => {
         <Harness />
       </SessionProvider>,
     );
-    await screen.findByText(recCopy.title);
+    await screen.findByRole('header', { name: ADVICE_TITLE });
     await fireEvent.press(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ }));
     await waitFor(() => expect(screen.queryByText(/Comparing|…/)).toBeNull());
     await fireEvent.press(screen.getByRole('button', { name: 'open reports' }));
@@ -102,7 +105,7 @@ describe('Mark as done (#119)', () => {
         <Harness />
       </SessionProvider>,
     );
-    await screen.findByText(recCopy.title);
+    await screen.findByRole('header', { name: ADVICE_TITLE });
     const card = within(screen.getByTestId('rec-rec_01'));
     const box = card.getByRole('checkbox', { name: 'Mark as done: Consider anchoring the bookshelf to the wall' });
     expect(box).not.toBeChecked();
