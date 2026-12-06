@@ -46,3 +46,15 @@ describe('IntensitySlider (#155)', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe('stop labels never break a word (#184 follow-up)', () => {
+  it('one-word stops stay on one line and may shrink; only Very strong wraps', async () => {
+    await render(<IntensitySlider value="moderate" onChange={() => {}} />);
+    for (const word of ['Moderate', 'Strong', 'Severe', 'Violent']) {
+      const t = screen.getByText(word);
+      expect(t.props.numberOfLines).toBe(1);
+      expect(t.props.adjustsFontSizeToFit).toBe(true);
+    }
+    expect(screen.getByText('Very strong').props.numberOfLines).toBe(2);
+  });
+});
