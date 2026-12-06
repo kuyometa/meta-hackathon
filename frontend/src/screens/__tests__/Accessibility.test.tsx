@@ -24,10 +24,10 @@ describe('Accessibility (beta, #178)', () => {
     childCheckTiming.stepMs = 0;
   });
 
-  it('Simulate: Accessibility · Beta, no inputs, Check room → findings worst first and the still room', async () => {
+  it('Simulate: Wheelchair Accessibility (no Beta), no inputs, Check room → findings worst first and the still room', async () => {
     const handed: { request: ModuleRunRequest; run: ModuleRunResult }[] = [];
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={(request, run) => handed.push({ request, run })} />);
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Accessibility · Beta' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Wheelchair Accessibility' }));
     expect(screen.queryByRole('adjustable')).toBeNull();
     expect(screen.getByText('Checks how a wheelchair user can move through this room.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.checkRoom }));
@@ -45,13 +45,14 @@ describe('Accessibility (beta, #178)', () => {
     expect(handed[0].run.moduleId).toBe('accessibility');
   });
 
-  it('the six steps are the issue\'s, in order', () => {
+  it('the seven steps are the issue\'s, in order', () => {
     expect(accessibilitySteps).toEqual([
       'Reading the confirmed furniture sizes',
       'Checking the door and the space in front of it',
       'Checking room to pull up to the desk and the bed',
       'Checking turning space',
       'Checking what is out of reach from a seat',
+      'Finding a wheelchair route from the door',
       'Marking what to fix',
     ]);
   });
@@ -73,6 +74,18 @@ describe('Accessibility (beta, #178)', () => {
     ]);
   });
 
+  it('draws the wheelchair routes: the bed clear, the desk blocked; both clear after the fixes', () => {
+    const base = stillWithFindings(accessibility.runs.baseline).routes!;
+    expect(base.map((r) => [r.id, r.status, r.widthM])).toEqual([
+      ['route_bed', 'clear', 0.9],
+      ['route_desk', 'blocked', 0.9],
+    ]);
+    expect(base[0].points[0]).toEqual([1.5, 1.25]);
+    expect(stillWithFindings(accessibility.runs.fixed).routes!.every((r) => r.status === 'clear')).toBe(true);
+    // Earthquake and Child Safety runs have no routes.
+    expect(stillWithFindings(demoV3.runs.baseline).routes).toBeUndefined();
+  });
+
   it('See what helps: rule-based advice with its note, no compares', async () => {
     const api = new MockSafeTwinApi();
     const compare = jest.spyOn(api, 'compare');
@@ -87,7 +100,7 @@ describe('Accessibility (beta, #178)', () => {
 
   it('Earthquake is unchanged next to it', async () => {
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} />);
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Accessibility · Beta' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Wheelchair Accessibility' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Earthquake' }));
     expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toHaveAccessibilityValue({ text: 'Violent' });
   });

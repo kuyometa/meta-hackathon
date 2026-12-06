@@ -335,6 +335,7 @@ export const accessibilitySteps = [
   'Checking room to pull up to the desk and the bed',
   'Checking turning space',
   'Checking what is out of reach from a seat',
+  'Finding a wheelchair route from the door',
   'Marking what to fix',
 ];
 

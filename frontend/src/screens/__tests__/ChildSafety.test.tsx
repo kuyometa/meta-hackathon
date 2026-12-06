@@ -27,7 +27,7 @@ describe('Child Safety (beta, #168)', () => {
   it('Simulate: pick Child Safety · Beta, no slider, the age, Check room → findings and the still room', async () => {
     const handed: { request: ModuleRunRequest; run: ModuleRunResult }[] = [];
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={(request, run) => handed.push({ request, run })} />);
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Child Safety · Beta' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Child Safety' }));
     expect(screen.queryByRole('adjustable', { name: 'Shake intensity' })).toBeNull();
     // The human asked to ask the age and not to say "rule checks, no simulation".
     expect(screen.queryByText(/no simulation|rule check/i)).toBeNull();
@@ -60,7 +60,7 @@ describe('Child Safety (beta, #168)', () => {
 
   it('switching back to Earthquake brings the slider and the shake back unchanged', async () => {
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} />);
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Child Safety · Beta' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Child Safety' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Earthquake' }));
     expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toHaveAccessibilityValue({ text: 'Violent' });
     expect(screen.getByRole('button', { name: simulateCopy.run })).toBeOnTheScreen();

@@ -144,6 +144,72 @@ let markers = [];
 // `note`: a low rule-check finding (#178), a quieter grey; Earthquake never sends it.
 const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00', note: '#8A8F98' };
 const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
+
+// --- wheelchair routes (#178) ---------------------------------------------------------
+// A flat road on the floor, ~0.9 m wide, slightly raised: green when clear; amber up to
+// where it stops plus a short red end mark when blocked. Calm: matte, no glow.
+const ROUTE_COLOR = { clear: '#5E8C61', blocked: '#B26A00', end: '#B3261E' };
+const ROUTE_Y = 0.02;
+const ROUTE_T = 0.01;
+let routeGroup = null;
+
+function clearRoutes() {
+  if (!routeGroup) return;
+  roomGroup.remove(routeGroup);
+  disposeTree(routeGroup);
+  routeGroup = null;
+}
+
+function setRoutes(list) {
+  clearRoutes();
+  if (!list || !list.length) return;
+  routeGroup = new THREE.Group();
+  routeGroup.name = 'routes';
+  for (const route of list) {
+    const pts = (route.points || []).filter((p) => Array.isArray(p) && p.length >= 2);
+    if (pts.length < 2) continue;
+    const w = route.widthM || 0.9;
+    const blocked = route.status === 'blocked';
+    const material = new THREE.MeshStandardMaterial({
+      color: blocked ? ROUTE_COLOR.blocked : ROUTE_COLOR.clear,
+      roughness: 0.95,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const [x0, z0] = pts[i];
+      const [x1, z1] = pts[i + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 1e-3) continue;
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(len, ROUTE_T, w), material);
+      seg.position.set((x0 + x1) / 2, ROUTE_Y, (z0 + z1) / 2);
+      seg.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+      seg.receiveShadow = true;
+      routeGroup.add(seg);
+    }
+    // Round joints so the road bends smoothly.
+    for (let i = 1; i < pts.length - 1; i += 1) {
+      const joint = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, ROUTE_T, 32), material);
+      joint.position.set(pts[i][0], ROUTE_Y, pts[i][1]);
+      joint.receiveShadow = true;
+      routeGroup.add(joint);
+    }
+    if (blocked) {
+      // A short red bar across the road where it stops.
+      const [xa, za] = pts[pts.length - 2];
+      const [xb, zb] = pts[pts.length - 1];
+      const end = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, ROUTE_T * 2, w),
+        new THREE.MeshStandardMaterial({ color: ROUTE_COLOR.end, roughness: 0.9 }),
+      );
+      end.position.set(xb, ROUTE_Y + ROUTE_T / 2, zb);
+      end.rotation.y = -Math.atan2(zb - za, xb - xa);
+      routeGroup.add(end);
+    }
+  }
+  roomGroup.add(routeGroup);
+  shadowsDirty = true;
+}
 const markerBox = new THREE.Box3();
 /** Doors drawn as outlines: green while clear, red once a fallen object blocks them. */
 let doors = [];
@@ -409,6 +475,7 @@ function loadRoom(msg) {
   objects = new Map();
   tracks = new Map();
   markers = [];
+  routeGroup = null;
   shellNow = msg.room.shell ?? null;
   applyPalette();
   floorPositions = null;
@@ -613,6 +680,7 @@ function setPoses(set) {
     set.tracks.map((tr) => [tr.objectId, { positions: tr.positions, quaternions: tr.quaternions }]),
   );
   setMarkers(set.markers);
+  setRoutes(set.routes);
   rawMarkers = set.markers || [];
   warmUp();
   const unknown = set.tracks.filter((tr) => !objects.has(tr.objectId)).map((tr) => tr.objectId);

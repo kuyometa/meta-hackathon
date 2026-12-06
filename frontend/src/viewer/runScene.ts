@@ -4,7 +4,7 @@
 import type { SafeTwinApi } from '../api/SafeTwinApi';
 import type { ModuleRunResult } from '../api/types';
 import { viewerPosesFromDocument, viewerRoomFromAssets } from './fromContracts';
-import type { ViewerObject, ViewerPoses, ViewerRoom } from './messages';
+import type { ViewerObject, ViewerPoses, ViewerRoom, ViewerRoute } from './messages';
 import { spikeGround } from './syntheticPoses';
 
 export interface RunScene {
@@ -35,11 +35,19 @@ export function stillWithFindings(run: ModuleRunResult): ViewerPoses {
   const marked = run.findings
     .filter((f) => f.severity in rank)
     .sort((a, b) => rank[a.severity] - rank[b.severity]);
+  // Wheelchair routes (#178): `routes` in the run result (contracts #179).
+  const routes = ((run as unknown as { routes?: ViewerRoute[] }).routes ?? []).map((r) => ({
+    id: r.id,
+    status: r.status,
+    widthM: r.widthM,
+    points: r.points,
+  }));
   return {
     fps: 60,
     durationSec: FINDING_STEP_SEC * (marked.length + 1),
     floor: [0, 0, 0],
     tracks: [],
+    ...(routes.length ? { routes } : {}),
     markers: marked.map((f, i) => ({
       objectId: f.objectId,
       timeSec: FINDING_STEP_SEC * (i + 1),
