@@ -12,7 +12,8 @@ childCheckTiming.stepMs = 0;
 ideasTiming.thinkMs = 0;
 
 /** The shake plays to its end (#203). */
-const endPlayback = () => fireEvent.press(screen.getByRole('button', { name: 'End playback' }));
+/** Ends the (mocked) playback once the check has finished and the player is shown. */
+const endPlayback = async () => fireEvent.press(await screen.findByRole('button', { name: 'End playback' }));
 
 // The 3D replay is a WebView; here it is a marker that shows which run it would play.
 jest.mock('../../components/simulate/LazyPlayer', () => {
