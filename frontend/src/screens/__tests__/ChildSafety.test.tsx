@@ -5,7 +5,7 @@ import { childSafety, childSafetyRequest } from '../../api/childSafety';
 import { demoV3 } from '../../api/demoV3';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
-import { simulateCopy } from '../../components/simulate/SimulateFlow';
+import { childCheckTiming, childSteps, simulateCopy } from '../../components/simulate/SimulateFlow';
 import { stillWithFindings } from '../../viewer/runScene';
 import { Recommendations } from '../RecommendationsScreen';
 import { Simulate } from '../SimulateScreen';
@@ -20,22 +20,41 @@ jest.mock('../../components/simulate/LazyPlayer', () => {
 });
 
 describe('Child Safety (beta, #168)', () => {
-  it('Simulate: pick Child Safety · Beta, no slider, Check room → findings and the still room', async () => {
+  beforeAll(() => {
+    childCheckTiming.stepMs = 0;
+  });
+
+  it('Simulate: pick Child Safety · Beta, no slider, the age, Check room → findings and the still room', async () => {
     const handed: { request: ModuleRunRequest; run: ModuleRunResult }[] = [];
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={(request, run) => handed.push({ request, run })} />);
     await fireEvent.press(await screen.findByRole('radio', { name: 'Child Safety · Beta' }));
     expect(screen.queryByRole('adjustable', { name: 'Shake intensity' })).toBeNull();
-    expect(screen.getByText('Checks the room for a 3-year-old. Rule checks, no simulation.')).toBeOnTheScreen();
+    // The human asked to ask the age and not to say "rule checks, no simulation".
+    expect(screen.queryByText(/no simulation|rule check/i)).toBeNull();
+    expect(screen.getByRole('adjustable', { name: 'Child age' })).toHaveAccessibilityValue({ text: '3 years' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
+    expect(screen.getByRole('adjustable', { name: 'Child age' })).toHaveAccessibilityValue({ text: '5 years' });
+    expect(screen.getByText('Checks what a young child could pull over, reach or climb in this room.')).toBeOnTheScreen();
+    // Ages 1 to 6: plus stops at 6, minus at 1.
+    await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
+    expect(screen.getByRole('adjustable', { name: 'Child age' })).toHaveAccessibilityValue({ text: '6 years' });
+    expect(screen.getByRole('button', { name: 'Older' })).toBeDisabled();
+    for (let i = 0; i < 6; i += 1) await fireEvent.press(screen.getByRole('button', { name: 'Younger' }));
+    expect(screen.getByRole('adjustable', { name: 'Child age' })).toHaveAccessibilityValue({ text: '1 year' });
+    for (let i = 0; i < 4; i += 1) await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.checkRoom }));
     const result = within(await screen.findByTestId('run-result'));
     expect(result.getByTestId('player')).toHaveTextContent(/:run_child_safety_18a4df07d921$/);
     const findings = within(result.getByTestId('child-findings'));
+    expect(findings.getByText('What to fix for a 5-year-old')).toBeOnTheScreen();
     for (const name of ['Bookshelf', 'Skateboard', 'Wooden chair', 'Armchair']) expect(findings.getByText(name)).toBeOnTheScreen();
     expect(findings.getByText(/1\.74 m tall and not anchored/)).toBeOnTheScreen();
     expect(findings.getAllByText('Medium')).toHaveLength(3);
     expect(screen.queryByText(/—|–|Cached|Demo/)).toBeNull();
     await fireEvent.press(result.getByRole('button', { name: simulateCopy.seeWhatHelps }));
-    expect(handed[0].request).toEqual(childSafety.requests.baseline);
+    expect(handed[0].request).toEqual({ ...childSafety.requests.baseline, profile: { childAgeYears: 5 } });
     expect(handed[0].run.moduleId).toBe('child_safety');
   });
 
@@ -50,19 +69,29 @@ describe('Child Safety (beta, #168)', () => {
   it('the request equals the recorded one; the Mock serves the room as is and with every fix', async () => {
     const api = new MockSafeTwinApi();
     expect(childSafetyRequest(demoV3.sessionId)).toEqual(childSafety.requests.baseline);
+    expect(childSafetyRequest(demoV3.sessionId, [], 7).profile).toEqual({ childAgeYears: 7 });
+    expect((await api.runModule('child_safety', childSafetyRequest(demoV3.sessionId, [], 7))).findings).toHaveLength(4);
     expect((await api.runModule('child_safety', childSafety.requests.baseline)).findings).toHaveLength(4);
     expect((await api.runModule('child_safety', childSafety.requests.fixed)).findings).toHaveLength(0);
   });
 
-  it('the still room marks the four findings, high red and medium amber, from the start', () => {
+  it('the still room marks the four findings one after another, the red one first', () => {
     const poses = stillWithFindings(childSafety.runs.baseline);
     expect(poses.tracks).toEqual([]);
     expect(poses.markers).toEqual([
-      expect.objectContaining({ objectId: 'obj_01', severity: 'high', timeSec: 0 }),
-      expect.objectContaining({ objectId: 'obj_10', severity: 'medium', timeSec: 0 }),
-      expect.objectContaining({ objectId: 'obj_04', severity: 'medium', timeSec: 0 }),
-      expect.objectContaining({ objectId: 'obj_05', severity: 'medium', timeSec: 0 }),
+      expect.objectContaining({ objectId: 'obj_01', severity: 'high', timeSec: 0.6 }),
+      expect.objectContaining({ objectId: 'obj_10', severity: 'medium', timeSec: 1.2 }),
+      expect.objectContaining({ objectId: 'obj_04', severity: 'medium', timeSec: expect.closeTo(1.8) }),
+      expect.objectContaining({ objectId: 'obj_05', severity: 'medium', timeSec: 2.4 }),
     ]);
+    expect(poses.durationSec).toBeCloseTo(3);
+  });
+
+  it('the check steps name the age, in words, without saying it is a simulation', () => {
+    expect(childSteps(3)[0]).toBe('Reading the confirmed furniture sizes');
+    expect(childSteps(3)).toContain('Checking what a 3-year-old could pull over');
+    expect(childSteps(0)).toContain('Checking what a baby under 1 could pull over');
+    expect(childSteps(3).join(' ')).not.toMatch(/simulat|—|–|\d\.\d/i);
   });
 
   it('See what helps: rule-based advice with its note, no earthquake fixes or compares', async () => {

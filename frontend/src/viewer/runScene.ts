@@ -23,16 +23,26 @@ export function roomShakeOnly(): ViewerPoses {
   return { fps: 60, durationSec: (frames - 1) / 60, ground: spikeGround, tracks: [] };
 }
 
-/** A still room with one marker per finding, shown from the start (#168). */
+/** Seconds between two findings' markers appearing in the still room (#168). */
+export const FINDING_STEP_SEC = 0.6;
+
+/** A still room whose findings are marked one after another, worst first (#168). */
 export function stillWithFindings(run: ModuleRunResult): ViewerPoses {
+  const rank: Record<string, number> = { high: 0, medium: 1 };
+  const marked = run.findings
+    .filter((f) => f.severity === 'high' || f.severity === 'medium')
+    .sort((a, b) => rank[a.severity] - rank[b.severity]);
   return {
     fps: 60,
-    durationSec: 0.1,
+    durationSec: FINDING_STEP_SEC * (marked.length + 1),
     floor: [0, 0, 0],
     tracks: [],
-    markers: run.findings
-      .filter((f) => f.severity === 'high' || f.severity === 'medium')
-      .map((f) => ({ objectId: f.objectId, timeSec: 0, severity: f.severity as 'high' | 'medium', event: f.rule })),
+    markers: marked.map((f, i) => ({
+      objectId: f.objectId,
+      timeSec: FINDING_STEP_SEC * (i + 1),
+      severity: f.severity as 'high' | 'medium',
+      event: f.rule,
+    })),
   };
 }
 

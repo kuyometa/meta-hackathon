@@ -12,7 +12,7 @@ import { buildRunScene, expectedMeshes, MESH_WAIT_MS, type RunScene } from '../.
 export const playerCopy = {
   engine: 'Motion from the physics engine. Red and amber dots mark hazards.',
   shakeOnly: 'This run has no recorded motion: the room shakes, objects stay put.',
-  still: 'Rule checks on the room, nothing moves. Red and amber dots mark what to fix.',
+  still: 'Red and amber dots mark what to fix.',
 };
 
 /**

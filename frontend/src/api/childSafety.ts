@@ -10,10 +10,17 @@ import type { Intervention, ModuleRunRequest, ModuleRunResult, SafetyAnalysis } 
 
 export const CHILD_SAFETY = 'child_safety';
 export const CHILD_AGE_YEARS = 3;
+/** The ages the app offers: 1 to 6 (the leader, #174), within modules.json's 0 to 12. */
+export const CHILD_AGE_MIN = 1;
+export const CHILD_AGE_MAX = 6;
 
 /** The request for a room check: no scenario, a 3-year-old. */
-export function childSafetyRequest(sessionId: string, interventions: Intervention[] = []): ModuleRunRequest {
-  return { apiVersion: 'v1', sessionId, profile: { childAgeYears: CHILD_AGE_YEARS }, interventions };
+export function childSafetyRequest(
+  sessionId: string,
+  interventions: Intervention[] = [],
+  childAgeYears: number = CHILD_AGE_YEARS,
+): ModuleRunRequest {
+  return { apiVersion: 'v1', sessionId, profile: { childAgeYears }, interventions };
 }
 
 export const childSafety = {
