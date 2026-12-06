@@ -144,7 +144,7 @@ Official checkpoints are fixed; the rest are internal targets.
 | First 6 hours | On the phone: demo room with SAM 3D meshes → one MuJoCo earthquake run played back → results | Stop adding features; finish the chain |
 | **Dec 5 11:00–12:00 Checkpoint #1** | Photo → SAM 3.1 → SAM 3D → MuJoCo → phone, end to end on at least the demo room; issues list | Prepare 3 concrete questions for mentoring |
 | **Dec 5 14:30–18:00 Mentoring** | Technical, A2 fit, business model and pitch feedback | Pick only high-impact fixes |
-| **Dec 5 20:00–21:00 Checkpoint #2** | Glimmer attributes + agent tools live (else labelled fallback); verifier badges; fix + before/after; Child Safety if ready | **Scope lock**: no new modules |
+| **Dec 5 20:00–21:00 Checkpoint #2** | Glimmer attributes + agent tools live (else labelled fallback); verifier badges; fix + before/after; Child Safety if ready | Scope lock lifted by the human (Dec 6): Child Safety and a minimal Accessibility module may be added, see [module-inputs.md](module-inputs.md); earthquake must not regress |
 | **Dec 6 10:00–13:00 Final Checkpoint** | Freeze, every demo run cached, public repo, README + license, deck, stable build on the demo phone | After 13:00 only rehearsal and critical fixes |
 | Dec 6 13:00–14:00 Rehearsal | Single speaker, 5-min pitch with live phone demo, Q&A prep | Mirroring, battery, backup video check |
 
