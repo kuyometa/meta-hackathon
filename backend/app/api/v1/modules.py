@@ -28,9 +28,20 @@ def require_available_module(module_id: str) -> dict[str, Any]:
     module = next((m for m in module_summaries() if m["id"] == module_id), None)
     if module is None:
         raise ApiError(404, "NOT_FOUND", "This module does not exist.")
-    if module.get("status") != "available":
+    if module.get("status") not in RUNNABLE:
         raise ApiError(422, "UNPROCESSABLE", "This module is coming soon.")
     return module
+
+
+# "beta" modules (Child Safety, #167) run like available ones; the app labels them.
+RUNNABLE = ("available", "beta")
+
+
+def run_engine(module_id: str, request: Request) -> str | None:
+    """SAFETWIN_ENGINE switches the earthquake engine only; any other module runs its own
+    default engine (Child Safety: ``static_rules``), so its key and result never change
+    with the earthquake switch."""
+    return request.app.state.settings.safetwin_engine if module_id == "earthquake" else None
 
 
 @router.get("/modules", operation_id="listModules")
@@ -52,7 +63,7 @@ async def run_module(
 ) -> dict[str, Any]:
     twin = _twin_for_run(module_id, body, store)
     payload = body.model_dump(mode="json", exclude_none=True)
-    engine = request.app.state.settings.safetwin_engine
+    engine = run_engine(module_id, request)
     # MuJoCo runs take seconds: keep them off the event loop.
     result = await run_in_threadpool(
         runs.run, request.app.state.run_cache, module_id, twin, payload, engine,
@@ -70,7 +81,7 @@ async def compare_runs(
     twin = _twin_for_run(module_id, body, store)
     payload = body.model_dump(mode="json", exclude_none=True)
     names = {o["id"]: o.get("displayName") or o.get("label") or o["id"] for o in twin["objects"]}
-    engine = request.app.state.settings.safetwin_engine
+    engine = run_engine(module_id, request)
     result = await run_in_threadpool(
         runs.compare, request.app.state.run_cache, module_id, twin, payload, names,
         engine, _extras(request, twin, engine), request.app.state.poses,

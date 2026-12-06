@@ -29,6 +29,14 @@ SCANNED_ROOM = f"{DEMO_ROOM}/room-session"
 SCANNED_GLB_DIR = DEMO_ROOM_DIR / "glb"
 
 
+def child_safety_runs() -> list[tuple[str, str]]:
+    """The demo room's Child Safety (request, run) fixtures (#165), if present."""
+    names = ("baseline", "fixed")
+    pairs = [(f"{DEMO_ROOM}/child_safety.run-request.{n}", f"{DEMO_ROOM}/child_safety.run.{n}")
+             for n in names]  # fmt: skip
+    return [p for p in pairs if (FIXTURES_DIR / f"{p[1]}.json").is_file()]
+
+
 def demo_runs() -> list[tuple[str, str]]:
     """The demo room's pre-computed physics_mujoco runs, as (request, result) fixture names:
     every level in ``levels.json`` (baseline, anchor-bookshelf, fixed). Empty without it."""

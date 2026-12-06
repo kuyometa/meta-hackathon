@@ -24,6 +24,7 @@ from app.contracts import (
     DEMO_ROOM_DIR,
     DEMO_SESSION_ID,
     SCANNED_ROOM,
+    child_safety_runs,
     demo_runs,
     fixture,
     scanned_glbs,
@@ -149,6 +150,12 @@ def _seed_scanned_runs(cache: RunCache) -> None:
         return
     for request, result in pairs:
         runs.seed(cache, "earthquake", twin, request, result, [result["engine"]])
+    # Child Safety (beta, #167): static_rules results, keyed like a live run of a module
+    # that runs its default engine (engine None). The API drops null fields from the
+    # request (scenario: null), so the key does too.
+    for req, res in child_safety_runs():
+        request = {k: v for k, v in fixture(req).items() if v is not None}
+        runs.seed(cache, "child_safety", twin, request, fixture(res), [None])
 
 
 def _fal_factory(settings: Settings) -> FalFactory:
