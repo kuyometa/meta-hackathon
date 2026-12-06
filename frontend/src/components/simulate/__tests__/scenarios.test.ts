@@ -58,9 +58,12 @@ describe('scenarios', () => {
     }
   });
 
-  it('puts available modules first', () => {
+  it('leads with Earthquake, Child Safety, Accessibility (beta or not), then coming soon (#202)', () => {
     const sorted = sortModules([...fixtures.modules.modules].reverse());
-    expect(sorted[0].id).toBe('earthquake');
+    expect(sorted.slice(0, 3).map((m) => m.id)).toEqual(['earthquake', 'child_safety', 'accessibility']);
+    const beta = fixtures.modules.modules.map((m) => (m.id === 'accessibility' ? { ...m, status: 'beta' as const } : m));
+    expect(sortModules(beta).slice(0, 3).map((m) => m.id)).toEqual(['earthquake', 'child_safety', 'accessibility']);
+    expect(sorted.slice(3).every((m) => m.status === 'coming_soon')).toBe(true);
   });
 
   it('mock: the demo room plays its recorded Violent run', async () => {

@@ -13,15 +13,23 @@ jest.mock('../components/scan/photoPicker', () => ({
 describe('App shell (#188)', () => {
   beforeEach(() => jest.mocked(pickPhoto).mockClear());
 
-  it('Home has only the mascot, the headline and one choice', async () => {
+  it('Home has the mascot, the headline and three choices (#202)', async () => {
     await render(<App />);
 
     expect(await screen.findByRole('header', { name: `${homeCopy.headline}.` })).toBeOnTheScreen();
     expect(screen.getByRole('image', { name: 'SafeTwin mascot' })).toBeOnTheScreen();
-    const buttons = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel ?? '');
     expect(screen.getByRole('button', { name: homeCopy.scanCta })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: homeCopy.uploadCta })).toBeOnTheScreen();
-    expect(buttons.filter((n: string) => /demo/i.test(n))).toEqual([]);
+    expect(screen.getByRole('button', { name: homeCopy.demoCta })).toBeOnTheScreen();
+  });
+
+  it('Use the demo room opens the bedroom at once: its photo first, no room choice, no picker (#202)', async () => {
+    await render(<App />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: homeCopy.demoCta }));
+    expect(await screen.findByTestId('processing-photo')).toBeOnTheScreen();
+    expect(screen.queryByTestId('room-choice')).toBeNull();
+    expect(pickPhoto).not.toHaveBeenCalled();
   });
 
   it('the tab bar keeps only Home and Reports (a linear flow)', async () => {

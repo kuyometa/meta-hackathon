@@ -1,5 +1,5 @@
-// Home (#188): one thing only. The mascot with its greeting, a big headline, and one choice:
-// scan a room with the camera or upload a photo. The demo room stays on the Scan screen.
+// Home (#188, #202): the mascot with its greeting, a big headline, and three choices: scan
+// a room with the camera, upload a photo, or use the demo room (the bedroom, photo first).
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,11 +16,13 @@ export const homeCopy = {
   headline: 'Check your room',
   scanCta: 'Scan a room',
   uploadCta: 'Upload a photo',
+  /** The one place "demo" stays (#202): the human's own label for the bedroom. */
+  demoCta: 'Use the demo room',
 } as const;
 
 export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
   const { colors } = useTheme();
-  const go = (source: 'camera' | 'library') => navigation.navigate('Scan', { source, at: Date.now() });
+  const go = (source: 'camera' | 'library' | 'demo') => navigation.navigate('Scan', { source, at: Date.now() });
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -57,6 +59,13 @@ export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
           >
             <Text style={[typography.headline, { color: colors.text }]}>{homeCopy.uploadCta}</Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => go('demo')}
+            style={({ pressed }) => [styles.link, { opacity: stateOpacity(pressed) }]}
+          >
+            <Text style={[typography.headline, { color: colors.primary }]}>{homeCopy.demoCta}</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -77,4 +86,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   secondary: { borderWidth: 2 },
+  link: { minHeight: minTouchTarget, alignItems: 'center', justifyContent: 'center' },
 });
