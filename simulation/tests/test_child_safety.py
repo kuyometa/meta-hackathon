@@ -81,10 +81,8 @@ def test_reproduces_the_contract_fixture(registry, request_name, result_name):
     expected = load(DEMO / result_name)
     result = run(load(DEMO / request_name))
     assert errors(registry, "module-run-result.schema.json", result) == []
-    ignore = {"runId", "source"}  # the engine's own id; fixtures are served as cached runs
-    assert {k: v for k, v in result.items() if k not in ignore} == {
-        k: v for k, v in expected.items() if k not in ignore
-    }
+    # identical except ``source``: fixtures are served as stored runs (cached_run)
+    assert {**result, "source": "cached_run"} == expected
     assert result["source"] == "engine"
 
 
