@@ -47,7 +47,12 @@ async def analyze_run(body: AgentAnalyzeRequest, store: Store, request: Request)
     if run["source"] == "deterministic_demo" and run["runId"] == demo["runId"]:
         return demo
 
-    if state.glimmer is not None and state.settings.glimmer_live:
+    # Glimmer answers earthquake runs only; other modules get the rule fallback (#167).
+    if (
+        state.glimmer is not None
+        and state.settings.glimmer_live
+        and run["moduleId"] == "earthquake"
+    ):
         try:
             return await run_in_threadpool(
                 glimmer_analysis, state.glimmer, twin, run,

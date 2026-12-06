@@ -64,7 +64,78 @@ def _uncertainty(name: str, check: dict[str, Any] | None) -> str:
     return text
 
 
+# Child Safety (#167): one recommendation per rule, built from the run's findings.
+_FINDING_ADVICE = {
+    "tall_furniture_unanchored": (
+        "anchor", "Consider anchoring the {names} to the wall",
+        "It is tall and not anchored, so a child pulling on it or climbing it can tip it.",
+    ),
+    "object_on_tall_furniture": (
+        "move_object", "Move the {names} down to a low, stable place",
+        "It sits on top of tall furniture and can fall if a child pulls on it.",
+    ),
+    "climbable_near_window": (
+        "move_object", "Move the {names} away from the window",
+        "A child can climb on {pronoun} to reach the window.",
+    ),
+}  # fmt: skip
+_MOVE_UNCERTAINTY = (
+    "Positions come from the photo and are estimates; the window position is taken from "
+    "the curtain."
+)
+
+
+def _plain(text: str) -> str:
+    """No em dashes in texts the user reads (#167)."""
+    return text.replace(" — ", ": ").replace("—", ", ")
+
+
+def _and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', the '.join(items[:-1])} and the {items[-1]}"
+
+
+def _finding_part(
+    run: dict[str, Any], name: Any, source_ids: list[str]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Observations and recommendations from rule findings (no simulation)."""
+    observations = [
+        {
+            "objectId": f["objectId"],
+            "text": _plain(f.get("detail") or f"The {name(f['objectId'])} needs a check."),
+            "basis": "rule_finding",
+            "confidence": "medium",
+        }
+        for f in run.get("findings", [])
+    ]
+    by_rule: dict[str, list[dict[str, Any]]] = {}
+    for f in run.get("findings", []):
+        if f["rule"] in _FINDING_ADVICE:
+            by_rule.setdefault(f["rule"], []).append(f)
+    candidates = []
+    for order, (rule, (action, title, why)) in enumerate(_FINDING_ADVICE.items()):
+        found = by_rule.get(rule)
+        if not found:
+            continue
+        objects = [name(f["objectId"]) for f in found]
+        priority = min((f["severity"] for f in found), key=_RANK.__getitem__)
+        uncertainty = _uncertainty(objects[0], None) if action == "anchor" else _MOVE_UNCERTAINTY
+        rec = {
+            "title": title.format(names=_and(objects)),
+            "why": why.format(pronoun="them" if len(objects) > 1 else "it"),
+            "actionType": action,
+            "targetObjectId": found[0]["objectId"],
+            "priority": priority,
+            "uncertainty": uncertainty,
+            "sourceRefs": source_ids[:1],
+        }
+        candidates.append((_RANK[priority], order, rec))
+    candidates.sort(key=lambda c: (c[0], c[1]))
+    return observations, [rec for _, _, rec in candidates]
+
+
 def analyze(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
+    if run["moduleId"] != "earthquake":
+        return _analyze_findings(twin, run)
     started = time.perf_counter()
     names = _names(twin)
     library = source_library()
@@ -150,6 +221,44 @@ def analyze(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
         "sources": [library[s] for s in used],
         "followUpQuestion": None,
         "disclaimer": _module_disclaimer(run["moduleId"]),
+        "modelRun": {
+            "provider": "rule-fallback",
+            "status": "ok",
+            "latencyMs": int((time.perf_counter() - started) * 1000),
+        },
+    }
+
+
+def _analyze_findings(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
+    """A rule-check module (Child Safety, #167): advice from its findings, labelled
+    ``rule_fallback``. Nothing was simulated, so nothing is said to have happened."""
+    started = time.perf_counter()
+    names = _names(twin)
+    library = source_library()
+
+    def name(object_id: str) -> str:
+        return names.get(object_id, object_id).lower()
+
+    observations, recs = _finding_part(run, name, sorted(library))
+    recommendations = [
+        {"id": f"rec_{i:02d}", **rec} for i, rec in enumerate(recs[:MAX_RECOMMENDATIONS], start=1)
+    ]
+    if recommendations:
+        headline = recommendations[0]["title"].replace("Consider anchoring", "Anchor")
+    else:
+        headline = "No child safety findings in this room check"
+    used = sorted({ref for rec in recommendations for ref in rec["sourceRefs"]})
+    return {
+        "apiVersion": API_VERSION,
+        "moduleId": run["moduleId"],
+        "runId": run["runId"],
+        "source": "rule_fallback",
+        "headline": headline,
+        "observations": observations,
+        "recommendations": recommendations,
+        "sources": [library[s] for s in used],
+        "followUpQuestion": None,
+        "disclaimer": _plain(_module_disclaimer(run["moduleId"])),
         "modelRun": {
             "provider": "rule-fallback",
             "status": "ok",
