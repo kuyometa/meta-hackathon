@@ -29,6 +29,52 @@
       "detail": "The bookshelf is 1.74 m tall; shelves above about 1.2 m are out of reach from a wheelchair."
     }
   ],
+  "routes": [
+    {
+      "id": "route_bed",
+      "fromId": "door_01",
+      "toId": "obj_02",
+      "status": "clear",
+      "widthM": 0.9,
+      "points": [
+        [
+          1.5,
+          1.25
+        ],
+        [
+          0.0,
+          0.85
+        ],
+        [
+          -0.38,
+          -0.135
+        ]
+      ],
+      "blockedBy": null
+    },
+    {
+      "id": "route_desk",
+      "fromId": "door_01",
+      "toId": "obj_03",
+      "status": "blocked",
+      "widthM": 0.9,
+      "points": [
+        [
+          1.5,
+          1.25
+        ],
+        [
+          0.4,
+          0.75
+        ],
+        [
+          0.3,
+          0.35
+        ]
+      ],
+      "blockedBy": "obj_06"
+    }
+  ],
   "verification": [],
   "playback": {
     "keyframesUrl": null,

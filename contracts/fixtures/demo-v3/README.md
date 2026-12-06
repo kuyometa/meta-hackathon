@@ -147,3 +147,5 @@ from `position`, `dimensionsM` and yaw (0, ±π/2, π).
 
 The fixed run moves the office chair and the desk away and keeps only the bookshelf's reach
 finding (low). Floor coverings (the rug) and wall items (the curtain) are not obstacles.
+
+**Routes** (`routes`, optional in `module-run-result`): the wheelchair route from the door to each target's free approach slot, 0.9 m wide, as `[x, z]` floor points. `clear`, or `blocked` with `blockedBy` and the points ending where it stops. Baseline: the bed is clear and the desk is blocked by the office chair. Fixed: both clear. The engine (#176) computes the points; the fixture carries its output.
