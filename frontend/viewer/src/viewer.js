@@ -159,8 +159,8 @@ const ROUTE_LAYERS = [
   { color: '#5E8C61', width: 0.5, y: 0.026 },
 ];
 const ROUTE_END = { color: '#B3261E', depth: 0.08, y: 0.036 };
-// A blocked route is a narrow orange branch from where it leaves the clear road (#178).
-const ROUTE_BRANCH = { color: '#D9822B', width: 0.15, y: 0.032, barWidth: 0.35 };
+// A blocked route is only a red stop bar at its end (#178).
+const ROUTE_BRANCH = { barWidth: 0.35 };
 
 const ROUTE_T = 0.004;
 let routeGroup = null;
@@ -212,21 +212,12 @@ function setRoutes(list) {
       for (const [x, z] of pts) routeGroup.add(flatDisc(layer.width / 2, x, layer.y, z, layer.material));
     }
   }
-  // Blocked routes: only the branch after they leave the clear road, as a narrow orange
-  // strip on top of it, with the red stop bar at its own end, so the two never merge.
-  const branchMaterial = new THREE.MeshStandardMaterial({ color: ROUTE_BRANCH.color, roughness: 0.95 });
+  // Blocked routes: no road of their own (no orange inside the green, the human, #178),
+  // only the red stop bar across their end, next to what blocks them.
   for (const route of list.filter((r) => r.status === 'blocked')) {
     const all = floorPoints(route);
     if (all.length < 2) continue;
     const pts = all.slice(branchStart(all, clear));
-    for (let i = 0; i < pts.length - 1; i += 1) {
-      const [x0, z0] = pts[i];
-      const [x1, z1] = pts[i + 1];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      if (len < 1e-3) continue;
-      routeGroup.add(flatBox(len, ROUTE_BRANCH.width, (x0 + x1) / 2, ROUTE_BRANCH.y, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0), branchMaterial));
-    }
-    for (let i = 0; i < pts.length - 1; i += 1) routeGroup.add(flatDisc(ROUTE_BRANCH.width / 2, pts[i][0], ROUTE_BRANCH.y, pts[i][1], branchMaterial));
     const [xa, za] = pts[pts.length - 2];
     const [xb, zb] = pts[pts.length - 1];
     routeGroup.add(flatBox(ROUTE_END.depth, ROUTE_BRANCH.barWidth, xb, ROUTE_END.y, zb, -Math.atan2(zb - za, xb - xa), endMaterial));
