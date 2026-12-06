@@ -1,0 +1,78 @@
+{
+  "apiVersion": "v1",
+  "sessionId": "sess_f1fce8c3bd0316f7",
+  "profile": {},
+  "scenario": {
+    "id": "shake_training_mmi7_v1",
+    "label": "Very strong training shake",
+    "durationSec": 5,
+    "groundMotion": {
+      "type": "synthetic_sine",
+      "amplitudeM": 0.1104,
+      "frequencyHz": 0.75,
+      "seed": 42
+    },
+    "motion": {
+      "type": "synthetic_floor",
+      "peakFloorAccelG": 0.25,
+      "frequencyHz": 0.75,
+      "azimuthDeg": 40,
+      "seed": 42,
+      "record": null
+    }
+  },
+  "interventions": [
+    {
+      "type": "anchor_assumed",
+      "objectId": "obj_03"
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_06",
+      "params": {
+        "position": [
+          -2.0,
+          0.0,
+          1.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_07",
+      "params": {
+        "position": [
+          2.1,
+          0.0,
+          -0.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_08",
+      "params": {
+        "position": [
+          2.1,
+          0.0,
+          -1.4
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ]
+}

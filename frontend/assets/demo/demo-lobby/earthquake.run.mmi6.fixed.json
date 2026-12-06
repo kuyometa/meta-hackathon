@@ -1,0 +1,125 @@
+{
+  "runId": "run_earthquake_mj_69a9596e9d1a",
+  "moduleId": "earthquake",
+  "engine": "physics_mujoco",
+  "source": "engine",
+  "scenario": {
+    "id": "shake_training_mmi6_v1",
+    "seed": 42
+  },
+  "interventions": [
+    {
+      "type": "anchor_assumed",
+      "objectId": "obj_03"
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_06",
+      "params": {
+        "position": [
+          -2.0,
+          0.0,
+          1.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_07",
+      "params": {
+        "position": [
+          2.1,
+          0.0,
+          -0.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_08",
+      "params": {
+        "position": [
+          2.1,
+          0.0,
+          -1.4
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "objectId": "obj_05",
+      "event": "wobble",
+      "timeSec": 0.016,
+      "severity": "low",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_05",
+      "event": "collide",
+      "timeSec": 4.804,
+      "severity": "low",
+      "evidence": "engine_observed",
+      "targetId": "obj_03"
+    }
+  ],
+  "findings": [],
+  "verification": [
+    {
+      "objectId": "obj_03",
+      "engine": "no_tip",
+      "analytic": "no_tip",
+      "massSensitivity": "stable",
+      "status": "agree",
+      "note": "Anchoring assumed: treated as fixed to the wall."
+    },
+    {
+      "objectId": "obj_04",
+      "engine": "no_tip",
+      "analytic": "no_tip",
+      "massSensitivity": "stable",
+      "status": "agree"
+    },
+    {
+      "objectId": "obj_05",
+      "engine": "no_tip",
+      "analytic": "no_tip",
+      "massSensitivity": "stable",
+      "status": "agree"
+    }
+  ],
+  "playback": {
+    "keyframesUrl": "runs/run_earthquake_mj_69a9596e9d1a.poses.json",
+    "format": "poses.v2",
+    "fps": 60,
+    "meshesUrl": "rooms/sess_f1fce8c3bd0316f7/assets"
+  },
+  "summary": {
+    "eventCount": 2,
+    "findingCount": 0,
+    "blockedRoutes": [],
+    "limitations": [
+      "Rigid bodies; masses and contents are estimates confirmed by the user.",
+      "Synthetic floor-acceleration training shake; not an earthquake magnitude and not a prediction.",
+      "Walls and floor are idealized; the building's own response is not modelled.",
+      "Unknown anchoring is treated as not anchored.",
+      "Verifier: analytic rigid rocking block (Housner 1963), uniform mass, no sliding, rocking checked separately about the width and depth base edges.",
+      "Objects without a 3D mesh are simulated as boxes of their size."
+    ]
+  }
+}

@@ -6,7 +6,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import { useTheme } from '../../theme/useTheme';
-import { bundledMeshLoaders } from '../../viewer/bundledMeshes';
+import { bundledMeshLoadersFor } from '../../viewer/bundledMeshes';
 import { viewerRoomFromAssets } from '../../viewer/fromContracts';
 import type { ViewerEvent, ViewerObject, ViewerRoom } from '../../viewer/messages';
 import { RoomViewer, type RoomViewerHandle } from '../../viewer/RoomViewer';
@@ -43,7 +43,7 @@ export function RoomPreview({ api, sessionId, height = 280 }: { api: SafeTwinApi
         // Bundled SAM 3D meshes replace the boxes where the API serves none (offline).
         void (async () => {
           for (const o of scene.objects) {
-            const load = !o.mesh ? bundledMeshLoaders[o.id] : undefined;
+            const load = !o.mesh ? bundledMeshLoadersFor(sessionId)[o.id] : undefined;
             if (!load) continue;
             try {
               viewer.current?.setMesh(o.id, await load());
@@ -54,7 +54,7 @@ export function RoomPreview({ api, sessionId, height = 280 }: { api: SafeTwinApi
         })();
       }
     },
-    [scene],
+    [scene, sessionId],
   );
 
   return (

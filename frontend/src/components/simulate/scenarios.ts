@@ -2,8 +2,7 @@
 // Levels are training shakes named in words (intensity V to IX) with their peak floor
 // acceleration, never magnitudes (spec §5), and never a prediction (spec §2).
 
-import { isDemoSession } from '../../api/demo';
-import { demoV3 } from '../../api/demoV3';
+import { demoRoomFor } from '../../api/demoRooms';
 import { fixtures } from '../../api/fixtures';
 import type { FloorMotion, ModuleRunRequest, Scenario, SafetyModuleSummary } from '../../api/types';
 
@@ -54,7 +53,7 @@ export function defaultLevel(_sessionId?: string): LevelKey {
 
 /** The request the demo room's runs were recorded with; otherwise the MuJoCo contract request. */
 export function baseRequestFor(sessionId: string): ModuleRunRequest {
-  return isDemoSession(sessionId) ? demoV3.requests.baseline : fixtures.runRequestMujoco;
+  return demoRoomFor(sessionId)?.earthquake.requests.baseline ?? fixtures.runRequestMujoco;
 }
 
 /** "Violent shaking, about 0.8 g at floor level. Training scenario, not an earthquake prediction." */
@@ -76,7 +75,7 @@ export function buildRunRequest(
   const l = levelOf(level);
   // The demo room is recorded at every stop (#155): send that recording's request exactly,
   // so offline and the backend's cache both serve it.
-  const recorded = isDemoSession(sessionId) ? demoV3.levelFor(l.scenarioId) : undefined;
+  const recorded = demoRoomFor(sessionId)?.earthquake.levelFor(l.scenarioId);
   if (recorded) return { ...recorded.requests.baseline, sessionId, interventions: [] };
   const fromModule = module?.scenarios?.find((s) => s.id === l.scenarioId);
   const baseScenario = base.scenario;

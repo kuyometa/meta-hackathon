@@ -30,7 +30,7 @@ import { useTwin } from '../state/useTwin';
 import { ACCESSIBILITY } from '../api/accessibility';
 import { CHILD_SAFETY } from '../api/childSafety';
 import { demoV3 } from '../api/demoV3';
-import { isDemoSession } from '../api/demo';
+import { demoRoomFor } from '../api/demoRooms';
 import { plainDashes } from '../components/text/plainDashes';
 import { CreditLine, RuleBasedNote } from '../components/text/Credits';
 import { DotHeadline, GridBackdrop, Overline, Rule } from '../components/deck/Deck';
@@ -142,10 +142,11 @@ export function Recommendations({
   // spot included); elsewhere each recommendation's own assumption.
   // Rule-check modules (Child Safety, Accessibility) have no compare yet (#168, #178).
   const child = run.moduleId === CHILD_SAFETY || run.moduleId === ACCESSIBILITY;
+  const demoRoom = demoRoomFor(request.sessionId);
   const allFixes: Intervention[] = child
     ? []
-    : isDemoSession(request.sessionId)
-    ? demoV3.requests.fixed.interventions
+    : demoRoom
+    ? demoRoom.earthquake.requests.fixed.interventions
     : shown.map(interventionFor).filter((i): i is Intervention => !!i);
 
   // In the demo room only the recorded fixes can be compared (#155): the anchored bookshelf,
@@ -153,7 +154,7 @@ export function Recommendations({
   const canTry = (rec: SafetyAnalysis['recommendations'][number]) => {
     const i = interventionFor(rec);
     // Child Safety (beta) has no compare yet (#168).
-    return !child && !!i && (!isDemoSession(request.sessionId) || demoV3.fixOf([i]) !== null);
+    return !child && !!i && (!demoRoom || demoRoom.earthquake.fixOf([i]) !== null);
   };
 
   const tryFix = async (recId: string) => {

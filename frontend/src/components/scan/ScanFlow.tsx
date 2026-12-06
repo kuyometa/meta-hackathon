@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { DemoRoomId } from '../../api/demoRooms';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ReconstructionJob, RoomAnalysis, RoomSession, TwinObject } from '../../api/types';
@@ -10,6 +11,7 @@ import { Chip } from '../confirm/Chip';
 import { Overline } from '../deck/Deck';
 import { Mascot } from '../home/Mascot';
 import { pickerCopy, pickPhoto, type PhotoSource } from './photoPicker';
+import { RoomChoice } from './RoomChoice';
 import { ScanReveal } from './ScanReveal';
 import { PRIVACY_LINE, scanErrorKind, scanErrorText, stepViews, type ScanErrorKind } from './scanSteps';
 import { plainDashes } from '../text/plainDashes';
@@ -73,9 +75,13 @@ export function ScanFlow({
   const [revealed, setRevealed] = useState<RoomSession | null>(null);
   /** Steps shown as done so far (paced, #189). */
   const [tick, setTick] = useState(0);
+  /** Offline (#195): waiting for the user to pick the recorded room. */
+  const [choosing, setChoosing] = useState<{ client: SafeTwinApi; imageUri?: string } | null>(null);
+  const [room, setRoom] = useState<DemoRoomId | undefined>(undefined);
 
-  /** With `imageUri` the photo is analysed; without it, the demo room. */
-  const start = async (client: SafeTwinApi = api, imageUri?: string) => {
+  /** With `imageUri` the photo is analysed; without it, the demo room (offline: `demoRoom`). */
+  const start = async (client: SafeTwinApi = api, imageUri?: string, demoRoom: DemoRoomId | undefined = room) => {
+    setChoosing(null);
     setTick(0);
     setBusy(true);
     setError(null);
@@ -83,7 +89,7 @@ export function ScanFlow({
     setJob(null);
     setTwin(null);
     try {
-      const a = await client.analyzeRoom(imageUri ? { imageUri } : { useDemo: true });
+      const a = await client.analyzeRoom(imageUri ? { imageUri, demoRoom } : { useDemo: true, demoRoom });
       setAnalysis(a);
       const t = await client.reconstructObjects({ sessionId: a.sessionId, onProgress: setJob });
       setTwin(t);
@@ -95,9 +101,24 @@ export function ScanFlow({
     }
   };
 
+  /** Offline, the user first picks the recorded room (#195); live, the backend decides. */
+  const begin = (client: SafeTwinApi, imageUri?: string) => {
+    if (client.mode === 'mock') {
+      setError(null);
+      setChoosing({ client, imageUri });
+      return Promise.resolve();
+    }
+    return start(client, imageUri);
+  };
+  const chooseRoom = (id: DemoRoomId) => {
+    if (!choosing) return;
+    setRoom(id);
+    void start(choosing.client, choosing.imageUri, id);
+  };
+
   const useDemo = () => {
     setPhoto(null);
-    return start();
+    return begin(api);
   };
 
   const pick = async (source: PhotoSource) => {
@@ -115,7 +136,7 @@ export function ScanFlow({
       return;
     }
     setPhoto(r);
-    await start(api, r.uri);
+    await begin(api, r.uri);
   };
 
   useEffect(() => {
@@ -150,7 +171,9 @@ export function ScanFlow({
 
   return (
     <View style={styles.block}>
-      {!started || error ? (
+      {choosing && !started ? <RoomChoice onPick={chooseRoom} /> : null}
+
+      {(!started && !choosing) || error ? (
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[typography.body, { color: colors.text }]}>{scanCopy.how}</Text>
         <Text style={[typography.caption, { color: colors.textMuted }]}>{PRIVACY_LINE}</Text>
@@ -271,7 +294,7 @@ export function ScanFlow({
                   selected={false}
                   onPress={() => {
                     setPhoto(null);
-                    start(new MockSafeTwinApi());
+                    void begin(new MockSafeTwinApi());
                   }}
                 />
               </>

@@ -24,7 +24,7 @@ const seen = (objectId: string, text: string, confidence: Observation['confidenc
   confidence,
 });
 
-const anchorBookshelf = (why: string, priority: Recommendation['priority']): Recommendation => ({
+const anchorOne = (why: string, priority: Recommendation['priority']): Recommendation => ({
   id: 'rec_01',
   title: 'Consider anchoring the bookshelf to the wall',
   why,
@@ -69,7 +69,7 @@ function advice(
 const calm = advice(
   'Nothing serious moved at this strength',
   [seen('obj_04', 'In this scenario the wooden chair wobbled.', 'low')],
-  [anchorBookshelf('It stayed up at this strength, but tipped over in the Violent training shake.', 'medium')],
+  [anchorOne('It stayed up at this strength, but tipped over in the Violent training shake.', 'medium')],
 );
 
 export const analysisByScenario: Record<string, SafetyAnalysis> = {
@@ -82,7 +82,7 @@ export const analysisByScenario: Record<string, SafetyAnalysis> = {
       seen('obj_10', 'In this scenario the skateboard slid on top of the bookshelf.', 'low'),
     ],
     [
-      anchorBookshelf('It rocked at this strength, and tipped over in the Violent training shake.', 'medium'),
+      anchorOne('It rocked at this strength, and tipped over in the Violent training shake.', 'medium'),
       skateboardDown('It slid on top of the bookshelf, and fell off in stronger shakes.', 'low'),
     ],
   ),
@@ -94,7 +94,7 @@ export const analysisByScenario: Record<string, SafetyAnalysis> = {
     ],
     [
       skateboardDown('It fell from the top of the bookshelf in the simulation.', 'high'),
-      anchorBookshelf('It rocked at this strength, and tipped over in the Violent training shake.', 'medium'),
+      anchorOne('It rocked at this strength, and tipped over in the Violent training shake.', 'medium'),
     ],
   ),
   shake_training_strong_v1: advice(
@@ -106,7 +106,7 @@ export const analysisByScenario: Record<string, SafetyAnalysis> = {
       seen('obj_10', 'In this scenario the skateboard fell from the top of the bookshelf.', 'medium'),
     ],
     [
-      anchorBookshelf('It tipped over in the simulation, and the way to the door was blocked.', 'high'),
+      anchorOne('It tipped over in the simulation, and the way to the door was blocked.', 'high'),
       skateboardDown('It fell from the top of the bookshelf in the simulation.', 'medium'),
       {
         id: 'rec_03',
