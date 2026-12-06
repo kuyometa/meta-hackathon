@@ -129,3 +129,23 @@ no playback (`keyframesUrl: null`); `events` is empty and the hazards are `findi
 The fixed run assumes the bookshelf anchored and the other three moved, and has no findings.
 The window is taken from the curtain `obj_09`. Sockets, cords, edges and small objects are
 not in the twin, so they are not checked (listed in `summary.limitations`).
+
+## Accessibility (beta, #175)
+
+`accessibility.run.{baseline,fixed}.json` with their requests: the canonical result of the
+`reach_and_path` engine on this twin for a wheelchair user (`profile: {}`). No shake, no
+playback, `events: []`; the hazards are `findings`. Footprints are axis-aligned rectangles
+from `position`, `dimensionsM` and yaw (0, ±π/2, π).
+
+| rule | threshold | demo-v3 |
+|---|---|---|
+| `door_too_narrow` | door `widthM` < 0.8 m | door 0.9 m: no finding |
+| `door_approach_space` | clear depth into the room over the door's width < 1.2 m; the finding is on the nearest object | desk `obj_03` at 1.13 m: medium |
+| `target_approach_blocked` | no free slot 0.76 m wide × 1.22 m deep along the open long side of the desk or the bed (the side away from the nearest wall); the finding is on the object filling the slot | desk: office chair `obj_06`, medium. Bed: free (1.0 m slot) |
+| `no_turning_space` | no free 1.5 m circle on the floor | free: no finding |
+| `out_of_seated_reach` | storage furniture (bookshelf, cabinet, wardrobe) taller than 1.22 m | bookshelf `obj_01`: low |
+
+The fixed run moves the office chair and the desk away and keeps only the bookshelf's reach
+finding (low). Floor coverings (the rug) and wall items (the curtain) are not obstacles.
+
+**Routes** (`routes`, optional in `module-run-result`): the wheelchair route from the door to each target's free approach slot, 0.9 m wide, as `[x, z]` floor points. `clear`, or `blocked` with `blockedBy` and the points ending where it stops. Baseline: the bed is clear and the desk is blocked by the office chair. Fixed: both clear. The engine (#176) computes the points; the fixture carries its output.

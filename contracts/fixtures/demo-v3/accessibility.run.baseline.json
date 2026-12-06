@@ -1,0 +1,102 @@
+{
+  "runId": "run_accessibility_24757b441162",
+  "moduleId": "accessibility",
+  "engine": "reach_and_path",
+  "source": "cached_run",
+  "scenario": null,
+  "interventions": [],
+  "events": [],
+  "findings": [
+    {
+      "objectId": "obj_03",
+      "rule": "door_approach_space",
+      "severity": "medium",
+      "evidence": "rule_check",
+      "detail": "Only 1.13 m of clear floor in front of the door before the desk; a wheelchair needs about 1.2 m to come in and turn."
+    },
+    {
+      "objectId": "obj_06",
+      "rule": "target_approach_blocked",
+      "severity": "medium",
+      "evidence": "rule_check",
+      "detail": "The office chair fills the space along the desk, so a wheelchair can't pull up to it."
+    },
+    {
+      "objectId": "obj_01",
+      "rule": "out_of_seated_reach",
+      "severity": "low",
+      "evidence": "rule_check",
+      "detail": "The bookshelf is 1.74 m tall; shelves above about 1.2 m are out of reach from a wheelchair."
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_bed",
+      "fromId": "door_01",
+      "toId": "obj_02",
+      "status": "clear",
+      "widthM": 0.9,
+      "points": [
+        [
+          1.5,
+          1.05
+        ],
+        [
+          0.79,
+          0.85
+        ],
+        [
+          0.09,
+          0.6
+        ],
+        [
+          -0.38,
+          -0.14
+        ]
+      ],
+      "blockedBy": null
+    },
+    {
+      "id": "route_desk",
+      "fromId": "door_01",
+      "toId": "obj_03",
+      "status": "blocked",
+      "widthM": 0.9,
+      "points": [
+        [
+          1.5,
+          1.05
+        ],
+        [
+          0.79,
+          0.85
+        ],
+        [
+          0.09,
+          0.6
+        ],
+        [
+          0.09,
+          -0.15
+        ]
+      ],
+      "blockedBy": "obj_06"
+    }
+  ],
+  "verification": [],
+  "playback": {
+    "keyframesUrl": null,
+    "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"
+  },
+  "summary": {
+    "eventCount": 0,
+    "findingCount": 3,
+    "blockedRoutes": [],
+    "limitations": [
+      "Rule checks on the confirmed room only; nothing is simulated.",
+      "Footprints are the confirmed sizes as rectangles; legs, knee space and door swing are not modelled.",
+      "Thresholds are common wheelchair guidance (about 0.8 m doors, 0.9 m paths, 1.2 m approach, 1.5 m turning circle), not a building code check.",
+      "Sizes and positions are estimates confirmed by the user."
+    ]
+  }
+}
