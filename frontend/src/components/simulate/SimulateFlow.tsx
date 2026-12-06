@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/errors';
-import { CHILD_SAFETY, childSafetyRequest } from '../../api/childSafety';
+import { CHILD_AGE_MAX, CHILD_AGE_MIN, CHILD_AGE_YEARS, CHILD_SAFETY, childSafetyRequest } from '../../api/childSafety';
 import { demoV3 } from '../../api/demoV3';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
@@ -33,10 +33,10 @@ export const simulateCopy = {
   useDemo: 'Use the demo run',
   demoNote: 'Showing the recorded demo run (Strong training shake on the demo room).',
   seeWhatHelps: 'See what helps',
-  childNote: 'Checks the room for a 3-year-old. Rule checks, no simulation.',
+  childAge: 'How old is the child?',
+  childNote: 'Checks what a child this age could pull over, reach or climb in this room.',
   checkRoom: 'Check room',
   checking: 'Checking…',
-  childTitle: 'What to fix for a small child',
   nothingFlagged: 'Nothing flagged after the fixes.',
 };
 
@@ -71,6 +71,8 @@ export function SimulateFlow({
   const [modules, setModules] = useState<SafetyModuleSummary[] | null>(null);
   const [level, setLevel] = useState<LevelKey>(() => defaultLevel(sessionId));
   const [moduleId, setModuleId] = useState<string>('earthquake');
+  const [age, setAge] = useState(CHILD_AGE_YEARS);
+  const [step, setStep] = useState<number | null>(null);
   const child = moduleId === CHILD_SAFETY;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; retry: boolean; demo: boolean } | null>(null);
@@ -105,11 +107,20 @@ export function SimulateFlow({
   };
 
   const run = async () => {
-    const request = child ? childSafetyRequest(sessionId) : buildRunRequest(earthquake, level, sessionId);
+    const request = child ? childSafetyRequest(sessionId, [], age) : buildRunRequest(earthquake, level, sessionId);
     setBusy(true);
     setError(null);
     try {
-      show(request, await api.runModule(child ? CHILD_SAFETY : 'earthquake', request), false);
+      const pending = api.runModule(child ? CHILD_SAFETY : 'earthquake', request);
+      if (child) {
+        // The room check, step by step (#168): what it looks at, then the result.
+        setResult(null);
+        for (let i = 0; i < childSteps(age).length; i += 1) {
+          setStep(i);
+          await wait(childCheckTiming.stepMs);
+        }
+      }
+      show(request, await pending, false);
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
       setError({
@@ -119,6 +130,7 @@ export function SimulateFlow({
       });
     } finally {
       setBusy(false);
+      setStep(null);
     }
   };
 
@@ -156,7 +168,13 @@ export function SimulateFlow({
       )}
 
       {child ? (
-        <Text style={[typography.body, { color: colors.text }]}>{simulateCopy.childNote}</Text>
+        <>
+          <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
+            {simulateCopy.childAge.toUpperCase()}
+          </Text>
+          <AgeStepper value={age} onChange={setAge} disabled={busy} />
+          <Text style={[typography.caption, { color: colors.textMuted }]}>{simulateCopy.childNote}</Text>
+        </>
       ) : (
         <>
           <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
@@ -179,6 +197,28 @@ export function SimulateFlow({
         </Text>
       </Pressable>
 
+      {child && step !== null ? (
+        <View style={styles.block} testID="child-steps" accessibilityLiveRegion="polite">
+          <View style={[styles.track, { backgroundColor: colors.surfaceMuted }]}>
+            <View
+              style={[
+                styles.fill,
+                { backgroundColor: colors.primary, width: `${((step + 1) / childSteps(age).length) * 100}%` },
+              ]}
+            />
+          </View>
+          {childSteps(age).map((s, i) => (
+            <Text
+              key={s}
+              style={[typography.body, { color: i <= step ? colors.text : colors.textMuted, fontWeight: i === step ? '600' : '400' }]}
+            >
+              {i < step ? '✓ ' : i === step ? '› ' : '  '}
+              {s}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
       {error ? (
         <View style={[styles.error, { borderColor: colors.riskHigh }]}>
           <Text accessibilityRole="alert" style={[typography.body, { color: colors.riskHigh }]}>
@@ -198,7 +238,7 @@ export function SimulateFlow({
           ) : null}
           <LazyPlayer api={api} sessionId={result.request.sessionId} run={result.run} />
           {result.run.moduleId === CHILD_SAFETY ? (
-            <ChildFindings run={result.run} nameOf={nameOf} />
+            <ChildFindings run={result.run} nameOf={nameOf} age={result.request.profile?.childAgeYears as number | undefined} />
           ) : (
             <RunResults run={result.run} nameOf={nameOf} title="What happened" showBadges={false} />
           )}
@@ -217,14 +257,14 @@ export function SimulateFlow({
 }
 
 /** The Child Safety findings (#168): object name and the rule's detail, worst first. */
-function ChildFindings({ run, nameOf }: { run: ModuleRunResult; nameOf: (id: string) => string }) {
+function ChildFindings({ run, nameOf, age }: { run: ModuleRunResult; nameOf: (id: string) => string; age?: number }) {
   const { colors } = useTheme();
   const order: Record<string, number> = { high: 0, medium: 1, low: 2 };
   const findings = [...run.findings].sort((a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3));
   return (
     <View style={styles.block} testID="child-findings">
       <Text style={[typography.headline, { color: colors.text }]} accessibilityRole="header">
-        {simulateCopy.childTitle}
+        {childTitle(age)}
       </Text>
       {findings.length === 0 ? (
         <Text style={[typography.body, { color: colors.text }]}>{simulateCopy.nothingFlagged}</Text>
@@ -248,7 +288,72 @@ function ChildFindings({ run, nameOf }: { run: ModuleRunResult; nameOf: (id: str
   );
 }
 
+/** How long each step of the room check shows (#168); tests set 0. */
+export const childCheckTiming = { stepMs: 700 };
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** A child's age in words: "a 3-year-old", "a baby under 1". */
+export function childWords(age: number): string {
+  return age < 1 ? 'a baby under 1' : `a ${age}-year-old`;
+}
+
+export function childTitle(age: number | undefined): string {
+  return age === undefined ? 'What to fix for a small child' : `What to fix for ${childWords(age)}`;
+}
+
+/** What the room check looks at, in order (#168). */
+export function childSteps(age: number): string[] {
+  return [
+    'Measuring the furniture in the room',
+    `Checking what ${childWords(age)} could pull over`,
+    'Checking what could fall from up high',
+    'Checking climbing routes to the window',
+    'Marking what to fix',
+  ];
+}
+
+/** The child's age, 0 to 12 years (modules.json `profileInputs`): minus, the age, plus. */
+function AgeStepper({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled: boolean }) {
+  const { colors } = useTheme();
+  const set = (v: number) => !disabled && onChange(Math.max(CHILD_AGE_MIN, Math.min(CHILD_AGE_MAX, v)));
+  const words = value < 1 ? 'Under 1 year' : value === 1 ? '1 year' : `${value} years`;
+  const button = (label: string, a11y: string, d: number, off: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{ disabled: disabled || off }}
+      disabled={disabled || off}
+      onPress={() => set(value + d)}
+      style={({ pressed }) => [styles.step, { borderColor: colors.primary, opacity: stateOpacity(pressed, disabled || off) }]}
+    >
+      <Text style={[typography.headline, { color: colors.primary }]}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel="Child age"
+      accessibilityValue={{ text: words }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => set(value + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
+      style={styles.stepper}
+      testID="child-age"
+    >
+      {button('−', 'Younger', -1, value <= CHILD_AGE_MIN)}
+      <Text style={[typography.headline, styles.age, { color: colors.text }]}>{words}</Text>
+      {button('+', 'Older', 1, value >= CHILD_AGE_MAX)}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  step: { minWidth: minTouchTarget, minHeight: minTouchTarget, borderWidth: 1, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  age: { minWidth: 120, textAlign: 'center' },
+  track: { height: 6, borderRadius: radius.sm, overflow: 'hidden' },
+  fill: { height: 6 },
   finding: { borderTopWidth: 1, paddingTop: spacing.sm, gap: 2 },
   block: { gap: spacing.sm },
   label: { fontWeight: '600', marginTop: spacing.sm },
