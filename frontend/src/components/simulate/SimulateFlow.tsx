@@ -15,6 +15,7 @@ import { Chip } from '../confirm/Chip';
 import { useSession } from '../../state/session';
 import { useTwin } from '../../state/useTwin';
 import { IntensitySlider } from './IntensitySlider';
+import { RoomLocationPicker } from './RoomLocation';
 import { LazyPlayer } from './LazyPlayer';
 import { RunResults } from '../results/RunResults';
 import {
@@ -183,6 +184,8 @@ export function SimulateFlow({
         </>
       ) : (
         <>
+          {/* Where the room is (#184): display only, never part of the request. */}
+          <RoomLocationPicker disabled={busy} />
           <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
             TRAINING SHAKE
           </Text>
