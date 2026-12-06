@@ -15,6 +15,7 @@ export function SimulatePlayer(props: {
   sessionId: string;
   run: ModuleRunResult;
   height?: number;
+  onPlayback?: (state: 'playing' | 'ended') => void;
 }) {
   return <RunPlayer key={props.run.runId} {...props} loadersByUrl={LOADERS} />;
 }

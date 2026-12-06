@@ -9,7 +9,14 @@ const SimulatePlayer = lazy(() =>
 );
 
 /** The 3D replay, loaded on first use. */
-export function LazyPlayer(props: { api: SafeTwinApi; sessionId: string; run: ModuleRunResult; height?: number }) {
+export function LazyPlayer(props: {
+  api: SafeTwinApi;
+  sessionId: string;
+  run: ModuleRunResult;
+  height?: number;
+  /** #203: the shake ended (or cannot play) / started again. */
+  onPlayback?: (state: 'playing' | 'ended') => void;
+}) {
   return (
     <Suspense
       fallback={

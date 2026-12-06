@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/errors';
@@ -16,6 +16,7 @@ import { useSession } from '../../state/session';
 import { useTwin } from '../../state/useTwin';
 import { IntensitySlider } from './IntensitySlider';
 import { RoomLocationPicker } from './RoomLocation';
+import { IdeasAfterPlayback } from './IdeasAfterPlayback';
 import { LazyPlayer } from './LazyPlayer';
 import { RunResults } from '../results/RunResults';
 import {
@@ -92,6 +93,9 @@ export function SimulateFlow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; retry: boolean; demo: boolean } | null>(null);
   const [result, setResult] = useState<{ request: ModuleRunRequest; run: ModuleRunResult; demo: boolean } | null>(null);
+  /** #203: the Earthquake shake has played to the end (replay sets it back). */
+  const [ended, setEnded] = useState(false);
+  const onPlayback = useCallback((state: 'playing' | 'ended') => setEnded(state === 'ended'), []);
 
   useEffect(() => {
     let live = true;
@@ -109,6 +113,7 @@ export function SimulateFlow({
 
   const { recordRun } = useSession();
   const show = (request: ModuleRunRequest, run: ModuleRunResult, demo: boolean) => {
+    setEnded(false);
     setResult({ request, run, demo });
     recordRun(request, run);
     onResult?.(run);
@@ -255,16 +260,25 @@ export function SimulateFlow({
           {result.demo ? (
             <Text style={[typography.caption, { color: colors.textMuted }]}>{simulateCopy.demoNote}</Text>
           ) : null}
-          <LazyPlayer api={api} sessionId={result.request.sessionId} run={result.run} />
+          <LazyPlayer
+            api={api}
+            sessionId={result.request.sessionId}
+            run={result.run}
+            onPlayback={onPlayback}
+          />
           {RULE_MODULES[result.run.moduleId] ? (
             <RuleFindings
               run={result.run}
               nameOf={nameOf}
               title={RULE_MODULES[result.run.moduleId].title(result.request.profile?.childAgeYears as number | undefined)}
             />
-          ) : (
-            <RunResults run={result.run} nameOf={nameOf} title="What happened" showBadges={false} />
-          )}
+          ) : ended ? (
+            // #203: the shake first, then Glimmer; "What happened" only after it.
+            <>
+              <IdeasAfterPlayback key={result.run.runId} api={api} request={result.request} run={result.run} nameOf={nameOf} />
+              <RunResults run={result.run} nameOf={nameOf} title="What happened" showBadges={false} />
+            </>
+          ) : null}
           <CreditLine />
           {/* A rule check that found nothing has nothing to fix (#195: the lobby's wheelchair check). */}
           {RULE_MODULES[result.run.moduleId] && result.run.findings.length === 0 ? null : (

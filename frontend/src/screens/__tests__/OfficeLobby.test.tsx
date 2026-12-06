@@ -10,18 +10,25 @@ import type { ComparisonResult, ModuleRunRequest, ModuleRunResult } from '../../
 import { childCheckTiming, simulateCopy } from '../../components/simulate/SimulateFlow';
 import { Recommendations, recCopy } from '../RecommendationsScreen';
 import { Simulate } from '../SimulateScreen';
+import { ideasCopy, ideasTiming } from '../../components/simulate/IdeasAfterPlayback';
 
 jest.mock('../../components/simulate/LazyPlayer', () => {
-  const { Text } = jest.requireActual('react-native');
+  const { Pressable, Text } = jest.requireActual('react-native');
   return {
-    LazyPlayer: ({ run, sessionId }: { run: { runId: string }; sessionId: string }) => (
-      <Text testID="player">{`${sessionId}:${run.runId}`}</Text>
+    // A marker of the run it would play, and a stand-in for the shake's end (#203).
+    LazyPlayer: ({ run, sessionId, onPlayback }: { run: { runId: string }; sessionId: string; onPlayback?: (s: string) => void }) => (
+      <>
+        <Text testID="player">{`${sessionId}:${run.runId}`}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="End playback" onPress={() => onPlayback?.('ended')} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Replay playback" onPress={() => onPlayback?.('playing')} />
+      </>
     ),
   };
 });
 jest.mock('../../components/home/MascotView', () => ({ MascotView: () => null }));
 
 const LOBBY = demoLobby.sessionId;
+ideasTiming.thinkMs = 0;
 childCheckTiming.stepMs = 0;
 
 describe('Office lobby: the recordings (#195)', () => {
@@ -74,6 +81,13 @@ describe('Office lobby: Simulate (#195)', () => {
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
     const result = within(await screen.findByTestId('run-result'));
     expect(result.getByTestId('player')).toHaveTextContent(`${LOBBY}:${demoLobby.runs.baseline.runId}`);
+    await fireEvent.press(result.getByRole('button', { name: 'End playback' }));
+    // No Glimmer recording for the lobby (#203): rule-based advice, never titled Glimmer's.
+    const ideas = within(await result.findByTestId('ideas'));
+    expect(ideas.getByRole('header', { name: `${ideasCopy.ruleTitle}.` })).toBeOnTheScreen();
+    expect(ideas.getByTestId('rule-based')).toBeOnTheScreen();
+    expect(result.queryByText(ideasCopy.title)).toBeNull();
+    expect(result.queryByText(ideasCopy.thinking)).toBeNull();
     expect(result.getAllByText(/^Phone booth tipped over/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/not recorded|bookshelf/i)).toBeNull();
     await fireEvent.press(result.getByRole('button', { name: simulateCopy.seeWhatHelps }));
