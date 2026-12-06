@@ -6,6 +6,13 @@
       "publisher": "U.S. Consumer Product Safety Commission (CPSC)",
       "url": "https://www.anchorit.gov/",
       "accessedAt": "2026-12-06"
+    },
+    {
+      "id": "src_access_board_ada",
+      "title": "ADA Accessibility Standards",
+      "publisher": "U.S. Access Board",
+      "url": "https://www.access-board.gov/ada/",
+      "accessedAt": "2026-12-06"
     }
   ]
 }
