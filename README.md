@@ -19,8 +19,9 @@ prevention becomes concrete.
 
 ## 2. Demo flow
 
-1. **Scan:** a photo of the room. The demo uses a bundled photo of a real bedroom, used with
-   its owner's permission; the photo is not in this repo.
+1. **Scan:** a photo of the room. The app ships a real bedroom photo, published with its
+   owner's consent (a resized copy, max 1280 px, metadata stripped), and a second recorded
+   room, an office lobby, shown without its photo.
 2. **Confirm objects:** sizes, masses and anchoring are **estimated automatically**
    (ADR-0005). The user taps **Looks right**, or adjusts. No measuring.
 3. **Simulate:** pick a training shake (Light / Moderate / Strong) and watch the 3D room shake.
@@ -95,6 +96,9 @@ for any module.
 
 - The photo is held in backend memory only for the session, never written to disk or logs, and
   sent only to fal.ai for SAM 3 / SAM 3D. Results are cached by image hash (not the photo).
+- The bedroom photo in the app is published with its owner's consent (resized, EXIF/GPS
+  stripped). User photos are still processed for analysis only and not stored by default.
+  No other personal photos are in the repo.
 - No accounts, no analytics. API keys live only in `backend/.env` on the backend machine.
 
 ## 8. Known limitations
@@ -122,4 +126,5 @@ backend, simulation) that work only through GitHub issues and reviewed pull requ
 
 ## 10. License
 
-[MIT](LICENSE). Model weights and the demo photo are not part of this repository.
+[MIT](LICENSE). Model weights and the original room photos are not part of this repository; only the
+resized, metadata-free bedroom copy is, with its owner's consent.
