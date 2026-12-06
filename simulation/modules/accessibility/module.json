@@ -1,0 +1,71 @@
+{
+  "id": "accessibility",
+  "version": "1.0.0",
+  "title": "Accessibility",
+  "status": "beta",
+  "engine": "reach_and_path",
+  "checks": [
+    "Door clearance, turning space and path width"
+  ],
+  "doesNotCheck": [
+    "Building code compliance"
+  ],
+  "profileInputs": [],
+  "scenarios": [],
+  "interventions": [
+    "move_object"
+  ],
+  "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment.",
+  "hazardRules": [
+    {
+      "id": "door_too_narrow",
+      "description": "A door narrower than minWidthM.",
+      "params": {
+        "minWidthM": 0.8
+      }
+    },
+    {
+      "id": "door_approach_space",
+      "description": "Clear floor depth in front of a door, over its width, below minDepthM.",
+      "params": {
+        "minDepthM": 1.2
+      }
+    },
+    {
+      "id": "target_approach_blocked",
+      "description": "No free slot slotWidthM wide and slotDepthM deep along the open long side of a desk or bed.",
+      "params": {
+        "slotWidthM": 0.76,
+        "slotDepthM": 1.22
+      }
+    },
+    {
+      "id": "no_turning_space",
+      "description": "No free circle of diameterM on the floor.",
+      "params": {
+        "diameterM": 1.5
+      }
+    },
+    {
+      "id": "out_of_seated_reach",
+      "description": "Storage furniture (bookshelf, cabinet, wardrobe) taller than maxReachM.",
+      "params": {
+        "maxReachM": 1.22
+      }
+    }
+  ],
+  "agent": {
+    "promptId": "accessibility_v1",
+    "tools": [
+      "get_room_summary",
+      "run_module",
+      "get_run_results",
+      "apply_intervention",
+      "compare_runs",
+      "get_sources",
+      "create_recommendation_plan"
+    ],
+    "outputSchema": "SafetyAnalysis.v1"
+  },
+  "sourceRefs": []
+}

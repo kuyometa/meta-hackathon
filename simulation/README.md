@@ -366,6 +366,22 @@ simulation/
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```
 
+### Accessibility `reach_and_path` (#176, beta)
+
+`run_module("accessibility", room, {"profile": {}, "interventions": [...]})` runs wheelchair
+rule checks on the confirmed room. Findings only, no events or playback. Footprints are
+rectangles from `position`, `dimensionsM` and yaw. The rug and wall items are not obstacles.
+- `door_too_narrow`: the door is narrower than 0.8 m.
+- `door_approach_space`: less than 1.2 m of clear floor in front of the door, over its width.
+- `target_approach_blocked`: no free 0.76 × 1.22 m slot along the open long side of the
+  desk or bed.
+- `no_turning_space`: no free 1.5 m circle on the floor.
+- `out_of_seated_reach`: a bookshelf, cabinet or wardrobe taller than 1.22 m.
+
+`move_object` removes an object as an obstacle and drops its findings. `measure()` returns
+the geometry behind each rule. The thresholds are common wheelchair guidance (#175), not a
+building code.
+
 ### Child Safety `static_rules` (#166, beta)
 
 `run_module("child_safety", room, {"profile": {"childAgeYears": 3}, "interventions": [...]})`
