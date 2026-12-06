@@ -37,8 +37,10 @@ import { DotHeadline, GridBackdrop, Overline, Rule } from '../components/deck/De
 import { Mascot } from '../components/home/Mascot';
 
 export const recCopy = {
-  /** Without the final full stop: the headline adds a blue dot (#190). */
+  /** Titles without the final full stop: the headline adds a blue dot (#190). Glimmer's
+   *  name only on Glimmer's advice; rule-based advice keeps the plain title (honesty). */
   title: "Glimmer's ideas",
+  ruleTitle: 'What to fix first',
   mascot: 'Here is what I would fix first.',
   loading: 'Asking the safety agent…',
   observations: 'What happened',
@@ -181,7 +183,7 @@ export function Recommendations({
     <ScrollView contentContainerStyle={styles.content}>
       <Overline parts={['06', 'Advice']} />
       <Mascot size={90} message={recCopy.mascot} />
-      <DotHeadline>{recCopy.title}</DotHeadline>
+      <DotHeadline>{analysis.source === 'muse_glimmer' ? recCopy.title : recCopy.ruleTitle}</DotHeadline>
       <Text style={[typography.headline, { color: colors.text }]}>{plainDashes(analysis.headline)}</Text>
       {analysis.source === 'muse_glimmer' ? (
         <Text style={[typography.overline, { color: colors.textMuted }]} testID="glimmer-credit">
