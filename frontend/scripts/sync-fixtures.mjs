@@ -11,6 +11,12 @@ import { fileURLToPath } from 'node:url';
 
 const frontend = join(dirname(fileURLToPath(import.meta.url)), '..');
 const contracts = join(frontend, '..', 'contracts');
+const CHILD_SAFETY = [
+  'child_safety.run-request.baseline.json',
+  'child_safety.run-request.fixed.json',
+  'child_safety.run.baseline.json',
+  'child_safety.run.fixed.json',
+];
 const SETS = [
   { from: join(contracts, 'fixtures'), to: join(frontend, 'assets', 'demo'), ext: '.json' },
   {
@@ -43,7 +49,14 @@ const SETS = [
     from: join(contracts, 'fixtures', 'demo-v3'),
     to: join(frontend, 'assets', 'demo', 'demo-v3'),
     ext: '.json',
-    exclude: ['report.json'],
+    exclude: ['report.json', ...CHILD_SAFETY],
+  },
+  // Child Safety (beta, #165, #168): the static_rules runs on the demo room.
+  {
+    from: join(contracts, 'fixtures', 'demo-v3'),
+    to: join(frontend, 'assets', 'demo', 'child-safety'),
+    ext: '.json',
+    only: CHILD_SAFETY,
   },
   // Muse Glimmer's recorded advice for six of its runs (#160, #161), with index.json.
   {

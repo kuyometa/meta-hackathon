@@ -12,6 +12,7 @@ import { buildRunScene, expectedMeshes, MESH_WAIT_MS, type RunScene } from '../.
 export const playerCopy = {
   engine: 'Motion from the physics engine. Red and amber dots mark hazards.',
   shakeOnly: 'This run has no recorded motion: the room shakes, objects stay put.',
+  still: 'Red and amber dots mark what to fix.',
 };
 
 /**
@@ -148,9 +149,11 @@ export function RunPlayer({
         </Text>
       ) : (
         <Text style={[typography.caption, { color: colors.textMuted }]}>
-          {scene?.enginePoses === false ? playerCopy.shakeOnly : playerCopy.engine}
+          {scene?.still ? playerCopy.still : scene?.enginePoses === false ? playerCopy.shakeOnly : playerCopy.engine}
         </Text>
       )}
+      {/* A rule check is a still room: no playback controls (#168). */}
+      <View style={scene?.still ? styles.hidden : styles.block}>
       <Pressable
         accessibilityRole="adjustable"
         accessibilityLabel={`Playback position ${t.toFixed(1)} of ${duration.toFixed(1)} seconds`}
@@ -185,12 +188,14 @@ export function RunPlayer({
           {t.toFixed(1)} / {duration.toFixed(1)} s
         </Text>
       </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   block: { gap: spacing.xs },
+  hidden: { display: 'none' },
   stage: { borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   barHit: { minHeight: 32, justifyContent: 'center' },

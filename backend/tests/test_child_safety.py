@@ -43,11 +43,13 @@ def test_the_fixtures_match_the_schemas(name: str) -> None:
     assert_valid(fixture(f"{DEMO_ROOM}/child_safety.run.{name}"), "module-run-result")
 
 
-def test_child_safety_is_listed_as_beta(settings: Settings) -> None:
+def test_child_safety_is_listed_and_runnable(settings: Settings) -> None:
     modules = client_for(settings).get(f"{API}/modules").json()
     assert_valid(modules, "module-list")
     status = {m["id"]: m["status"] for m in modules["modules"]}
-    assert status["child_safety"] == "beta"
+    expected = {m["id"]: m["status"] for m in fixture("modules")["modules"]}
+    assert status["child_safety"] == expected["child_safety"]
+    assert status["child_safety"] in ("beta", "available")
     assert status["earthquake"] == "available"
 
 

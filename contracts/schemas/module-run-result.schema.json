@@ -48,6 +48,13 @@
         "$ref": "#/$defs/finding"
       }
     },
+    "routes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/route"
+      },
+      "description": "Optional. Wheelchair routes (Accessibility). Other modules leave it out."
+    },
     "verification": {
       "type": "array",
       "items": {
@@ -261,6 +268,65 @@
         "analytic",
         "massSensitivity",
         "status"
+      ]
+    },
+    "route": {
+      "type": "object",
+      "description": "A wheelchair route on the floor (reach_and_path): from an opening to the free approach slot of a target object. Points are [x, z] in metres in the room frame, at floor level.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^route_[A-Za-z0-9_-]+$"
+        },
+        "fromId": {
+          "$ref": "common.schema.json#/$defs/openingId"
+        },
+        "toId": {
+          "$ref": "common.schema.json#/$defs/objectId"
+        },
+        "status": {
+          "enum": [
+            "clear",
+            "blocked"
+          ]
+        },
+        "widthM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "blockedBy": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/objectId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "blocked: the object that stops the route; the points end where it stops."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "fromId",
+        "toId",
+        "status",
+        "widthM",
+        "points",
+        "blockedBy"
       ]
     }
   }

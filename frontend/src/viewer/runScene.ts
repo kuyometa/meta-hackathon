@@ -13,12 +13,37 @@ export interface RunScene {
   poses: ViewerPoses;
   /** true when the poses come from the engine; false = room shake only (labelled). */
   enginePoses: boolean;
+  /** A rule check (Child Safety, #168): nothing moves, the findings are marked. */
+  still?: boolean;
   meshStream: { objectId: string; load: () => Promise<string> }[];
 }
 
 export function roomShakeOnly(): ViewerPoses {
   const frames = Math.round(spikeGround.durationSec * 60) + 1;
   return { fps: 60, durationSec: (frames - 1) / 60, ground: spikeGround, tracks: [] };
+}
+
+/** Seconds between two findings' markers appearing in the still room (#168). */
+export const FINDING_STEP_SEC = 0.6;
+
+/** A still room whose findings are marked one after another, worst first (#168). */
+export function stillWithFindings(run: ModuleRunResult): ViewerPoses {
+  const rank: Record<string, number> = { high: 0, medium: 1 };
+  const marked = run.findings
+    .filter((f) => f.severity === 'high' || f.severity === 'medium')
+    .sort((a, b) => rank[a.severity] - rank[b.severity]);
+  return {
+    fps: 60,
+    durationSec: FINDING_STEP_SEC * (marked.length + 1),
+    floor: [0, 0, 0],
+    tracks: [],
+    markers: marked.map((f, i) => ({
+      objectId: f.objectId,
+      timeSec: FINDING_STEP_SEC * (i + 1),
+      severity: f.severity as 'high' | 'medium',
+      event: f.rule,
+    })),
+  };
 }
 
 export async function buildRunScene(
@@ -38,6 +63,9 @@ export async function buildRunScene(
       const load = url ? loadersByUrl[url] : undefined;
       return load ? [{ objectId: o.id, load }] : [];
     });
+  if (run.engine === 'static_rules') {
+    return { room, objects, poses: stillWithFindings(run), enginePoses: false, still: true, meshStream };
+  }
   const { keyframesUrl, format } = run.playback;
   if (format === 'poses.v2' && keyframesUrl) {
     const poses = viewerPosesFromDocument(await api.getPoses(keyframesUrl));
