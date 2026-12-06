@@ -82,7 +82,11 @@ export function IntensitySlider({
         {LEVELS.map((l, i) => (
           <Text
             key={l.key}
-            numberOfLines={2}
+            // One word never breaks mid-word ("Moderate" on a narrow phone): it stays on one
+            // line and shrinks a little if needed; only "Very strong" wraps onto two.
+            numberOfLines={l.words.includes(' ') ? 2 : 1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
             style={[
               typography.caption,
               styles.label,
