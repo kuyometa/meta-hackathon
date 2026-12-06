@@ -27,6 +27,7 @@ import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../th
 import { useTheme } from '../theme/useTheme';
 import { useSession } from '../state/session';
 import { useTwin } from '../state/useTwin';
+import { ACCESSIBILITY } from '../api/accessibility';
 import { CHILD_SAFETY } from '../api/childSafety';
 import { demoV3 } from '../api/demoV3';
 import { isDemoSession } from '../api/demo';
@@ -129,7 +130,8 @@ export function Recommendations({
   const shown = analysis.recommendations.slice(0, MAX_RECS);
   // All fixes at once (#128). The demo room uses its recorded set (the skateboard's new
   // spot included); elsewhere each recommendation's own assumption.
-  const child = run.moduleId === CHILD_SAFETY;
+  // Rule-check modules (Child Safety, Accessibility) have no compare yet (#168, #178).
+  const child = run.moduleId === CHILD_SAFETY || run.moduleId === ACCESSIBILITY;
   const allFixes: Intervention[] = child
     ? []
     : isDemoSession(request.sessionId)

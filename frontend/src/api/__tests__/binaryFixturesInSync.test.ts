@@ -25,7 +25,7 @@ describe('bundled demo room matches contracts/fixtures/demo-v3', () => {
   (available ? it : it.skip)('meshes and JSON are byte-identical (report.json not bundled)', () => {
     for (const [from, to, ext] of pairs) {
       // Child Safety's runs are bundled in their own folder (#168).
-      const wanted = fs.readdirSync(from).filter((f) => f.endsWith(ext) && f !== 'report.json' && !f.startsWith('child_safety.'));
+      const wanted = fs.readdirSync(from).filter((f) => f.endsWith(ext) && f !== 'report.json' && !f.startsWith('child_safety.') && !f.startsWith('accessibility.'));
       expect(fs.readdirSync(to).filter((f) => f.endsWith(ext)).sort()).toEqual(wanted.sort());
       for (const f of wanted) expect(sha(fs.readFileSync(`${to}/${f}`))).toBe(sha(fs.readFileSync(`${from}/${f}`)));
     }

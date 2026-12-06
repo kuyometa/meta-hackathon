@@ -17,6 +17,12 @@ const CHILD_SAFETY = [
   'child_safety.run.baseline.json',
   'child_safety.run.fixed.json',
 ];
+const ACCESSIBILITY = [
+  'accessibility.run-request.baseline.json',
+  'accessibility.run-request.fixed.json',
+  'accessibility.run.baseline.json',
+  'accessibility.run.fixed.json',
+];
 const SETS = [
   { from: join(contracts, 'fixtures'), to: join(frontend, 'assets', 'demo'), ext: '.json' },
   {
@@ -49,7 +55,7 @@ const SETS = [
     from: join(contracts, 'fixtures', 'demo-v3'),
     to: join(frontend, 'assets', 'demo', 'demo-v3'),
     ext: '.json',
-    exclude: ['report.json', ...CHILD_SAFETY],
+    exclude: ['report.json', ...CHILD_SAFETY, ...ACCESSIBILITY],
   },
   // Child Safety (beta, #165, #168): the static_rules runs on the demo room.
   {
@@ -57,6 +63,13 @@ const SETS = [
     to: join(frontend, 'assets', 'demo', 'child-safety'),
     ext: '.json',
     only: CHILD_SAFETY,
+  },
+  // Accessibility (beta, #175, #178): the reach_and_path runs on the demo room.
+  {
+    from: join(contracts, 'fixtures', 'demo-v3'),
+    to: join(frontend, 'assets', 'demo', 'accessibility'),
+    ext: '.json',
+    only: ACCESSIBILITY,
   },
   // Muse Glimmer's recorded advice for six of its runs (#160, #161), with index.json.
   {

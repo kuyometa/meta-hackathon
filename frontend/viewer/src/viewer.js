@@ -141,7 +141,8 @@ let floorPositions = null;
 let ground = null;
 /** Hazard markers (poses.v2 `markers`): { objectId, timeSec, mesh }. */
 let markers = [];
-const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00' };
+// `note`: a low rule-check finding (#178), a quieter grey; Earthquake never sends it.
+const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00', note: '#8A8F98' };
 const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
 const markerBox = new THREE.Box3();
 /** Doors drawn as outlines: green while clear, red once a fallen object blocks them. */
@@ -567,7 +568,7 @@ function setMarkers(list) {
   }
 }
 
-const RANK = { medium: 1, high: 2 };
+const RANK = { note: 0, medium: 1, high: 2 };
 
 /** Shows each marker from its first event, above its object's current (precise) top. */
 function applyMarkers(t) {

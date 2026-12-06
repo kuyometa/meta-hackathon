@@ -23,14 +23,17 @@ export function roomShakeOnly(): ViewerPoses {
   return { fps: 60, durationSec: (frames - 1) / 60, ground: spikeGround, tracks: [] };
 }
 
+/** Engines that check the room without moving it (Child Safety, Accessibility). */
+export const RULE_ENGINES = ['static_rules', 'reach_and_path'];
+
 /** Seconds between two findings' markers appearing in the still room (#168). */
 export const FINDING_STEP_SEC = 0.6;
 
 /** A still room whose findings are marked one after another, worst first (#168). */
 export function stillWithFindings(run: ModuleRunResult): ViewerPoses {
-  const rank: Record<string, number> = { high: 0, medium: 1 };
+  const rank: Record<string, number> = { high: 0, medium: 1, low: 2 };
   const marked = run.findings
-    .filter((f) => f.severity === 'high' || f.severity === 'medium')
+    .filter((f) => f.severity in rank)
     .sort((a, b) => rank[a.severity] - rank[b.severity]);
   return {
     fps: 60,
@@ -40,7 +43,8 @@ export function stillWithFindings(run: ModuleRunResult): ViewerPoses {
     markers: marked.map((f, i) => ({
       objectId: f.objectId,
       timeSec: FINDING_STEP_SEC * (i + 1),
-      severity: f.severity as 'high' | 'medium',
+      // Low findings get the quieter `note` marker (#178).
+      severity: f.severity === 'low' ? ('note' as const) : (f.severity as 'high' | 'medium'),
       event: f.rule,
     })),
   };
@@ -63,7 +67,7 @@ export async function buildRunScene(
       const load = url ? loadersByUrl[url] : undefined;
       return load ? [{ objectId: o.id, load }] : [];
     });
-  if (run.engine === 'static_rules') {
+  if (RULE_ENGINES.includes(run.engine ?? '')) {
     return { room, objects, poses: stillWithFindings(run), enginePoses: false, still: true, meshStream };
   }
   const { keyframesUrl, format } = run.playback;

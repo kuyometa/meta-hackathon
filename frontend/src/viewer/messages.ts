@@ -70,7 +70,8 @@ export interface ViewerPoses {
 export interface ViewerMarker {
   objectId: string;
   timeSec: number;
-  severity: 'high' | 'medium' | 'low';
+  /** `note`: a low rule-check finding, drawn quieter (#178). */
+  severity: 'high' | 'medium' | 'low' | 'note';
   event?: string;
   /** For path_obstructed: the opening (door) it blocks. */
   targetId?: string;

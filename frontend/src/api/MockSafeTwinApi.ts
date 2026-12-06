@@ -2,6 +2,7 @@
 // Results keep the fixtures' own labels (`demo`, `deterministic_demo`, `cached_run`,
 // `cached`), so every screen shows honest badges in mock mode.
 
+import { ACCESSIBILITY, accessibility, accessibilityAdvice } from './accessibility';
 import { CHILD_SAFETY, childSafety, childSafetyAdvice } from './childSafety';
 import { demoV3 } from './demoV3';
 import { recordedAnalysis } from './demoV3Glimmer';
@@ -224,6 +225,13 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async runModule(moduleId: ModuleId, input: ModuleRunRequest): Promise<ModuleRunResult> {
     this.checkModule(moduleId);
+    if (moduleId === ACCESSIBILITY) {
+      // The demo room's recorded reach and path checks (#178): as is, or with the fixes.
+      if (!this.isDemo(input.sessionId)) {
+        throw mockError('demo_run_unavailable', 'Accessibility is a beta on the demo room only.', 422, true);
+      }
+      return this.respond(clone(input.interventions.length ? accessibility.runs.fixed : accessibility.runs.baseline));
+    }
     if (moduleId === CHILD_SAFETY) {
       // The demo room's recorded rule checks (#168): the room as is, or with every fix.
       if (!this.isDemo(input.sessionId)) {
@@ -305,6 +313,9 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {
     this.checkModule(input.moduleId);
+    if (input.moduleId === ACCESSIBILITY && this.isDemo(input.sessionId)) {
+      return this.respond(clone(accessibilityAdvice));
+    }
     if (input.moduleId === CHILD_SAFETY && this.isDemo(input.sessionId)) {
       return this.respond(clone(childSafetyAdvice));
     }

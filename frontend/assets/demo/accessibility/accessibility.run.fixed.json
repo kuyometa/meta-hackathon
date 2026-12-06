@@ -1,0 +1,43 @@
+{
+  "runId": "run_accessibility_demo_v3_fixed",
+  "moduleId": "accessibility",
+  "engine": "reach_and_path",
+  "source": "cached_run",
+  "scenario": null,
+  "interventions": [
+    {
+      "type": "move_object",
+      "objectId": "obj_06"
+    },
+    {
+      "type": "move_object",
+      "objectId": "obj_03"
+    }
+  ],
+  "events": [],
+  "findings": [
+    {
+      "objectId": "obj_01",
+      "rule": "out_of_seated_reach",
+      "severity": "low",
+      "evidence": "rule_check",
+      "detail": "The bookshelf is 1.74 m tall; shelves above about 1.2 m are out of reach from a wheelchair."
+    }
+  ],
+  "verification": [],
+  "playback": {
+    "keyframesUrl": null,
+    "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"
+  },
+  "summary": {
+    "eventCount": 0,
+    "findingCount": 1,
+    "blockedRoutes": [],
+    "limitations": [
+      "Rule checks on the confirmed room only; nothing is simulated.",
+      "Footprints are the confirmed sizes as rectangles; legs, knee space and door swing are not modelled.",
+      "Thresholds are common wheelchair guidance (about 0.8 m doors, 0.9 m paths, 1.2 m approach, 1.5 m turning circle), not a building code check.",
+      "Sizes and positions are estimates confirmed by the user."
+    ]
+  }
+}

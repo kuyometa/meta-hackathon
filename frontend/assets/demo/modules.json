@@ -120,7 +120,7 @@
       "id": "accessibility",
       "version": "1.0.0",
       "title": "Accessibility",
-      "status": "coming_soon",
+      "status": "beta",
       "engine": "reach_and_path",
       "checks": [
         "Door clearance, turning space and path width"
@@ -130,7 +130,9 @@
       ],
       "profileInputs": [],
       "scenarios": [],
-      "interventions": [],
+      "interventions": [
+        "move_object"
+      ],
       "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
     },
     {
