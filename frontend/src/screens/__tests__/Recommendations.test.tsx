@@ -140,16 +140,20 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
     return compared;
   }
 
-  it('defaults to the demo room: demo-labelled advice on the Violent run, three fixes', async () => {
+  it('defaults to the demo room: Muse Glimmer\'s recorded advice on the Violent run, no Rule-based note (#161)', async () => {
     await demoSetup();
+    expect(screen.queryByTestId('rule-based')).toBeNull();
+    expect(screen.getByTestId('credit-line')).toBeOnTheScreen();
     // No source or engine labels on Agent (the human, #141); verification stays.
     expect(screen.queryByTestId('agent-badges')).toBeNull();
     expect(screen.queryByText('◐ Cached run')).toBeNull();
     // Offline source line (#144).
     expect(screen.getAllByText('Source: AFAD home earthquake preparedness guidance').length).toBeGreaterThan(0);
     expect(screen.queryByText(/placeholder/i)).toBeNull();
-    expect(screen.getByText('Consider anchoring the bookshelf to the wall')).toBeOnTheScreen();
-    expect(screen.getByText('Consider keeping the skateboard on the floor')).toBeOnTheScreen();
+    expect(screen.getByText('Anchor the bookshelf')).toBeOnTheScreen();
+    expect(screen.getByText('Keep exit clear')).toBeOnTheScreen();
+    expect(screen.getByText('Move the skateboard')).toBeOnTheScreen();
+    expect(screen.queryByText(/—|–/)).toBeNull();
     expect(within(screen.getByTestId('rec-rec_01')).getByText('✓ Verified')).toBeOnTheScreen();
   });
 
@@ -174,6 +178,13 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
     expect(compared[0].withInterventions.runId).toBe(demoV3.runs.fixed.runId);
   });
 
+  it('a stop without a recording (Strong) keeps the rule-based advice with its note (#161)', async () => {
+    const strong = demoV3.levelFor('shake_training_mmi6_v1')!;
+    await render(<Recommendations api={new MockSafeTwinApi()} request={strong.requests.baseline} run={strong.runs.baseline} onCompare={() => {}} />);
+    expect(await screen.findByText('Nothing serious moved at this strength')).toBeOnTheScreen();
+    expect(screen.getByTestId('rule-based')).toBeOnTheScreen();
+  });
+
   it('only recorded fixes offer Try this fix, so no "not recorded" message can appear (#155)', async () => {
     await demoSetup();
     expect(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ })).toBeOnTheScreen();
@@ -193,7 +204,10 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
         onCompare={(c) => compared.push(c)}
       />,
     );
-    expect(await screen.findByText('Keep the skateboard off the top of the bookshelf')).toBeOnTheScreen();
+    expect(await screen.findByText('Anchor tall storage')).toBeOnTheScreen();
+    // Glimmer's bare "." uncertainty is hidden, not shown as "Uncertainty: .".
+    expect(within(screen.getByTestId('rec-rec_02')).queryByText(/Uncertainty/)).toBeNull();
+    expect(screen.queryByTestId('rule-based')).toBeNull();
     await fireEvent.press(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ }));
     await waitFor(() => expect(compared).toHaveLength(1));
     expect(compared[0].baseline.runId).toBe(severe.runs.baseline.runId);

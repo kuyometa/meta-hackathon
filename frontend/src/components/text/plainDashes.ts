@@ -23,3 +23,15 @@ export function sourceLine(title: string, publisher: string): string {
   const t = sourceTitle(title);
   return publisher && !t.toLowerCase().includes(publisher.toLowerCase()) ? `${t} (${publisher})` : t;
 }
+
+/**
+ * A recommendation's uncertainty as shown (#161). Recorded model text is kept as written,
+ * but an empty value, "." or "none" hides the line, and a bare level word reads "Low".
+ */
+export function uncertaintyText(text: string | null | undefined): string | null {
+  const t = (text ?? '').trim();
+  const bare = t.replace(/[.\s]+$/, '').toLowerCase();
+  if (bare === '' || bare === 'none' || bare === 'n/a') return null;
+  if (bare === 'low' || bare === 'medium' || bare === 'high') return bare[0].toUpperCase() + bare.slice(1);
+  return plainDashes(t);
+}

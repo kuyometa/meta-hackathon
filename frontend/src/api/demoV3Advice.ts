@@ -1,5 +1,6 @@
-// Offline advice for the demo room at each intensity stop (#155), until a recorded Glimmer
-// analysis lands. Labelled `demo` (shown as "Rule-based", never as Glimmer). Every line
+// Offline rule-based advice for the demo room's runs that have no recorded Muse Glimmer
+// analysis (#155, #161; the recordings are in demoV3Glimmer.ts). Labelled `demo` (shown as
+// "Rule-based", never as Glimmer). Every line
 // follows that stop's recorded baseline run (contracts/fixtures/demo-v3, README table).
 // `runId` is filled in with the run being explained.
 

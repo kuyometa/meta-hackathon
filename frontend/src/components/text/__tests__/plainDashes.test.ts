@@ -37,3 +37,14 @@ describe('plainDashes (#141)', () => {
     expect(sourceLine('Home safety guide', 'Red Cross')).toBe('Home safety guide (Red Cross)');
   });
 });
+
+describe('uncertaintyText (#161)', () => {
+  it('hides empty, "." and "none"; capitalises a bare level; keeps sentences', () => {
+    const { uncertaintyText } = jest.requireActual<typeof import('../plainDashes')>('../plainDashes');
+    for (const t of ['', '.', ' none ', 'None.', null, undefined]) expect(uncertaintyText(t)).toBeNull();
+    expect(uncertaintyText('low')).toBe('Low');
+    expect(uncertaintyText('medium.')).toBe('Medium');
+    expect(uncertaintyText('The tip risk for the bookshelf is uncertain.')).toBe('The tip risk for the bookshelf is uncertain.');
+    expect(uncertaintyText('Wall type — unknown')).toBe('Wall type, unknown');
+  });
+});

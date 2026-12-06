@@ -1,0 +1,90 @@
+{
+  "runKey": "02ce75d2160e58d2811c84585c6c847132080bb57ebe13624f419080c356702d",
+  "moduleId": "earthquake",
+  "recordedAt": "2026-12-05T23:44:05+00:00",
+  "latencyMs": 254910,
+  "model": "muse-glimmer",
+  "runId": "run_earthquake_mj_467a2d4d31fd",
+  "payload": {
+    "headline": "Shake simulation observations",
+    "observations": [
+      {
+        "objectId": "obj_01",
+        "text": "In this scenario the bookshelf tipped with high severity at 2.332s.",
+        "basis": "simulation_event",
+        "confidence": "high",
+        "verification": "agree"
+      },
+      {
+        "objectId": "obj_03",
+        "text": "In this scenario the desk path obstructed the door at 3.64s.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      },
+      {
+        "objectId": "obj_06",
+        "text": "In this scenario the office chair tipped with medium severity at 4.548s.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      },
+      {
+        "objectId": "obj_06",
+        "text": "In this scenario the office chair path obstructed the door at 4.98s.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      },
+      {
+        "objectId": "obj_01",
+        "text": "In this scenario the bookshelf collided with the desk at 2.284s.",
+        "basis": "simulation_event",
+        "confidence": "high",
+        "verification": "agree"
+      },
+      {
+        "objectId": "obj_10",
+        "text": "In this scenario the skateboard fell and collided with the desk.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      }
+    ],
+    "recommendations": [
+      {
+        "id": "rec_01",
+        "title": "Anchor the bookshelf",
+        "why": "In this scenario the bookshelf tipped with high severity.",
+        "actionType": "anchor",
+        "targetObjectId": "obj_01",
+        "priority": "high",
+        "uncertainty": "medium",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_02",
+        "title": "Keep exit clear",
+        "why": "In this scenario the desk and office chair obstructed the door.",
+        "actionType": "keep_exit_clear",
+        "targetObjectId": "obj_03",
+        "priority": "high",
+        "uncertainty": "medium",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_03",
+        "title": "Move the skateboard",
+        "why": "In this scenario the skateboard fell and collided with the desk.",
+        "actionType": "move_object",
+        "targetObjectId": "obj_10",
+        "priority": "medium",
+        "uncertainty": "medium",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      }
+    ],
+    "followUpQuestion": null
+  }
+}

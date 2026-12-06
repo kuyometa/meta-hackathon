@@ -3,6 +3,7 @@
 // `cached`), so every screen shows honest badges in mock mode.
 
 import { demoV3 } from './demoV3';
+import { recordedAnalysis } from './demoV3Glimmer';
 import { ApiError } from './errors';
 import { fixtures as defaultFixtures, type Fixtures } from './fixtures';
 import { roomAssetsFromSession } from './roomAssets';
@@ -299,6 +300,9 @@ export class MockSafeTwinApi implements SafeTwinApi {
     if (this.isDemo(input.sessionId)) {
       // Labelled demo advice for the level of the run it explains (#155).
       const run = demoV3.runById(input.runId) ?? demoV3.runs.baseline;
+      // Glimmer's recording for exactly this run (#161); otherwise the labelled rule-based advice.
+      const recorded = recordedAnalysis(run.runId);
+      if (recorded) return this.respond(recorded);
       return this.respond({ ...clone(demoV3.analysisFor(run.scenario?.id)), runId: run.runId });
     }
     // The bundled analysis describes the synthetic demo room (TV, dresser); never pair it

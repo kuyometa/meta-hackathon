@@ -1,0 +1,59 @@
+{
+  "runKey": "ef51f0424a436fc2f3f44c5723966d0a1f93cb67a1bfe2ff430c43034c8c2d82",
+  "moduleId": "earthquake",
+  "recordedAt": "2026-12-05T23:52:44+00:00",
+  "latencyMs": 232868,
+  "model": "muse-glimmer",
+  "runId": "run_earthquake_mj_691427f27668",
+  "payload": {
+    "headline": "Shake simulation observations",
+    "observations": [
+      {
+        "objectId": "obj_04",
+        "text": "In this scenario the wooden chair wobbled with low severity.",
+        "basis": "simulation_event",
+        "confidence": "low"
+      },
+      {
+        "objectId": "obj_01",
+        "text": "In this scenario the bookshelf wobbled with low severity.",
+        "basis": "simulation_event",
+        "confidence": "low",
+        "verification": "agree"
+      },
+      {
+        "objectId": "obj_10",
+        "text": "In this scenario the skateboard slid with low severity.",
+        "basis": "simulation_event",
+        "confidence": "low"
+      }
+    ],
+    "recommendations": [
+      {
+        "id": "rec_01",
+        "title": "Move loose item",
+        "why": "The skateboard slid in this scenario.",
+        "actionType": "move_object",
+        "targetObjectId": "obj_10",
+        "priority": "medium",
+        "uncertainty": "low",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_02",
+        "title": "Keep exit clear",
+        "why": "The door is the only opening in the scanned room.",
+        "actionType": "keep_exit_clear",
+        "targetObjectId": "obj_01",
+        "priority": "low",
+        "uncertainty": "low",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      }
+    ],
+    "followUpQuestion": "Do you want anchoring options for the bookshelf?"
+  }
+}
