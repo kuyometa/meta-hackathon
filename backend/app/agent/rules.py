@@ -46,7 +46,11 @@ def source_library() -> dict[str, dict[str, Any]]:
 
 
 # The source each module's rule advice cites (the first library entry otherwise).
-_MODULE_SOURCE = {"earthquake": "src_afad_home_preparedness", "child_safety": "src_cpsc_anchor_it"}
+_MODULE_SOURCE = {
+    "earthquake": "src_afad_home_preparedness",
+    "child_safety": "src_cpsc_anchor_it",
+    "accessibility": "src_access_board_ada",
+}
 
 
 def _source_for(module_id: str, library: dict[str, dict[str, Any]]) -> list[str]:
@@ -93,7 +97,29 @@ _FINDING_ADVICE = {
         "move_object", "Move the {names} away from the window",
         "A child can climb on {pronoun} to reach the window.",
     ),
+    # Accessibility (#177).
+    "door_approach_space": (
+        "move_object", "Make room in front of the door: move the {names} back",
+        "There is not enough clear floor in front of the door for a wheelchair to come in "
+        "and turn.",
+    ),
+    "target_approach_blocked": (
+        "move_object", "Move the {names} so a wheelchair can pull up to the desk",
+        "{Pronoun} the space along the desk.",
+    ),
+    "out_of_seated_reach": (
+        "move_object", "Keep things you use daily on shelves below about 1.2 m",
+        "Shelves on the {names} above about 1.2 m are out of reach from a wheelchair.",
+    ),
 }  # fmt: skip
+_HEADLINE_NONE = {
+    "child_safety": "No child safety findings in this room check",
+    "accessibility": "No accessibility findings in this room check",
+}
+_ACCESS_UNCERTAINTY = (
+    "Sizes and positions are estimates from the photo; legs, knee space and door swing are "
+    "not modelled."
+)
 _MOVE_UNCERTAINTY = (
     "Positions come from the photo and are estimates; the window position is taken from "
     "the curtain."
@@ -133,10 +159,20 @@ def _finding_part(
             continue
         objects = [name(f["objectId"]) for f in found]
         priority = min((f["severity"] for f in found), key=_RANK.__getitem__)
-        uncertainty = _uncertainty(objects[0], None) if action == "anchor" else _MOVE_UNCERTAINTY
+        many = len(objects) > 1
+        if action == "anchor":
+            uncertainty = _uncertainty(objects[0], None)
+        elif run["moduleId"] == "accessibility":
+            uncertainty = _ACCESS_UNCERTAINTY
+        else:
+            uncertainty = _MOVE_UNCERTAINTY
         rec = {
             "title": title.format(names=_and(objects)),
-            "why": why.format(pronoun="them" if len(objects) > 1 else "it"),
+            "why": why.format(
+                names=_and(objects),
+                pronoun="them" if many else "it",
+                Pronoun="They fill" if many else "It fills",
+            ),
             "actionType": action,
             "targetObjectId": found[0]["objectId"],
             "priority": priority,
@@ -260,7 +296,7 @@ def _analyze_findings(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, An
     if recommendations:
         headline = recommendations[0]["title"].replace("Consider anchoring", "Anchor")
     else:
-        headline = "No child safety findings in this room check"
+        headline = _HEADLINE_NONE.get(run["moduleId"], "No findings in this room check")
     used = sorted({ref for rec in recommendations for ref in rec["sourceRefs"]})
     return {
         "apiVersion": API_VERSION,
