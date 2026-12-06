@@ -1,0 +1,55 @@
+{
+  "runId": "run_child_safety_18a4df07d921",
+  "moduleId": "child_safety",
+  "engine": "static_rules",
+  "source": "cached_run",
+  "scenario": null,
+  "interventions": [],
+  "events": [],
+  "findings": [
+    {
+      "objectId": "obj_01",
+      "rule": "tall_furniture_unanchored",
+      "severity": "high",
+      "evidence": "rule_check",
+      "detail": "The bookshelf is 1.74 m tall and not anchored. A child pulling on it or climbing it can tip it over."
+    },
+    {
+      "objectId": "obj_10",
+      "rule": "object_on_tall_furniture",
+      "severity": "medium",
+      "evidence": "rule_check",
+      "detail": "The skateboard sits on top of the bookshelf at 1.74 m. It can fall if a child pulls on the shelf."
+    },
+    {
+      "objectId": "obj_04",
+      "rule": "climbable_near_window",
+      "severity": "medium",
+      "evidence": "rule_check",
+      "detail": "The wooden chair stands next to the window wall. A child can climb on it to reach the window."
+    },
+    {
+      "objectId": "obj_05",
+      "rule": "climbable_near_window",
+      "severity": "medium",
+      "evidence": "rule_check",
+      "detail": "The armchair stands next to the window wall. A child can climb on it to reach the window."
+    }
+  ],
+  "verification": [],
+  "playback": {
+    "keyframesUrl": null,
+    "meshesUrl": "rooms/sess_f6b4808161c6daf2/assets"
+  },
+  "summary": {
+    "eventCount": 0,
+    "findingCount": 4,
+    "blockedRoutes": [],
+    "limitations": [
+      "Rule checks on the confirmed room only; nothing is simulated.",
+      "Sizes, positions and anchoring are estimates confirmed by the user; unknown anchoring is treated as not anchored.",
+      "Sockets, cords, sharp edges and small objects are not in the room data, so they are not checked.",
+      "The window position is taken from the curtain."
+    ]
+  }
+}

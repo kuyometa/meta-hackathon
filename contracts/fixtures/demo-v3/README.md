@@ -113,3 +113,19 @@ displacement; checked in the poses' floor track). That is about MMI IX.
   front (its mesh is from view B). Object ids skip `obj_08` (the removed rug).
 - **`SHA256SUMS`** covers every file here byte for byte (`sha256sum -c SHA256SUMS`);
   `.gitattributes` keeps them exact on Windows checkouts (#122).
+
+## Child Safety (beta, #165)
+
+`child_safety.run.{baseline,fixed}.json` with their requests: the canonical result of the
+`static_rules` engine on this twin for a 3-year-old (`profile.childAgeYears: 3`). No shake,
+no playback (`keyframesUrl: null`); `events` is empty and the hazards are `findings`.
+
+| rule | object | severity |
+|---|---|---|
+| `tall_furniture_unanchored` (≥ 1.2 m, not anchored) | bookshelf `obj_01` | high |
+| `object_on_tall_furniture` (resting on top of furniture ≥ 1.2 m) | skateboard `obj_10` | medium |
+| `climbable_near_window` (≤ 1.0 m tall, ≤ 0.5 m from the window wall) | wooden chair `obj_04`, armchair `obj_05` | medium |
+
+The fixed run assumes the bookshelf anchored and the other three moved, and has no findings.
+The window is taken from the curtain `obj_09`. Sockets, cords, edges and small objects are
+not in the twin, so they are not checked (listed in `summary.limitations`).
