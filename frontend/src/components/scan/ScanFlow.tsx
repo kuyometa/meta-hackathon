@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
@@ -7,6 +7,8 @@ import type { ReconstructionJob, RoomAnalysis, RoomSession, TwinObject } from '.
 import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { Chip } from '../confirm/Chip';
+import { Overline } from '../deck/Deck';
+import { Mascot } from '../home/Mascot';
 import { pickerCopy, pickPhoto, type PhotoSource } from './photoPicker';
 import { ScanReveal } from './ScanReveal';
 import { PRIVACY_LINE, scanErrorKind, scanErrorText, stepViews, type ScanErrorKind } from './scanSteps';
@@ -16,12 +18,29 @@ export const scanCopy = {
   title: 'Scan a room',
   how: 'One photo of your room → objects → a 3D room → you check the objects.',
   useDemo: 'Use the demo room',
-  check: 'Check the objects',
+  check: 'Looks right',
+  edit: 'Fix an object',
+  ready: 'Ready.',
   retry: 'Try again',
   offlineDemo: 'Use the offline demo',
 };
 
-const GLYPH = { waiting: '○', active: '◐', done: '●' } as const;
+/** The processing steps fill in one by one (#189); tests set 0 to skip the pacing. */
+export const processingTiming = { stepMs: 1700 };
+
+/** What the mascot says while each step runs (#189). */
+const MASCOT_SAYS = [
+  'Looking at your photo.',
+  'Building each object in 3D.',
+  'Measuring the room.',
+  'Here is your room in 3D!',
+];
+
+// The WebView preview loads only when shown (inline require inside lazy()).
+const RoomPreview = lazy(async () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  default: (require('./RoomPreview') as typeof import('./RoomPreview')).RoomPreview,
+}));
 
 function hasMesh(o: TwinObject): boolean {
   return (o.asset.kind === 'sam3d' || o.asset.kind === 'glb') && !!o.asset.url;
@@ -31,10 +50,14 @@ function hasMesh(o: TwinObject): boolean {
 export function ScanFlow({
   api,
   onDone,
+  onEdit,
   autoPick,
 }: {
   api: SafeTwinApi;
+  /** "Looks right": the twin as built. */
   onDone: (twin: RoomSession) => void;
+  /** "Fix an object": open the confirm screen to change the twin. */
+  onEdit?: (twin: RoomSession) => void;
   /** From Home (#188): open this source at once, once per tap (`at`). */
   autoPick?: { source: PhotoSource; at: number };
 }) {
@@ -48,9 +71,12 @@ export function ScanFlow({
   const [denied, setDenied] = useState(false);
   /** The twin whose reveal (#129) has played or been skipped. */
   const [revealed, setRevealed] = useState<RoomSession | null>(null);
+  /** Steps shown as done so far (paced, #189). */
+  const [tick, setTick] = useState(0);
 
   /** With `imageUri` the photo is analysed; without it, the demo room. */
   const start = async (client: SafeTwinApi = api, imageUri?: string) => {
+    setTick(0);
     setBusy(true);
     setError(null);
     setAnalysis(null);
@@ -100,14 +126,31 @@ export function ScanFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPick?.at]);
 
+  const scanning = analysis !== null;
+  useEffect(() => {
+    if (!scanning || processingTiming.stepMs <= 0) return;
+    const timer = setInterval(() => setTick((t) => Math.min(3, t + 1)), processingTiming.stepMs);
+    return () => clearInterval(timer);
+  }, [scanning]);
+
   // Once the twin is back, every step is done (the last job poll may lag behind).
   const shownJob: ReconstructionJob | null = twin && job ? { ...job, stage: 'done' } : job;
-  const steps = analysis ? stepViews(analysis.source, shownJob) : null;
+  const real = analysis ? stepViews(analysis.source, shownJob) : null;
+  const realDone = real ? real.filter((s) => s.state === 'done').length : 0;
+  const shownDone = processingTiming.stepMs > 0 ? Math.min(tick, realDone) : realDone;
+  const steps = real
+    ? real.map((s, i) => ({
+        ...s,
+        state: (i < shownDone ? 'done' : i === shownDone ? 'active' : 'waiting') as typeof s.state,
+      }))
+    : null;
+  const ready = !!twin && shownDone >= 3;
+  const started = busy || !!analysis || !!twin;
   const objects = twin?.objects ?? analysis?.objects ?? [];
-  const pct = twin ? 100 : Math.round((job?.progress ?? 0) * 100);
 
   return (
     <View style={styles.block}>
+      {!started || error ? (
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[typography.body, { color: colors.text }]}>{scanCopy.how}</Text>
         <Text style={[typography.caption, { color: colors.textMuted }]}>{PRIVACY_LINE}</Text>
@@ -140,7 +183,14 @@ export function ScanFlow({
             {pickerCopy.denied}
           </Text>
         ) : null}
-        {photo ? (
+      </View>
+      ) : null}
+
+      {steps ? (
+        <View style={styles.block} testID="scan-progress">
+          <Overline parts={['02', 'Scan']} />
+          <Mascot size={96} message={MASCOT_SAYS[Math.min(3, ready ? 3 : shownDone)]} />
+          {photo ? (
           <View style={styles.photoRow}>
             <Image
               source={{ uri: photo.uri }}
@@ -152,43 +202,55 @@ export function ScanFlow({
             </Text>
           </View>
         ) : null}
-      </View>
-
-      {steps ? (
-        <View style={styles.block} testID="scan-progress">
-          {steps.map((s) => (
-            <View key={s.key} style={styles.step} accessible accessibilityLabel={`${s.label}: ${s.state}`}>
-              <Text style={[typography.body, { color: s.state === 'waiting' ? colors.textMuted : colors.text }]}>
-                {GLYPH[s.state]} {s.label}
-              </Text>
-            </View>
-          ))}
-          <View style={[styles.bar, { backgroundColor: colors.surfaceMuted }]}>
-            <View style={[styles.fill, { backgroundColor: colors.primary, width: `${pct}%` }]} />
-          </View>
-          <Text style={[typography.caption, { color: colors.textMuted }]}>
-            {twin
-              ? `${objects.filter(hasMesh).length} of ${objects.length} objects have a 3D model`
-              : job?.objectsTotal
-                ? `${job.objectsDone ?? 0} of ${job.objectsTotal} 3D models`
-                : 'Preparing…'}
-          </Text>
-          <View style={styles.objects}>
-            {objects.map((o) => (
-              <Text
-                key={o.id}
-                style={[typography.caption, styles.object, { color: colors.text, borderColor: colors.border }]}
+          {photo ? <Text style={[typography.caption, { color: colors.textMuted }]}>{PRIVACY_LINE}</Text> : null}
+          {[...steps, { key: 'ready', label: scanCopy.ready, state: ready ? 'done' : 'waiting' } as const].map((s, i) => {
+            const active = s.state === 'active';
+            const done = s.state === 'done';
+            const detail =
+              s.key === 'detect' && done
+                ? `${objects.length} objects found`
+                : s.key === 'meshes' && (done || active)
+                  ? twin && done
+                    ? `${objects.filter(hasMesh).length} of ${objects.length} objects have a 3D model`
+                    : job?.objectsTotal
+                      ? `${job.objectsDone ?? 0} of ${job.objectsTotal} 3D models`
+                      : 'Preparing…'
+                  : null;
+            return (
+              <View
+                key={s.key}
+                style={[styles.step, { borderTopColor: colors.rule }]}
+                accessible
+                accessibilityLabel={`${s.label}: ${s.state}`}
               >
-                {twin && hasMesh(o) ? '◆' : '▢'} {o.displayName}
-              </Text>
-            ))}
-          </View>
+                <View
+                  style={[
+                    styles.num,
+                    {
+                      borderColor: active ? colors.primary : done ? colors.rule : colors.border,
+                      backgroundColor: active ? colors.primary : 'transparent',
+                    },
+                  ]}
+                >
+                  <Text style={[typography.label, { color: active ? colors.onPrimary : done ? colors.text : colors.textMuted }]}>
+                    {String(i + 1).padStart(2, '0')}
+                  </Text>
+                </View>
+                <View style={styles.grow}>
+                  <Text style={[typography.headline, { color: s.state === 'waiting' ? colors.textMuted : colors.text }]}>
+                    {s.label}
+                  </Text>
+                  {detail ? <Text style={[typography.caption, { color: done ? colors.safe : colors.textMuted }]}>{detail}</Text> : null}
+                </View>
+                {active && busy ? <ActivityIndicator color={colors.primary} /> : null}
+              </View>
+            );
+          })}
           {analysis?.warnings.map((w) => (
             <Text key={w} style={[typography.caption, { color: colors.textMuted }]}>
               {plainDashes(w)}
             </Text>
           ))}
-          {busy && !twin ? <ActivityIndicator color={colors.primary} /> : null}
         </View>
       ) : null}
 
@@ -227,14 +289,24 @@ export function ScanFlow({
         />
       ) : null}
 
-      {twin ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onDone(twin)}
-          style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
-        >
-          <Text style={[typography.headline, { color: colors.onPrimary }]}>{scanCopy.check}</Text>
-        </Pressable>
+      {twin && ready ? (
+        <View style={styles.block}>
+          <Suspense fallback={<ActivityIndicator color={colors.primary} />}>
+            <RoomPreview api={api} sessionId={twin.sessionId} />
+          </Suspense>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onDone(twin)}
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
+          >
+            <Text style={[typography.headline, { color: colors.onPrimary }]}>{scanCopy.check}</Text>
+          </Pressable>
+          {onEdit ? (
+            <Pressable accessibilityRole="button" onPress={() => onEdit(twin)} style={styles.link}>
+              <Text style={[typography.body, { color: colors.primary }]}>{scanCopy.edit}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -250,9 +322,9 @@ const styles = StyleSheet.create({
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   thumb: { width: 72, height: 72, borderRadius: radius.md, borderWidth: 1 },
   grow: { flexGrow: 1, flexShrink: 1 },
-  step: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, minHeight: 32 },
-  bar: { height: 6, borderRadius: radius.sm, overflow: 'hidden' },
-  fill: { height: 6 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1 },
+  num: { width: 40, height: 40, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  link: { minHeight: minTouchTarget, alignItems: 'center', justifyContent: 'center' },
   objects: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   object: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   error: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm },

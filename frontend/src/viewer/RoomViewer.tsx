@@ -26,6 +26,7 @@ export interface RoomViewerHandle {
   play(poses?: ViewerPoses): void;
   pause(): void;
   seek(t: number): void;
+  spin(on: boolean): void;
 }
 
 interface Props {
@@ -90,6 +91,7 @@ export function RoomViewer({ ref, onEvent }: Props) {
       play: (poses) => send({ type: 'play', poses }),
       pause: () => send({ type: 'pause' }),
       seek: (t) => send({ type: 'seek', t }),
+      spin: (on) => send({ type: 'spin', on }),
     }),
     [send],
   );

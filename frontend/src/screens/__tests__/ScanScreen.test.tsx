@@ -5,7 +5,7 @@ import { demoV3 } from '../../api/demoV3';
 import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { RoomSession } from '../../api/types';
-import { ScanFlow, scanCopy } from '../../components/scan/ScanFlow';
+import { processingTiming, ScanFlow, scanCopy } from '../../components/scan/ScanFlow';
 import { pickerCopy, pickPhoto } from '../../components/scan/photoPicker';
 import { PRIVACY_LINE } from '../../components/scan/scanSteps';
 import { revealCopy } from '../../components/scan/ScanReveal';
@@ -14,7 +14,13 @@ jest.mock('../../components/scan/photoPicker', () => ({
   ...jest.requireActual('../../components/scan/photoPicker'),
   pickPhoto: jest.fn(),
 }));
+jest.mock('../../components/scan/RoomPreview', () => {
+  const { Text } = jest.requireActual('react-native');
+  return { RoomPreview: ({ sessionId }: { sessionId: string }) => <Text testID="room-preview">{sessionId}</Text> };
+});
+jest.mock('../../components/home/MascotView', () => ({ MascotView: () => null }));
 const pick = pickPhoto as jest.MockedFunction<typeof pickPhoto>;
+processingTiming.stepMs = 0;
 const PHOTO = { kind: 'photo' as const, uri: 'file:///tmp/room.jpg', width: 1600, height: 1200 };
 
 async function setup(api = new MockSafeTwinApi()) {
@@ -81,15 +87,16 @@ describe('Scan (mock API)', () => {
     const { done } = await setup();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
     const progress = within(await screen.findByTestId('scan-progress'));
-    expect(progress.getByLabelText('Detecting objects (SAM 3.1): done')).toBeOnTheScreen();
+    expect(progress.getByLabelText('SAM 3.1 · finding objects: done')).toBeOnTheScreen();
+    expect(progress.getByText('9 objects found')).toBeOnTheScreen();
+    expect(progress.getByLabelText('Ready.: done')).toBeOnTheScreen();
+    expect(screen.getByTestId('room-preview')).toHaveTextContent(demoV3.sessionId);
     expect(progress.getByLabelText('Making it life-size: done')).toBeOnTheScreen();
     // Recorded SAM 3.1 / SAM 3D results: cached on every step, never live.
     // No "Cached" or "Demo" labels in the app (the human, #141).
     expect(progress.queryByText('◐ Cached')).toBeNull();
     expect(progress.queryByText('● Live')).toBeNull();
     expect(progress.getByText('9 of 9 objects have a 3D model')).toBeOnTheScreen();
-    expect(progress.getByText('◆ Bookshelf')).toBeOnTheScreen();
-    expect(progress.getByText('◆ Skateboard')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.check }));
     expect(done).toHaveLength(1);
@@ -108,7 +115,7 @@ describe('Scan (mock API)', () => {
     expect(screen.getByRole('button', { name: scanCopy.check })).toBeOnTheScreen();
   });
 
-  it('shows boxes as soon as the twin exists, before the meshes', async () => {
+  it('steps fill in while the 3D models are built; Looks right only once ready', async () => {
     const api = new MockSafeTwinApi();
     let finish: (t: RoomSession) => void = () => {};
     api.reconstructObjects = ({ onProgress }) => {
@@ -118,9 +125,8 @@ describe('Scan (mock API)', () => {
     await setup(api);
     const pressed = fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
     const progress = within(await screen.findByTestId('scan-progress'));
-    expect(progress.getByText('▢ Bookshelf')).toBeOnTheScreen();
     expect(progress.getByText('3 of 7 3D models')).toBeOnTheScreen();
-    expect(progress.getByLabelText('Building 3D models (SAM 3D): active')).toBeOnTheScreen();
+    expect(progress.getByLabelText('SAM 3D · building 3D objects: active')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: scanCopy.check })).toBeNull();
     finish(fixtures.jobDone.result!);
     await pressed;

@@ -4,7 +4,7 @@
 //
 // Bridge (typed on the RN side in src/viewer/messages.ts):
 //   RN → page: window.__stViewer.receive({ type: 'loadRoom' | 'setMesh' | 'play' | 'pause' |
-//              'seek' | 'settings', ... })
+//              'seek' | 'spin' | 'settings', ... })
 //   page → RN: ReactNativeWebView.postMessage(JSON) with type 'ready' | 'loaded' | 'mesh' |
 //              'meshesDone' | 'fps' | 'ended' | 'error'
 // Frame and units: contracts/scene (y up, metres, origin at the floor centre, +z front).
@@ -734,8 +734,14 @@ function receive(msg) {
       case 'seek':
         clock.seek(msg.t);
         break;
+      case 'spin':
+        // A slow turn for the scan preview (#189); never under Reduce Motion.
+        controls.autoRotate = !!msg.on && !reduceMotion;
+        controls.autoRotateSpeed = 1.2;
+        break;
       case 'settings':
         reduceMotion = !!msg.reduceMotion;
+        if (reduceMotion) controls.autoRotate = false;
         applyPalette(msg.colorScheme);
         break;
       default:

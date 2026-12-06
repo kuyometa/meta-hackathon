@@ -95,6 +95,8 @@ export type ViewerCommand =
   | { type: 'play'; poses?: ViewerPoses }
   | { type: 'pause' }
   | { type: 'seek'; t: number }
+  /** A slow turn of the room (the scan preview, #189). */
+  | { type: 'spin'; on: boolean }
   /** Viewer settings, always sent whole (see ViewerSettings). */
   | ({ type: 'settings' } & ViewerSettings);
 

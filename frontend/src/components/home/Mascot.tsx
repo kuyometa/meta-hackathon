@@ -25,7 +25,7 @@ export const MASCOT_TIMEOUT_MS = 8000;
 
 type Phase = 'waiting' | 'loading' | 'shown' | 'still';
 
-export function Mascot({ size = 150 }: { size?: number }) {
+export function Mascot({ size = 150, message = MASCOT_HELLO }: { size?: number; message?: string }) {
   const { colors } = useTheme();
   const [phase, setPhase] = useState<Phase>('waiting');
   const [helloCount, setHelloCount] = useState(0);
@@ -68,7 +68,7 @@ export function Mascot({ size = 150 }: { size?: number }) {
         <View style={styles.bubbleWrap} testID="mascot-hello">
           <View style={[styles.tail, { backgroundColor: colors.surface, borderColor: colors.border }]} />
           <View style={[styles.bubble, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[typography.body, { color: colors.text }]}>{MASCOT_HELLO}</Text>
+            <Text style={[typography.body, { color: colors.text }]}>{message}</Text>
           </View>
         </View>
       ) : null}
@@ -77,7 +77,7 @@ export function Mascot({ size = 150 }: { size?: number }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 150 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   fill: { flex: 1, width: '100%' },
   bubbleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   bubble: { flex: 1, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },

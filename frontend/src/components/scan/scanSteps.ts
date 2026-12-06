@@ -8,8 +8,8 @@ export type StepKey = 'detect' | 'meshes' | 'scale';
 export type StepState = 'waiting' | 'active' | 'done';
 
 export const STEPS: { key: StepKey; label: string }[] = [
-  { key: 'detect', label: 'Detecting objects (SAM 3.1)' },
-  { key: 'meshes', label: 'Building 3D models (SAM 3D)' },
+  { key: 'detect', label: 'SAM 3.1 · finding objects' },
+  { key: 'meshes', label: 'SAM 3D · building 3D objects' },
   { key: 'scale', label: 'Making it life-size' },
 ];
 
