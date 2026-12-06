@@ -1,0 +1,430 @@
+{
+  "apiVersion": "v1",
+  "sessionId": "sess_f1fce8c3bd0316f7",
+  "room": {
+    "name": "Scanned room",
+    "dimensionsM": {
+      "source": "model_estimate",
+      "width": 4.7193,
+      "length": 4.1606,
+      "height": 2.6
+    },
+    "imageRef": null,
+    "privacy": {
+      "persistImage": false
+    }
+  },
+  "objects": [
+    {
+      "id": "obj_01",
+      "label": "chair",
+      "displayName": "Chair",
+      "category": "furniture",
+      "source": "sam31",
+      "confidence": 0.9492,
+      "bbox2d": {
+        "x": 0.21509,
+        "y": 0.628513,
+        "width": 0.163641,
+        "height": 0.308497
+      },
+      "transform": {
+        "position": [
+          -0.4007,
+          0.0,
+          0.2788
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.4857,
+        "height": 0.8105,
+        "depth": 0.5284,
+        "source": "model_estimate",
+        "confidence": 0.43
+      },
+      "physics": {
+        "massKg": 6.2,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "glimmer_estimate",
+        "massUncertainty": 0.4,
+        "contents": "none"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0,
+        "material": "wood",
+        "estimateSource": "fallback"
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_f09c859fce22362e2294e3f7"
+      }
+    },
+    {
+      "id": "obj_03",
+      "label": "phone_booth",
+      "displayName": "Phone booth",
+      "category": "other",
+      "source": "sam31",
+      "confidence": 0.8594,
+      "bbox2d": {
+        "x": 0.469918,
+        "y": 0.148714,
+        "width": 0.407238,
+        "height": 0.850618
+      },
+      "transform": {
+        "position": [
+          0.9439,
+          0.0,
+          0.24285
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 1.1146,
+        "height": 2.1781,
+        "depth": 1.04,
+        "source": "model_estimate",
+        "confidence": 0.43
+      },
+      "physics": {
+        "massKg": 250.0,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "glimmer_estimate",
+        "massUncertainty": 0.8,
+        "contents": "acoustic booth panels, glass door"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0,
+        "material": "unknown",
+        "estimateSource": "fallback"
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_e054514a12f583d8315fa2ae"
+      }
+    },
+    {
+      "id": "obj_04",
+      "label": "potted_plant",
+      "displayName": "Potted plant",
+      "category": "decor",
+      "source": "sam31",
+      "confidence": 0.9023,
+      "bbox2d": {
+        "x": 0.077102,
+        "y": 0.339412,
+        "width": 0.210149,
+        "height": 0.389563
+      },
+      "transform": {
+        "position": [
+          -1.6585,
+          0.0,
+          -1.3106
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 1.2023,
+        "height": 1.7306,
+        "depth": 1.3393,
+        "source": "model_estimate",
+        "confidence": 0.43
+      },
+      "physics": {
+        "massKg": 15.0,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "glimmer_estimate",
+        "massUncertainty": 0.5,
+        "contents": "soil and plant",
+        "comHeightM": 0.35
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0,
+        "material": "ceramic_soil",
+        "estimateSource": "fallback"
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_af815534bad7357dff48f1b6"
+      }
+    },
+    {
+      "id": "obj_05",
+      "label": "potted_plant",
+      "displayName": "Potted plant",
+      "category": "decor",
+      "source": "sam31",
+      "confidence": 0.8125,
+      "bbox2d": {
+        "x": 0.710292,
+        "y": 0.36941,
+        "width": 0.289708,
+        "height": 0.630288
+      },
+      "transform": {
+        "position": [
+          1.5461,
+          0.0,
+          1.3866
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 1.4272,
+        "height": 1.5922,
+        "depth": 1.1875,
+        "source": "model_estimate",
+        "confidence": 0.43
+      },
+      "physics": {
+        "massKg": 15.0,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "glimmer_estimate",
+        "massUncertainty": 0.5,
+        "contents": "soil and plant",
+        "comHeightM": 0.35
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0,
+        "material": "ceramic_soil",
+        "estimateSource": "fallback"
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_576a29a3121a51fc2e013d91"
+      }
+    },
+    {
+      "id": "obj_06",
+      "label": "potted_plant",
+      "displayName": "Potted plant",
+      "category": "decor",
+      "source": "sam31",
+      "confidence": 0.5742,
+      "bbox2d": {
+        "x": 0.411619,
+        "y": 0.468621,
+        "width": 0.064073,
+        "height": 0.136325
+      },
+      "transform": {
+        "position": [
+          0.12865,
+          0.0,
+          -0.37345
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.4559,
+        "height": 0.6267,
+        "depth": 0.4905,
+        "source": "model_estimate",
+        "confidence": 0.43
+      },
+      "physics": {
+        "massKg": 5.0,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "glimmer_estimate",
+        "massUncertainty": 0.5,
+        "contents": "soil and plant"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0,
+        "material": "ceramic_soil",
+        "estimateSource": "fallback"
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_608b38c9d4f7608754feb283"
+      }
+    },
+    {
+      "id": "obj_07",
+      "label": "stanchion",
+      "displayName": "Stanchion",
+      "category": "other",
+      "source": "sam31",
+      "confidence": 0.8477,
+      "bbox2d": {
+        "x": 0.402947,
+        "y": 0.599777,
+        "width": 0.060364,
+        "height": 0.250807
+      },
+      "transform": {
+        "position": [
+          0.1798,
+          0.0,
+          0.5014
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.3671,
+        "height": 0.8946,
+        "depth": 0.358,
+        "source": "model_estimate",
+        "confidence": 0.43
+      },
+      "physics": {
+        "massKg": 8.0,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "glimmer_estimate",
+        "massUncertainty": 0.8,
+        "contents": "weighted base"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0,
+        "material": "unknown",
+        "estimateSource": "fallback"
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_395de9d2352bf2b4a2a152d4"
+      }
+    },
+    {
+      "id": "obj_08",
+      "label": "stanchion",
+      "displayName": "Stanchion",
+      "category": "other",
+      "source": "sam31",
+      "confidence": 0.832,
+      "bbox2d": {
+        "x": 0.433549,
+        "y": 0.602837,
+        "width": 0.040468,
+        "height": 0.293319
+      },
+      "transform": {
+        "position": [
+          0.15815,
+          0.0,
+          0.0971
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "dimensionsM": {
+        "width": 0.3969,
+        "height": 0.9675,
+        "depth": 0.3906,
+        "source": "model_estimate",
+        "confidence": 0.43
+      },
+      "physics": {
+        "massKg": 8.0,
+        "anchored": "unknown",
+        "mobility": "static",
+        "massSource": "glimmer_estimate",
+        "massUncertainty": 0.8,
+        "contents": "weighted base"
+      },
+      "attributes": {
+        "mount": "floor",
+        "heightFromFloorM": 0.0,
+        "material": "unknown",
+        "estimateSource": "fallback"
+      },
+      "asset": {
+        "kind": "sam3d",
+        "url": "/api/v1/assets/ast_57d29c371962ce0c17d808fe"
+      }
+    }
+  ],
+  "openings": [
+    {
+      "id": "door_02",
+      "kind": "door",
+      "position": [
+        0.0574,
+        0.0,
+        -2.0803
+      ],
+      "widthM": 0.9,
+      "heightM": 1.9737
+    }
+  ],
+  "provenance": {
+    "pipelineSource": "live",
+    "createdAt": "2026-12-06T04:56:19Z"
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "runId": "run_earthquake_mj_6189f7dae483",
+  "moduleId": "earthquake",
+  "engine": "physics_mujoco",
+  "source": "engine",
+  "scenario": {
+    "id": "shake_training_strong_v1",
+    "seed": 42
+  },
+  "interventions": [
+    {
+      "type": "anchor_assumed",
+      "objectId": "obj_03"
+    }
+  ],
+  "events": [
+    {
+      "objectId": "obj_05",
+      "event": "wobble",
+      "timeSec": 0.016,
+      "severity": "low",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_05",
+      "event": "collide",
+      "timeSec": 1.428,
+      "severity": "low",
+      "evidence": "engine_observed",
+      "targetId": "obj_03"
+    },
+    {
+      "objectId": "obj_06",
+      "event": "tip",
+      "timeSec": 1.76,
+      "severity": "medium",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_06",
+      "event": "path_obstructed",
+      "timeSec": 1.968,
+      "severity": "high",
+      "evidence": "engine_observed",
+      "targetId": "door_02"
+    },
+    {
+      "objectId": "obj_07",
+      "event": "collide",
+      "timeSec": 2.172,
+      "severity": "medium",
+      "evidence": "engine_observed",
+      "targetId": "obj_03"
+    },
+    {
+      "objectId": "obj_07",
+      "event": "tip",
+      "timeSec": 2.496,
+      "severity": "medium",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_01",
+      "event": "wobble",
+      "timeSec": 2.956,
+      "severity": "low",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_08",
+      "event": "tip",
+      "timeSec": 2.96,
+      "severity": "medium",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_04",
+      "event": "wobble",
+      "timeSec": 3.0,
+      "severity": "low",
+      "evidence": "engine_observed"
+    },
+    {
+      "objectId": "obj_06",
+      "event": "collide",
+      "timeSec": 3.652,
+      "severity": "medium",
+      "evidence": "engine_observed",
+      "targetId": "obj_08"
+    },
+    {
+      "objectId": "obj_07",
+      "event": "collide",
+      "timeSec": 4.6,
+      "severity": "medium",
+      "evidence": "engine_observed",
+      "targetId": "obj_01"
+    }
+  ],
+  "findings": [],
+  "verification": [
+    {
+      "objectId": "obj_03",
+      "engine": "no_tip",
+      "analytic": "no_tip",
+      "massSensitivity": "stable",
+      "status": "agree",
+      "note": "Anchoring assumed: treated as fixed to the wall."
+    },
+    {
+      "objectId": "obj_04",
+      "engine": "no_tip",
+      "analytic": "no_tip",
+      "massSensitivity": "stable",
+      "status": "agree"
+    },
+    {
+      "objectId": "obj_05",
+      "engine": "no_tip",
+      "analytic": "no_tip",
+      "massSensitivity": "stable",
+      "status": "agree"
+    }
+  ],
+  "playback": {
+    "keyframesUrl": "runs/run_earthquake_mj_6189f7dae483.poses.json",
+    "format": "poses.v2",
+    "fps": 60,
+    "meshesUrl": "rooms/sess_f1fce8c3bd0316f7/assets"
+  },
+  "summary": {
+    "eventCount": 11,
+    "findingCount": 0,
+    "blockedRoutes": [
+      "door_02"
+    ],
+    "limitations": [
+      "Rigid bodies; masses and contents are estimates confirmed by the user.",
+      "Synthetic floor-acceleration training shake; not an earthquake magnitude and not a prediction.",
+      "Walls and floor are idealized; the building's own response is not modelled.",
+      "Unknown anchoring is treated as not anchored.",
+      "Verifier: analytic rigid rocking block (Housner 1963), uniform mass, no sliding, rocking checked separately about the width and depth base edges.",
+      "Objects without a 3D mesh are simulated as boxes of their size."
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "runId": "run_accessibility_7df8c65d8b65",
+  "moduleId": "accessibility",
+  "engine": "reach_and_path",
+  "source": "engine",
+  "scenario": null,
+  "interventions": [],
+  "events": [],
+  "findings": [],
+  "routes": [],
+  "verification": [],
+  "playback": {
+    "keyframesUrl": null,
+    "meshesUrl": "rooms/sess_f1fce8c3bd0316f7/assets"
+  },
+  "summary": {
+    "eventCount": 0,
+    "findingCount": 0,
+    "blockedRoutes": [],
+    "limitations": [
+      "Rule checks on the confirmed room only; nothing is simulated.",
+      "Footprints are the confirmed sizes as rectangles; legs, knee space and door swing are not modelled.",
+      "Thresholds are common wheelchair guidance (about 0.8 m doors, 0.9 m paths, 1.2 m approach, 1.5 m turning circle), not a building code check.",
+      "Sizes and positions are estimates confirmed by the user."
+    ]
+  }
+}

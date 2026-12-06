@@ -1,0 +1,1277 @@
+{
+  "view": "A (one photo of an office lobby)",
+  "photoSha256": "b7bd0c3b2ed9178d3f84743db4b5e21465b3b1e7b7e9c33466990694056e45fb",
+  "falCalls": {
+    "live": {
+      "sam31": 20,
+      "sam3d": 2,
+      "sam3dObjects": 10
+    },
+    "note": "one paid run approved by the human; the hand-off is a cache replay, 0 calls"
+  },
+  "manualCorrections": [
+    {
+      "objectId": "obj_02",
+      "removed": true,
+      "note": "obj_02 removed"
+    }
+  ],
+  "metric": {
+    "scale": 1.9745,
+    "spread": 0.368,
+    "clamped": [
+      {
+        "objectId": "obj_09",
+        "axis": "depth",
+        "fromM": 0.5959,
+        "toM": 0.05
+      },
+      {
+        "objectId": "obj_10",
+        "axis": "depth",
+        "fromM": 0.1767,
+        "toM": 0.05
+      },
+      {
+        "objectId": "obj_10",
+        "axis": "width",
+        "fromM": 0.4887,
+        "toM": 0.9
+      }
+    ],
+    "warnings": []
+  },
+  "buildWarnings": [
+    "Sizes were set to metres from 4 known objects (scale 1.97). Please check them.",
+    "obj_09 depth set to a typical 0.05 m (scan gave 0.60 m).",
+    "obj_10 depth set to a typical 0.05 m (scan gave 0.18 m).",
+    "obj_10 width set to a typical 0.90 m (scan gave 0.49 m)."
+  ],
+  "collision": {
+    "obj_04": "box (its mesh's pot is ~0.19 m wide: it tipped over with no shake)",
+    "others": "CoACD, 180 s budget"
+  },
+  "objects": [
+    {
+      "id": "obj_01",
+      "label": "chair",
+      "dimensionsM": {
+        "width": 0.4857,
+        "height": 0.8105,
+        "depth": 0.5284
+      },
+      "position": [
+        -0.4007,
+        0.0,
+        0.2788
+      ],
+      "massKg": 6.2,
+      "comHeightM": null,
+      "glbBytes": 1560984
+    },
+    {
+      "id": "obj_03",
+      "label": "phone_booth",
+      "dimensionsM": {
+        "width": 1.1146,
+        "height": 2.1781,
+        "depth": 1.04
+      },
+      "position": [
+        0.9439,
+        0.0,
+        0.24285
+      ],
+      "massKg": 250.0,
+      "comHeightM": null,
+      "glbBytes": 1268820
+    },
+    {
+      "id": "obj_04",
+      "label": "potted_plant",
+      "dimensionsM": {
+        "width": 1.2023,
+        "height": 1.7306,
+        "depth": 1.3393
+      },
+      "position": [
+        -1.6585,
+        0.0,
+        -1.3106
+      ],
+      "massKg": 15.0,
+      "comHeightM": 0.35,
+      "glbBytes": 1929240
+    },
+    {
+      "id": "obj_05",
+      "label": "potted_plant",
+      "dimensionsM": {
+        "width": 1.4272,
+        "height": 1.5922,
+        "depth": 1.1875
+      },
+      "position": [
+        1.5461,
+        0.0,
+        1.3866
+      ],
+      "massKg": 15.0,
+      "comHeightM": 0.35,
+      "glbBytes": 1891632
+    },
+    {
+      "id": "obj_06",
+      "label": "potted_plant",
+      "dimensionsM": {
+        "width": 0.4559,
+        "height": 0.6267,
+        "depth": 0.4905
+      },
+      "position": [
+        0.12865,
+        0.0,
+        -0.37345
+      ],
+      "massKg": 5.0,
+      "comHeightM": null,
+      "glbBytes": 1572928
+    },
+    {
+      "id": "obj_07",
+      "label": "stanchion",
+      "dimensionsM": {
+        "width": 0.3671,
+        "height": 0.8946,
+        "depth": 0.358
+      },
+      "position": [
+        0.1798,
+        0.0,
+        0.5014
+      ],
+      "massKg": 8.0,
+      "comHeightM": null,
+      "glbBytes": 1218372
+    },
+    {
+      "id": "obj_08",
+      "label": "stanchion",
+      "dimensionsM": {
+        "width": 0.3969,
+        "height": 0.9675,
+        "depth": 0.3906
+      },
+      "position": [
+        0.15815,
+        0.0,
+        0.0971
+      ],
+      "massKg": 8.0,
+      "comHeightM": null,
+      "glbBytes": 1021788
+    }
+  ],
+  "runs": {
+    "earthquake.mmi5.baseline": {
+      "runId": "run_earthquake_mj_3743515551c3",
+      "interventions": [],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi5.anchor-booth": {
+      "runId": "run_earthquake_mj_489343a3c961",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi5.fixed": {
+      "runId": "run_earthquake_mj_bded07158414",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_06",
+          "params": {
+            "position": [
+              -2.0,
+              0.0,
+              1.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_07",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -0.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_08",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi6.baseline": {
+      "runId": "run_earthquake_mj_861ddd369df7",
+      "interventions": [],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi6.anchor-booth": {
+      "runId": "run_earthquake_mj_8cba26ec7b6d",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi6.fixed": {
+      "runId": "run_earthquake_mj_69a9596e9d1a",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_06",
+          "params": {
+            "position": [
+              -2.0,
+              0.0,
+              1.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_07",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -0.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_08",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi7.baseline": {
+      "runId": "run_earthquake_mj_0fa078421642",
+      "interventions": [],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi7.anchor-booth": {
+      "runId": "run_earthquake_mj_a6bc1fece34a",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi7.fixed": {
+      "runId": "run_earthquake_mj_521faa87d2ec",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_06",
+          "params": {
+            "position": [
+              -2.0,
+              0.0,
+              1.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_07",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -0.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_08",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi8.baseline": {
+      "runId": "run_earthquake_mj_cd0e4b3339ec",
+      "interventions": [],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_03",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "collide",
+          "obj_03",
+          "medium"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ],
+        [
+          "obj_07",
+          "collide",
+          "obj_03",
+          "medium"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_07",
+          "collide",
+          "obj_08",
+          "medium"
+        ],
+        [
+          "obj_07",
+          "tip",
+          null,
+          "medium"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi8.anchor-booth": {
+      "runId": "run_earthquake_mj_521c1233d82a",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ],
+        [
+          "obj_06",
+          "collide",
+          "obj_08",
+          "medium"
+        ],
+        [
+          "obj_08",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_07",
+          "wobble",
+          null,
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.mmi8.fixed": {
+      "runId": "run_earthquake_mj_edaa1b6d739b",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_06",
+          "params": {
+            "position": [
+              -2.0,
+              0.0,
+              1.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_07",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -0.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_08",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ],
+        [
+          "obj_07",
+          "wobble",
+          null,
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "earthquake.strong.baseline": {
+      "runId": "run_earthquake_mj_078877d6a9eb",
+      "interventions": [],
+      "events": [
+        [
+          "obj_03",
+          "collide",
+          "obj_05",
+          "medium"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_07",
+          "collide",
+          "obj_03",
+          "medium"
+        ],
+        [
+          "obj_06",
+          "path_obstructed",
+          "door_02",
+          "high"
+        ],
+        [
+          "obj_07",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_08",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_07",
+          "collide",
+          "obj_05",
+          "medium"
+        ],
+        [
+          "obj_03",
+          "tip",
+          null,
+          "high"
+        ],
+        [
+          "obj_07",
+          "collide",
+          "obj_08",
+          "medium"
+        ],
+        [
+          "obj_04",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_01",
+          "collide",
+          "obj_07",
+          "medium"
+        ],
+        [
+          "obj_08",
+          "collide",
+          "obj_03",
+          "medium"
+        ],
+        [
+          "obj_05",
+          "slide",
+          null,
+          "medium"
+        ],
+        [
+          "obj_01",
+          "tip",
+          null,
+          "medium"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "uncertain"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": [
+        "door_02"
+      ]
+    },
+    "earthquake.strong.anchor-booth": {
+      "runId": "run_earthquake_mj_6189f7dae483",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_06",
+          "path_obstructed",
+          "door_02",
+          "high"
+        ],
+        [
+          "obj_07",
+          "collide",
+          "obj_03",
+          "medium"
+        ],
+        [
+          "obj_07",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_01",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_08",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_04",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_06",
+          "collide",
+          "obj_08",
+          "medium"
+        ],
+        [
+          "obj_07",
+          "collide",
+          "obj_01",
+          "medium"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": [
+        "door_02"
+      ]
+    },
+    "earthquake.strong.fixed": {
+      "runId": "run_earthquake_mj_e6e73f60cb5e",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_06",
+          "params": {
+            "position": [
+              -2.0,
+              0.0,
+              1.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_07",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -0.6
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "move_object",
+          "objectId": "obj_08",
+          "params": {
+            "position": [
+              2.1,
+              0.0,
+              -1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "obj_05",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_05",
+          "collide",
+          "obj_03",
+          "low"
+        ],
+        [
+          "obj_06",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_08",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_01",
+          "wobble",
+          null,
+          "low"
+        ],
+        [
+          "obj_07",
+          "tip",
+          null,
+          "medium"
+        ],
+        [
+          "obj_04",
+          "wobble",
+          null,
+          "low"
+        ]
+      ],
+      "findings": [],
+      "verification": [
+        [
+          "obj_03",
+          "agree"
+        ],
+        [
+          "obj_04",
+          "agree"
+        ],
+        [
+          "obj_05",
+          "agree"
+        ]
+      ],
+      "blockedRoutes": []
+    },
+    "child_safety.baseline": {
+      "runId": "run_child_safety_f14ffb8b3847",
+      "interventions": [],
+      "events": [],
+      "findings": [
+        [
+          "obj_03",
+          "tall_furniture_unanchored",
+          "high"
+        ],
+        [
+          "obj_04",
+          "tall_furniture_unanchored",
+          "high"
+        ],
+        [
+          "obj_05",
+          "tall_furniture_unanchored",
+          "high"
+        ]
+      ],
+      "verification": [],
+      "blockedRoutes": []
+    },
+    "child_safety.fixed": {
+      "runId": "run_child_safety_d9cdfb894200",
+      "interventions": [
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_03"
+        },
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_04"
+        },
+        {
+          "type": "anchor_assumed",
+          "objectId": "obj_05"
+        }
+      ],
+      "events": [],
+      "findings": [],
+      "verification": [],
+      "blockedRoutes": []
+    },
+    "accessibility.baseline": {
+      "runId": "run_accessibility_7df8c65d8b65",
+      "interventions": [],
+      "events": [],
+      "findings": [],
+      "verification": [],
+      "blockedRoutes": []
+    },
+    "accessibility.fixed": {
+      "runId": "run_accessibility_7df8c65d8b65",
+      "interventions": [],
+      "events": [],
+      "findings": [],
+      "verification": [],
+      "blockedRoutes": []
+    }
+  },
+  "schemaErrors": []
+}
