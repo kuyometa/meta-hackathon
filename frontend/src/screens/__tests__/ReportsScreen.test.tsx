@@ -46,7 +46,7 @@ describe('Reports (mock API)', () => {
         <Harness />
       </SessionProvider>,
     );
-    await screen.findByText(recCopy.title);
+    await screen.findByRole('header', { name: `${recCopy.title}.` });
     await fireEvent.press(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ }));
     await waitFor(() => expect(screen.queryByText(/Comparing|…/)).toBeNull());
     await fireEvent.press(screen.getByRole('button', { name: 'open reports' }));
@@ -102,7 +102,7 @@ describe('Mark as done (#119)', () => {
         <Harness />
       </SessionProvider>,
     );
-    await screen.findByText(recCopy.title);
+    await screen.findByRole('header', { name: `${recCopy.title}.` });
     const card = within(screen.getByTestId('rec-rec_01'));
     const box = card.getByRole('checkbox', { name: 'Mark as done: Consider anchoring the bookshelf to the wall' });
     expect(box).not.toBeChecked();

@@ -33,10 +33,13 @@ import { demoV3 } from '../api/demoV3';
 import { isDemoSession } from '../api/demo';
 import { plainDashes } from '../components/text/plainDashes';
 import { CreditLine, RuleBasedNote } from '../components/text/Credits';
-import { GridBackdrop } from '../components/deck/Deck';
+import { DotHeadline, GridBackdrop, Overline, Rule } from '../components/deck/Deck';
+import { Mascot } from '../components/home/Mascot';
 
 export const recCopy = {
-  title: 'What to fix first',
+  /** Without the final full stop: the headline adds a blue dot (#190). */
+  title: "Glimmer's ideas",
+  mascot: 'Here is what I would fix first.',
   loading: 'Asking the safety agent…',
   observations: 'What happened',
   retry: 'Try again',
@@ -128,7 +131,11 @@ export function Recommendations({
     );
   }
 
-  const shown = analysis.recommendations.slice(0, MAX_RECS);
+  // Worst first (#190): high, then medium, then low; the agent's order within a level.
+  const rank = { high: 0, medium: 1, low: 2 } as const;
+  const shown = [...analysis.recommendations]
+    .sort((a, b) => (rank[a.priority] ?? 3) - (rank[b.priority] ?? 3))
+    .slice(0, MAX_RECS);
   // All fixes at once (#128). The demo room uses its recorded set (the skateboard's new
   // spot included); elsewhere each recommendation's own assumption.
   // Rule-check modules (Child Safety, Accessibility) have no compare yet (#168, #178).
@@ -172,21 +179,17 @@ export function Recommendations({
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={[typography.title, { color: colors.text }]}>
-        {recCopy.title}
-      </Text>
+      <Overline parts={['06', 'Advice']} />
+      <Mascot size={90} message={recCopy.mascot} />
+      <DotHeadline>{recCopy.title}</DotHeadline>
       <Text style={[typography.headline, { color: colors.text }]}>{plainDashes(analysis.headline)}</Text>
+      {analysis.source === 'muse_glimmer' ? (
+        <Text style={[typography.overline, { color: colors.textMuted }]} testID="glimmer-credit">
+          Muse Glimmer
+        </Text>
+      ) : null}
       <RuleBasedNote source={analysis.source} />
-
-      <Text accessibilityRole="header" style={[typography.caption, { color: colors.textMuted, fontWeight: '600' }]}>
-        {recCopy.observations.toUpperCase()}
-      </Text>
-      {analysis.observations.map((o, i) => (
-        <View key={`${o.objectId}-${i}`} style={styles.obs}>
-          <Text style={[typography.body, styles.grow, { color: colors.text }]}>{plainDashes(o.text)}</Text>
-          <VerificationBadge status={verificationOf(o.objectId, run, analysis)} />
-        </View>
-      ))}
+      <Rule />
 
       {shown.map((rec) => (
         <RecommendationCard
@@ -228,6 +231,16 @@ export function Recommendations({
           ) : null}
         </View>
       ) : null}
+
+      <Text accessibilityRole="header" style={[typography.overline, { color: colors.textMuted }]}>
+        {recCopy.observations}
+      </Text>
+      {analysis.observations.map((o, i) => (
+        <View key={`${o.objectId}-${i}`} style={styles.obs}>
+          <Text style={[typography.body, styles.grow, { color: colors.text }]}>{plainDashes(o.text)}</Text>
+          <VerificationBadge status={verificationOf(o.objectId, run, analysis)} />
+        </View>
+      ))}
 
       {analysis.followUpQuestion ? (
         <Text style={[typography.body, { color: colors.textMuted }]}>{analysis.followUpQuestion}</Text>

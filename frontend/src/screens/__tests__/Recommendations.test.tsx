@@ -20,7 +20,7 @@ async function setup(api = new MockSafeTwinApi()) {
   const compared: ComparisonResult[] = [];
   // The synthetic room's request: these tests pin the legacy fixtures; demo-v2 has its own below.
   await render(<Recommendations api={api} request={fixtures.runRequestMujoco} onCompare={(c) => compared.push(c)} />);
-  await screen.findByText(recCopy.title);
+  await screen.findByRole('header', { name: `${recCopy.title}.` });
   return { api, compared };
 }
 
@@ -97,7 +97,7 @@ describe('Recommendations (mock API)', () => {
     expect(await screen.findByText('agent offline')).toBeOnTheScreen();
     fail = false;
     await fireEvent.press(screen.getByRole('button', { name: recCopy.retry }));
-    expect(await screen.findByText(recCopy.title)).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: `${recCopy.title}.` })).toBeOnTheScreen();
   });
 });
 
@@ -107,7 +107,7 @@ describe('Recommendations with the run from Simulate', () => {
     const run = await api.runModule('earthquake', fixtures.runRequestMujoco);
     const spy = jest.spyOn(api, 'runModule');
     await render(<Recommendations api={api} run={run} onCompare={() => {}} />);
-    expect(await screen.findByText(recCopy.title)).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: `${recCopy.title}.` })).toBeOnTheScreen();
     expect(spy).not.toHaveBeenCalled();
   });
 });
@@ -136,7 +136,7 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
   async function demoSetup() {
     const compared: ComparisonResult[] = [];
     await render(<Recommendations api={new MockSafeTwinApi()} onCompare={(c) => compared.push(c)} />);
-    await screen.findByText(recCopy.title);
+    await screen.findByRole('header', { name: `${recCopy.title}.` });
     return compared;
   }
 
@@ -150,6 +150,12 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
     // Offline source line (#144).
     expect(screen.getAllByText('Source: AFAD home earthquake preparedness guidance').length).toBeGreaterThan(0);
     expect(screen.queryByText(/placeholder/i)).toBeNull();
+    // Glimmer's ideas (#190): a quiet Muse Glimmer credit, level tags, worst first.
+    expect(screen.getByTestId('glimmer-credit')).toHaveTextContent('Muse Glimmer');
+    const tags = screen.getAllByText(/^(High|Medium|Low) ·$/).map((t) => String(t.props.children[0]));
+    const rank = { High: 0, Medium: 1, Low: 2 } as Record<string, number>;
+    expect(tags.length).toBeGreaterThan(0);
+    expect(tags.map((t) => rank[t])).toEqual([...tags.map((t) => rank[t])].sort((x, y) => x - y));
     expect(screen.getByText('Anchor the bookshelf')).toBeOnTheScreen();
     expect(screen.getByText('Keep exit clear')).toBeOnTheScreen();
     expect(screen.getByText('Move the skateboard')).toBeOnTheScreen();
@@ -170,7 +176,7 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
     const spy = jest.spyOn(api, 'compare');
     const compared: ComparisonResult[] = [];
     await render(<Recommendations api={api} onCompare={(c) => compared.push(c)} />);
-    await screen.findByText(recCopy.title);
+    await screen.findByRole('header', { name: `${recCopy.title}.` });
     expect(screen.getByText(/Runs the same shake again if the bookshelf were anchored, if the skateboard were moved, if the office chair were anchored\./)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /^Try all fixes/ }));
     await waitFor(() => expect(compared).toHaveLength(1));

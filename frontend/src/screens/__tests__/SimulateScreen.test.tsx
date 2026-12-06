@@ -4,8 +4,10 @@ import { demoV3 } from '../../api/demoV3';
 import { ApiError } from '../../api/errors';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
-import { simulateCopy } from '../../components/simulate/SimulateFlow';
+import { childCheckTiming, simulateCopy } from '../../components/simulate/SimulateFlow';
 import { Simulate, simulateScreenCopy } from '../SimulateScreen';
+
+childCheckTiming.stepMs = 0;
 
 // The 3D replay is a WebView; here it is a marker that shows which run it would play.
 jest.mock('../../components/simulate/LazyPlayer', () => {
@@ -20,14 +22,17 @@ jest.mock('../../components/simulate/LazyPlayer', () => {
 async function setup(api = new MockSafeTwinApi()) {
   const handed: { request: ModuleRunRequest; run: ModuleRunResult }[] = [];
   await render(<Simulate api={api} onSeeWhatHelps={(request, run) => handed.push({ request, run })} />);
-  await screen.findByRole('radio', { name: 'Earthquake' });
+  // The module picker first; Earthquake opens its questions (#190).
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Earthquake' }));
   return { api, handed };
 }
 
 describe('Simulate (mock API)', () => {
-  it('lists modules: earthquake available, the others coming soon', async () => {
-    await setup();
-    expect(screen.getByLabelText('Fire, coming soon')).toBeOnTheScreen();
+  it('lists modules: earthquake available, the others coming soon; Earthquake asks its questions', async () => {
+    await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} />);
+    expect(await screen.findByLabelText('Fire, coming soon')).toBeOnTheScreen();
+    expect(screen.queryByRole('adjustable', { name: 'Shake intensity' })).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Earthquake' }));
     expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toBeOnTheScreen();
     expect(screen.getByText(/Training scenario, not an earthquake prediction/)).toBeOnTheScreen();
   });
@@ -50,6 +55,17 @@ describe('Simulate (mock API)', () => {
     // The recorded request exactly, so the backend's cache serves it too.
     expect(handed[0].request).toEqual(demoV3.requests.baseline);
     expect(handed[0].run.engine).toBe('physics_mujoco');
+  });
+
+  it('the check plays step by step (#190): physics scene, the shake at its level, the double check', async () => {
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+    await screen.findByTestId('run-result');
+    const steps = within(screen.getByTestId('check-steps'));
+    for (const label of ['Building the physics scene · MuJoCo', 'Shaking the room · Violent', 'Double-checking with the tipping model']) {
+      expect(steps.getByLabelText(`${label}: done`)).toBeOnTheScreen();
+    }
+    expect(screen.getByRole('header', { name: `${simulateCopy.doneTitle}.` })).toBeOnTheScreen();
   });
 
   it('the slider sets the shake the run asks for (#155)', async () => {

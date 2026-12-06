@@ -61,6 +61,7 @@ describe('Child Safety (beta, #168)', () => {
   it('switching back to Earthquake brings the slider and the shake back unchanged', async () => {
     await render(<Simulate api={new MockSafeTwinApi()} onSeeWhatHelps={() => {}} />);
     await fireEvent.press(await screen.findByRole('radio', { name: 'Child Safety' }));
+    await fireEvent.press(screen.getByRole('button', { name: simulateCopy.another }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Earthquake' }));
     expect(screen.getByRole('adjustable', { name: 'Shake intensity' })).toHaveAccessibilityValue({ text: 'Violent' });
     expect(screen.getByRole('button', { name: simulateCopy.run })).toBeOnTheScreen();
