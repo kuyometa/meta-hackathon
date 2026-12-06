@@ -38,7 +38,17 @@ def context(twin: dict[str, Any], run: dict[str, Any]) -> output.RunContext:
         actions=frozenset(tools.allowed_actions(run["moduleId"])),
         source_ids=frozenset(source_library()),
         verification={v["objectId"]: v["status"] for v in run.get("verification") or []},
+        names=_names(twin),
     )
+
+
+def _names(twin: dict[str, Any]) -> dict[str, str]:
+    names = {
+        o["id"]: (o.get("displayName") or o.get("label") or "").replace("_", " ").lower()
+        for o in twin.get("objects", [])
+    }
+    names.update({x["id"]: x.get("kind") or "opening" for x in twin.get("openings", [])})
+    return {k: v for k, v in names.items() if v}
 
 
 def build_prompt(twin: dict[str, Any], run: dict[str, Any]) -> str:
@@ -54,7 +64,10 @@ def build_prompt(twin: dict[str, Any], run: dict[str, Any]) -> str:
         + "\n\nNow call create_recommendation_plan: reply with the JSON object only. At most "
         f"{output.MAX_OBSERVATIONS} observations and {output.MAX_RECOMMENDATIONS} "
         "recommendations, most important first, each citing one or two source ids. Every "
-        "text is one short sentence of at most 20 words."
+        "text is one short sentence of at most 20 words. In every text, call objects and "
+        "openings by their name ('the bookshelf', 'the door'), never by their id; ids go only "
+        "in objectId and targetObjectId. If nothing serious happened, say so: do not invent "
+        "hazards."
     )
 
 

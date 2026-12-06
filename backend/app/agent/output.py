@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -93,6 +93,29 @@ class RunContext:
     actions: frozenset[str]
     source_ids: frozenset[str]
     verification: dict[str, str]
+    # Object and opening ids -> the name the user sees ("obj_01" -> "bookshelf").
+    names: dict[str, str] = field(default_factory=dict)
+
+
+_ID = re.compile(r"\b(?:(the|The) )?((?:obj|door|window|opening)_[A-Za-z0-9-]+)\b")
+
+
+def name_ids(text: str, names: dict[str, str]) -> str:
+    """Raw ids in a text the user reads become names: "obj_01 tips" -> "The bookshelf tips".
+
+    An id with no known name is left as is (the guardrails already rejected unknown
+    object ids in the structured fields).
+    """
+
+    def swap(m: re.Match[str]) -> str:
+        name = names.get(m.group(2))
+        if name is None:
+            return m.group(0)
+        at_start = m.start() == 0 or text[: m.start()].rstrip().endswith((".", "!", "?"))
+        article = m.group(1) or ("The" if at_start else "the")
+        return f"{article} {name}"
+
+    return _ID.sub(swap, text)
 
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
@@ -140,19 +163,22 @@ def to_payload(out: AgentOutput, ctx: RunContext) -> dict[str, Any]:
     observations = []
     for obs in out.observations:
         item = obs.model_dump()
+        item["text"] = name_ids(item["text"], ctx.names)
         status = ctx.verification.get(obs.objectId or "")
         if status is not None:
             item["verification"] = status
             if status == "uncertain":
                 item["confidence"] = "low"
         observations.append(item)
-    recommendations = [
-        {"id": f"rec_{i:02d}", **rec.model_dump()}
-        for i, rec in enumerate(out.recommendations, start=1)
-    ]
+    recommendations = []
+    for i, rec in enumerate(out.recommendations, start=1):
+        item = {"id": f"rec_{i:02d}", **rec.model_dump()}
+        for key in ("title", "why", "uncertainty"):
+            item[key] = name_ids(item[key], ctx.names)
+        recommendations.append(item)
     return {
-        "headline": out.headline,
+        "headline": name_ids(out.headline, ctx.names),
         "observations": observations,
         "recommendations": recommendations,
-        "followUpQuestion": out.followUpQuestion,
+        "followUpQuestion": out.followUpQuestion and name_ids(out.followUpQuestion, ctx.names),
     }

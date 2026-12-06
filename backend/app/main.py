@@ -20,7 +20,14 @@ from app.api.v1 import router as v1_router
 from app.assets import AssetStore
 from app.attributes import AttributeModel
 from app.config import Settings, get_settings
-from app.contracts import DEMO_SESSION_ID, SCANNED_ROOM, demo_runs, fixture, scanned_glbs
+from app.contracts import (
+    DEMO_ROOM_DIR,
+    DEMO_SESSION_ID,
+    SCANNED_ROOM,
+    demo_runs,
+    fixture,
+    scanned_glbs,
+)
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
 from app.jobs import JobStore, default_executor
 from app.jobs.reconstruct import FalFactory, Reconstructor
@@ -57,7 +64,7 @@ def create_app(
     )
     app.state.settings = settings
     # Muse Glimmer (#28): recordings are always served; live calls only with GLIMMER_LIVE.
-    app.state.recordings = RecordingStore(settings.recordings_dir)
+    app.state.recordings = RecordingStore(settings.recordings_dir, [DEMO_ROOM_DIR / "agent"])
     app.state.glimmer = (
         glimmer
         if glimmer is not None

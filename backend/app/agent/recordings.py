@@ -45,8 +45,23 @@ def run_key(run: dict[str, Any]) -> str:
 
 
 class RecordingStore:
-    def __init__(self, directory: Path) -> None:
+    """Recordings in ``directory`` (written here), plus read-only hand-off folders.
+
+    A hand-off folder (e.g. ``contracts/fixtures/demo-v3/agent/``, #160) has an
+    ``index.json`` listing ``{runId, runKey, file}``; its records are looked up by runKey.
+    A local recording for the same run wins.
+    """
+
+    def __init__(self, directory: Path, handoffs: list[Path] | None = None) -> None:
         self._dir = directory
+        self._handoff: dict[str, Path] = {}
+        for folder in handoffs or []:
+            index = folder / "index.json"
+            if not index.is_file():
+                continue
+            for entry in json.loads(index.read_text(encoding="utf-8")).get("recordings", []):
+                if _KEY.match(entry.get("runKey", "")) and "/" not in entry["file"]:
+                    self._handoff.setdefault(entry["runKey"], folder / entry["file"])
 
     def _path(self, key: str) -> Path:
         if not _KEY.match(key):
@@ -69,7 +84,10 @@ class RecordingStore:
 
     def serve(self, twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any] | None:
         """The recorded analysis for this run, re-checked against it, or ``None``."""
-        path = self._path(run_key(run))
+        key = run_key(run)
+        path = self._path(key)
+        if not path.is_file():
+            path = self._handoff.get(key, path)
         if not path.is_file():
             return None
         try:

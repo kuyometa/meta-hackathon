@@ -394,3 +394,65 @@ def test_the_run_schema_allows_exactly_the_runs_ids_actions_and_sources() -> Non
         output_schema()["$defs"]["Recommendation"]["properties"]["targetObjectId"]
         != (rec["targetObjectId"])
     )  # without a run, the generic schema
+
+
+# --- names, not ids (#160) ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("obj_01 tips and blocks door_01.", "The bookshelf tips and blocks the door."),
+        ("In this scenario the obj_01 tips.", "In this scenario the bookshelf tips."),
+        ("It slid. obj_02 stayed.", "It slid. The bed stayed."),
+        ("Nothing about obj_99 here.", "Nothing about obj_99 here."),
+        ("No ids at all.", "No ids at all."),
+    ],
+)
+def test_ids_in_texts_become_names(text: str, expected: str) -> None:
+    names = {"obj_01": "bookshelf", "obj_02": "bed", "door_01": "door"}
+    assert output.name_ids(text, names) == expected
+
+
+def test_a_reply_with_raw_ids_is_shown_with_names_and_keeps_ids_in_fields() -> None:
+    twin, run = demo()
+    raw = reply(headline="Anchor obj_01 by door_01")
+    raw["recommendations"][0]["why"] = "obj_01 tipped in the simulation."
+    analysis = glimmer_analysis(FakeServer(raw).client(), twin, run, timeout_s=5)
+    assert_valid(analysis, "safety-analysis")
+    name = next(o for o in twin["objects"] if o["id"] == "obj_01")
+    name = (name.get("displayName") or name["label"]).replace("_", " ").lower()
+    assert "obj_01" not in json.dumps([analysis["headline"], analysis["recommendations"][0]["why"]])
+    assert analysis["headline"].startswith(f"Anchor the {name}")
+    assert analysis["recommendations"][0]["targetObjectId"] == "obj_01"
+
+
+# --- hand-off folder (#160) ---------------------------------------------------------------
+
+
+def test_a_hand_off_folder_is_served_by_run_key(settings: Settings, tmp_path) -> None:
+    client = make_client(settings)
+    run = baseline_run(client)
+    local = recordings.RecordingStore(tmp_path / "rec")
+    made = local.save(run, output.to_payload(output.parse(json.dumps(reply()), context(
+        client.get(f"{API}/rooms/{DEMO_SESSION_ID}").json(), run)), context(
+        client.get(f"{API}/rooms/{DEMO_SESSION_ID}").json(), run)), {"latencyMs": 7})  # fmt: skip
+    handoff = tmp_path / "agent"
+    handoff.mkdir()
+    (handoff / f"{run['runId']}.analysis.json").write_bytes(made.read_bytes())
+    index = {"recordings": [{"runId": run["runId"], "runKey": recordings.run_key(run),
+                             "file": f"{run['runId']}.analysis.json"}]}  # fmt: skip
+    (handoff / "index.json").write_text(json.dumps(index), encoding="utf-8")
+
+    twin = client.get(f"{API}/rooms/{DEMO_SESSION_ID}").json()
+    store = recordings.RecordingStore(settings.recordings_dir, [handoff])
+    served = store.serve(twin, run)
+    assert served is not None and served["modelRun"]["status"] == "cached"
+    assert served["source"] == "muse_glimmer"
+    # Another result is not served from the hand-off.
+    other = {**run, "events": run["events"][1:]}
+    assert store.serve(twin, other) is None
+    # An index entry pointing outside the folder is ignored.
+    index["recordings"][0]["file"] = "../x.json"
+    (handoff / "index.json").write_text(json.dumps(index), encoding="utf-8")
+    assert recordings.RecordingStore(settings.recordings_dir, [handoff]).serve(twin, run) is None
