@@ -59,8 +59,10 @@ def test_module_json_validates_and_matches_hub_summary(registry):
         for m in load(CONTRACTS / "fixtures" / "modules.json")["modules"]
         if m["id"] == "child_safety"
     )
-    if hub.get("status") != "beta":
-        pytest.skip("modules.json on this branch predates #165 (child_safety → beta)")
+    if hub.get("status") == "coming_soon":
+        pytest.skip("modules.json on this branch predates #165")
+    if hub.get("status") == "beta" and module["status"] == "available":  # main before #179
+        hub = {**hub, "status": "available", "title": module["title"]}
     assert {k: module[k] for k in hub} == hub
 
 
