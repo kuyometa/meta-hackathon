@@ -13,15 +13,29 @@ jest.mock('../components/scan/photoPicker', () => ({
 describe('App shell (#188)', () => {
   beforeEach(() => jest.mocked(pickPhoto).mockClear());
 
-  it('Home has only the mascot, the headline and one choice', async () => {
+  it('Home has the mascot, the headline and three choices (#202)', async () => {
     await render(<App />);
 
     expect(await screen.findByRole('header', { name: `${homeCopy.headline}.` })).toBeOnTheScreen();
     expect(screen.getByRole('image', { name: 'SafeTwin mascot' })).toBeOnTheScreen();
-    const buttons = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel ?? '');
     expect(screen.getByRole('button', { name: homeCopy.scanCta })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: homeCopy.uploadCta })).toBeOnTheScreen();
-    expect(buttons.filter((n: string) => /demo/i.test(n))).toEqual([]);
+    expect(screen.getByRole('button', { name: homeCopy.demoCta })).toBeOnTheScreen();
+    // The human: "Feel safer at home", and the demo room first, above Scan and Upload.
+    expect(homeCopy.headline).toBe('Feel safer at home');
+    const actions = screen.getAllByRole('button', {
+      name: new RegExp(`^(${homeCopy.demoCta}|${homeCopy.scanCta}|${homeCopy.uploadCta})$`),
+    });
+    [homeCopy.demoCta, homeCopy.scanCta, homeCopy.uploadCta].forEach((cta, i) => expect(actions[i]).toHaveTextContent(cta));
+  });
+
+  it('Use the demo room opens the bedroom at once: its photo first, no room choice, no picker (#202)', async () => {
+    await render(<App />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: homeCopy.demoCta }));
+    expect(await screen.findByTestId('processing-photo')).toBeOnTheScreen();
+    expect(screen.queryByTestId('room-choice')).toBeNull();
+    expect(pickPhoto).not.toHaveBeenCalled();
   });
 
   it('the tab bar keeps only Home and Reports (a linear flow)', async () => {
@@ -35,19 +49,25 @@ describe('App shell (#188)', () => {
     }
   });
 
-  it('Scan a room opens Scan and the camera at once', async () => {
+  it('Scan a room: the long-wait note, then the camera', async () => {
     await render(<App />);
 
     await fireEvent.press(await screen.findByRole('button', { name: homeCopy.scanCta }));
-    expect(await screen.findByText(scanCopy.how)).toBeOnTheScreen();
+    // The human: a real scan takes 5 to 10 minutes, so Scan says so first and offers the demo room.
+    expect(await screen.findByText(scanCopy.waitNote)).toBeOnTheScreen();
+    expect(pickPhoto).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     await waitFor(() => expect(pickPhoto).toHaveBeenCalledWith('camera'));
   });
 
-  it('Upload a photo opens Scan and the photo library at once', async () => {
+  it('Upload a photo: the long-wait note, then the photo library', async () => {
     await render(<App />);
 
     await fireEvent.press(await screen.findByRole('button', { name: homeCopy.uploadCta }));
-    expect(await screen.findByText(scanCopy.how)).toBeOnTheScreen();
+    // The human: a real scan takes 5 to 10 minutes, so Scan says so first and offers the demo room.
+    expect(await screen.findByText(scanCopy.waitNote)).toBeOnTheScreen();
+    expect(pickPhoto).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     await waitFor(() => expect(pickPhoto).toHaveBeenCalledWith('library'));
   });
 });

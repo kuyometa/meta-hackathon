@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
 
 import type { TwinObject } from '../../api/types';
@@ -28,6 +29,9 @@ export function ProcessingPhoto({
 }) {
   const { colors } = useTheme();
   const shown = boxes.filter((o) => o.bbox2d);
+  // The frame's measured size, given to the image in points: on the phone an absolute-fill
+  // image drew the bundled photo at its own 1280 × 720 size (only a corner of wall showed).
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   return (
     <View
       testID="processing-photo"
@@ -35,9 +39,20 @@ export function ProcessingPhoto({
       accessibilityRole="image"
       accessibilityLabel={shown.length ? `${label}, ${shown.length} objects marked` : label}
       style={[styles.frame, { aspectRatio: aspect, borderColor: colors.border, backgroundColor: colors.surface }]}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        setSize((s) => (s && s.width === width && s.height === height ? s : { width, height }));
+      }}
     >
       {source ? (
-        <Image source={source} style={StyleSheet.absoluteFill} resizeMode="stretch" />
+        size ? (
+          <Image
+            source={source}
+            style={[styles.photo, { width: size.width, height: size.height }]}
+            resizeMode="stretch"
+            testID="processing-photo-image"
+          />
+        ) : null
       ) : (
         <Text style={[typography.caption, styles.note, { color: colors.textMuted }]}>{processingPhotoCopy.placeholder}</Text>
       )}
@@ -64,6 +79,7 @@ export function ProcessingPhoto({
 
 const styles = StyleSheet.create({
   frame: { width: '100%', borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
+  photo: { position: 'absolute', top: 0, left: 0 },
   note: { position: 'absolute', bottom: spacing.xs, left: spacing.sm, right: spacing.sm },
   box: { position: 'absolute', borderWidth: 2, borderRadius: radius.sm },
   tag: { alignSelf: 'flex-start', fontSize: 11, fontWeight: '600', paddingHorizontal: 4, overflow: 'hidden' },

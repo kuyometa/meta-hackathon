@@ -27,6 +27,11 @@ export const scanCopy = {
   ready: 'Ready.',
   retry: 'Try again',
   offlineDemo: 'Continue offline',
+  /** #202, the human: before the camera or the picker opens, online or offline. */
+  waitNote:
+    'Scanning your own room runs SAM 3.1 and SAM 3D on our GPU server and can take 5 to 10 minutes. For a quick look, use the demo room.',
+  continue: 'Continue anyway',
+  back: 'Back',
 };
 
 /** The processing steps fill in one by one (#189); tests set 0 to skip the pacing. */
@@ -62,8 +67,8 @@ export function ScanFlow({
   onDone: (twin: RoomSession) => void;
   /** "Fix an object": open the confirm screen to change the twin. */
   onEdit?: (twin: RoomSession) => void;
-  /** From Home (#188): open this source at once, once per tap (`at`). */
-  autoPick?: { source: PhotoSource; at: number };
+  /** From Home (#188, #202): open this source (or the bedroom) at once, once per tap (`at`). */
+  autoPick?: { source: PhotoSource | 'demo'; at: number };
 }) {
   const { colors } = useTheme();
   const [analysis, setAnalysis] = useState<RoomAnalysis | null>(null);
@@ -80,6 +85,8 @@ export function ScanFlow({
   /** Offline (#195): waiting for the user to pick the recorded room. */
   const [choosing, setChoosing] = useState<{ client: SafeTwinApi; imageUri?: string } | null>(null);
   const [room, setRoom] = useState<DemoRoomId | undefined>(undefined);
+  /** Live only (#202): the long-wait note shown before this source opens. */
+  const [waitNote, setWaitNote] = useState<PhotoSource | null>(null);
 
   /** With `imageUri` the photo is analysed; without it, the demo room (offline: `demoRoom`). */
   const start = async (client: SafeTwinApi = api, imageUri?: string, demoRoom: DemoRoomId | undefined = room) => {
@@ -123,7 +130,26 @@ export function ScanFlow({
     return begin(api);
   };
 
+  /** Home's "Use the demo room" (#202): straight to the bedroom, photo first, no room choice. */
+  const startBedroom = () => {
+    setWaitNote(null);
+    setPhoto(null);
+    if (api.mode === 'mock') {
+      setRoom('bedroom');
+      return start(api, undefined, 'bedroom');
+    }
+    return start(api);
+  };
+
+  /** The long-wait note comes first (#202), online and offline (the human). */
+  const requestPick = (source: PhotoSource) => {
+    setError(null);
+    setWaitNote(source);
+    return Promise.resolve();
+  };
+
   const pick = async (source: PhotoSource) => {
+    setWaitNote(null);
     setDenied(false);
     let r;
     try {
@@ -144,7 +170,8 @@ export function ScanFlow({
   useEffect(() => {
     if (!autoPick) return;
     // Opened after this render, and only for a new tap on Home (a new `at`).
-    const timer = setTimeout(() => void pick(autoPick.source), 0);
+    const { source } = autoPick;
+    const timer = setTimeout(() => void (source === 'demo' ? startBedroom() : requestPick(source)), 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPick?.at]);
@@ -171,21 +198,49 @@ export function ScanFlow({
   const started = busy || !!analysis || !!twin;
   const objects = twin?.objects ?? analysis?.objects ?? [];
 
-  // Photo first (#197): the user's own photo, or the bedroom's (published with consent);
-  // the lobby has none. Boxes only on the photo they were detected in.
-  const bedroom = !photo && (room ? room === 'bedroom' : true);
-  const frame = photo
+  // Photo first (#197): the user's own photo when it was really analysed (live); whenever
+  // the recorded bedroom is shown instead (offline), its own photo with its boxes, never a
+  // grey box (the human). The lobby has no photo. Boxes only on the photo they belong to.
+  const recordedResult = analysis ? analysis.source !== 'live' : api.mode === 'mock';
+  const userPhotoShown = !!photo && !recordedResult;
+  const bedroom = !userPhotoShown && (room ? room === 'bedroom' : true);
+  const frame = userPhotoShown && photo
     ? { source: { uri: photo.uri }, aspect: photo.height > 0 ? photo.width / photo.height : undefined, label: 'Your room photo', own: analysis?.source === 'live' }
     : bedroom
       ? { source: BEDROOM_PHOTO?.source ?? null, aspect: BEDROOM_PHOTO ? BEDROOM_PHOTO.width / BEDROOM_PHOTO.height : undefined, label: 'The bedroom photo', own: true }
-      : null;
+      : photo && !bedroom
+        ? { source: { uri: photo.uri }, aspect: photo.height > 0 ? photo.width / photo.height : undefined, label: 'Your room photo', own: false }
+        : null;
   const frameBoxes = frame?.own && shownDone >= 1 ? objects : [];
 
   return (
     <View style={styles.block}>
       {choosing && !started ? <RoomChoice onPick={chooseRoom} /> : null}
 
-      {(!started && !choosing) || error ? (
+      {waitNote && !started ? (
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="wait-note">
+          <Text style={[typography.body, { color: colors.text }]}>{scanCopy.waitNote}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={startBedroom}
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
+          >
+            <Text style={[typography.headline, { color: colors.onPrimary }]}>{scanCopy.useDemo}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => pick(waitNote)}
+            style={({ pressed }) => [styles.secondary, { borderColor: colors.primary, opacity: stateOpacity(pressed) }]}
+          >
+            <Text style={[typography.body, { color: colors.primary, fontWeight: '600' }]}>{scanCopy.continue}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setWaitNote(null)} style={styles.link}>
+            <Text style={[typography.body, { color: colors.primary }]}>{scanCopy.back}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {(!started && !choosing && !waitNote) || error ? (
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[typography.body, { color: colors.text }]}>{scanCopy.how}</Text>
         <Text style={[typography.caption, { color: colors.textMuted }]}>{PRIVACY_LINE}</Text>
@@ -197,7 +252,7 @@ export function ScanFlow({
               accessibilityRole="button"
               accessibilityState={{ busy, disabled: busy }}
               disabled={busy}
-              onPress={() => pick(src)}
+              onPress={() => requestPick(src)}
               style={({ pressed }) => [styles.primary, styles.half, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, busy) }]}
             >
               <Text style={[typography.headline, { color: colors.onPrimary }]}>{pickerCopy[src]}</Text>
@@ -224,7 +279,7 @@ export function ScanFlow({
       {steps ? (
         <View style={styles.block} testID="scan-progress">
           {frame ? <ProcessingPhoto source={frame.source} aspect={frame.aspect} label={frame.label} boxes={frameBoxes} /> : null}
-          {photo ? (
+          {photo && frame?.label === 'Your room photo' ? (
             <Text style={[typography.caption, { color: colors.textMuted }]}>
               {`Your photo, ${photo.width} × ${photo.height}. It is only used for this scan.`}
             </Text>

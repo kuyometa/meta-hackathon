@@ -1,5 +1,6 @@
-// Home (#188): one thing only. The mascot with its greeting, a big headline, and one choice:
-// scan a room with the camera or upload a photo. The demo room stays on the Scan screen.
+// Home (#188, #202): the mascot with its greeting, a big headline, and three choices. The
+// human: "Use the demo room" first and filled; "Scan a room" and "Upload a photo" under it,
+// slightly greyed, because a real scan takes 5 to 10 minutes (Scan says so before it starts).
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,14 +14,16 @@ import { useTheme } from '../theme/useTheme';
 export const homeCopy = {
   name: 'SafeTwin AI',
   /** Without the final full stop: the headline adds a blue dot. */
-  headline: 'Check your room',
+  headline: 'Feel safer at home',
   scanCta: 'Scan a room',
   uploadCta: 'Upload a photo',
+  /** The one place "demo" stays (#202): the human's own label for the bedroom. */
+  demoCta: 'Use the demo room',
 } as const;
 
 export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
   const { colors } = useTheme();
-  const go = (source: 'camera' | 'library') => navigation.navigate('Scan', { source, at: Date.now() });
+  const go = (source: 'camera' | 'library' | 'demo') => navigation.navigate('Scan', { source, at: Date.now() });
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -41,22 +44,34 @@ export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => go('camera')}
+            onPress={() => go('demo')}
             style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
           >
-            <Text style={[typography.headline, { color: colors.onPrimary }]}>{homeCopy.scanCta}</Text>
+            <Text style={[typography.headline, { color: colors.onPrimary }]}>{homeCopy.demoCta}</Text>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => go('library')}
-            style={({ pressed }) => [
-              styles.button,
-              styles.secondary,
-              { borderColor: colors.rule, opacity: stateOpacity(pressed) },
-            ]}
-          >
-            <Text style={[typography.headline, { color: colors.text }]}>{homeCopy.uploadCta}</Text>
-          </Pressable>
+          {/* Still tappable; greyed a little because a real scan takes 5 to 10 minutes. */}
+          <View style={styles.pair}>
+            {(
+              [
+                ['camera', homeCopy.scanCta],
+                ['library', homeCopy.uploadCta],
+              ] as const
+            ).map(([source, label]) => (
+              <Pressable
+                key={source}
+                accessibilityRole="button"
+                onPress={() => go(source)}
+                style={({ pressed }) => [
+                  styles.button,
+                  styles.secondary,
+                  styles.half,
+                  { borderColor: colors.textMuted, opacity: pressed ? 0.4 : 0.6 },
+                ]}
+              >
+                <Text style={[typography.headline, { color: colors.textMuted }]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -76,5 +91,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
-  secondary: { borderWidth: 2 },
+  secondary: { borderWidth: 1 },
+  pair: { flexDirection: 'row', gap: spacing.sm },
+  half: { flex: 1 },
 });

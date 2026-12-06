@@ -56,12 +56,14 @@ describe('Scan (mock API)', () => {
     const analyze = jest.spyOn(api, 'analyzeRoom');
     const { done } = await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: label }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     expect(pick).toHaveBeenCalledWith(src);
     expect(analyze).not.toHaveBeenCalled();
     await chooseRoom('Bedroom');
     expect(analyze).toHaveBeenCalledWith({ imageUri: PHOTO.uri, demoRoom: 'bedroom' });
-    expect(screen.getByLabelText('Your room photo')).toBeOnTheScreen();
-    expect(screen.getByText(/1600 × 1200/)).toBeOnTheScreen();
+    // Offline the recorded bedroom is shown, so its own photo is (the human); the picked one is not.
+    expect(screen.getByTestId('processing-photo').props.accessibilityLabel).toMatch(/^The bedroom photo/);
+    expect(screen.queryByText(/1600 × 1200/)).toBeNull();
     expect(screen.getByText('Your photo was not analysed; showing the recorded bedroom.')).toBeOnTheScreen();
     expect(screen.getByText(PRIVACY_LINE)).toBeOnTheScreen();
     await fireEvent.press(await screen.findByRole('button', { name: scanCopy.check }));
@@ -74,6 +76,7 @@ describe('Scan (mock API)', () => {
     const analyze = jest.spyOn(api, 'analyzeRoom');
     await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.camera }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     expect(screen.getByText(pickerCopy.denied)).toBeOnTheScreen();
     expect(analyze).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
@@ -87,6 +90,7 @@ describe('Scan (mock API)', () => {
     const analyze = jest.spyOn(api, 'analyzeRoom');
     await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     expect(analyze).not.toHaveBeenCalled();
     expect(screen.queryByTestId('scan-progress')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -114,6 +118,53 @@ describe('Scan (mock API)', () => {
     expect(done[0].objects).toHaveLength(9);
   });
 
+  it('from Home, demo goes straight to the bedroom, never the lobby choice (#202)', async () => {
+    const done: RoomSession[] = [];
+    await render(<ScanFlow api={new MockSafeTwinApi()} onDone={(t) => done.push(t)} autoPick={{ source: 'demo', at: 1 }} />);
+    await fireEvent.press(await screen.findByRole('button', { name: scanCopy.check }));
+    expect(screen.queryByTestId('room-choice')).toBeNull();
+    expect(screen.getByTestId('processing-photo')).toBeOnTheScreen();
+    expect(done[0].sessionId).toBe(demoV3.sessionId);
+  });
+
+  it('live: the long-wait note comes before the picker; Back returns, Continue opens it (#202)', async () => {
+    pick.mockResolvedValue({ kind: 'cancel' });
+    const api = new MockSafeTwinApi();
+    Object.defineProperty(api, 'mode', { value: 'http' });
+    await setup(api);
+    await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    expect(screen.getByText(scanCopy.waitNote)).toBeOnTheScreen();
+    expect(pick).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.back }));
+    expect(screen.queryByTestId('wait-note')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: pickerCopy.camera }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
+    expect(pick).toHaveBeenCalledWith('camera');
+  });
+
+  it('live: the note offers the demo room instead (#202)', async () => {
+    const api = new MockSafeTwinApi();
+    Object.defineProperty(api, 'mode', { value: 'http' });
+    await render(<ScanFlow api={api} onDone={() => {}} autoPick={{ source: 'camera', at: 1 }} />);
+    const note = within(await screen.findByTestId('wait-note'));
+    await fireEvent.press(note.getByRole('button', { name: scanCopy.useDemo }));
+    expect(await screen.findByRole('button', { name: scanCopy.check })).toBeOnTheScreen();
+    expect(pick).not.toHaveBeenCalled();
+  });
+
+  it('offline too: 5 to 10 minutes, the demo room first, then Continue anyway opens the picker (the human)', async () => {
+    pick.mockResolvedValue({ kind: 'cancel' });
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: pickerCopy.camera }));
+    const note = within(screen.getByTestId('wait-note'));
+    expect(note.getByText(/5 to 10 minutes/)).toBeOnTheScreen();
+    // The demo room is the first choice on the note.
+    expect(note.getAllByRole('button')[0]).toHaveTextContent(scanCopy.useDemo);
+    expect(pick).not.toHaveBeenCalled();
+    await fireEvent.press(note.getByRole('button', { name: scanCopy.continue }));
+    expect(pick).toHaveBeenCalledWith('camera');
+  });
+
   it('bedroom: its photo comes first, with SAM 3.1 boxes once found, and no demo text (#197)', async () => {
     await setup();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
@@ -130,14 +181,27 @@ describe('Scan (mock API)', () => {
     expect(screen.queryByText(/demo|cached/i)).toBeNull();
   });
 
-  it('a user photo offline is shown without the recorded room’s boxes (#197)', async () => {
+  it('offline, a picked photo + Bedroom shows the bedroom photo with its boxes, no grey reveal (the human)', async () => {
     pick.mockResolvedValue(PHOTO);
     await setup();
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     await chooseRoom('Bedroom');
     await screen.findByRole('button', { name: scanCopy.check });
-    expect(screen.getByTestId('processing-photo')).toHaveProp('accessibilityLabel', 'Your room photo');
+    expect(screen.getByTestId('processing-photo')).toHaveProp('accessibilityLabel', `The bedroom photo, ${demoV3.room.objects.length} objects marked`);
+    expect(screen.queryByTestId('scan-reveal')).toBeNull();
+    expect(screen.queryByText(revealCopy.noPhoto)).toBeNull();
     expect(screen.queryByText(/Demo mode/)).toBeNull();
+  });
+
+  it('offline, a picked photo + Office lobby shows the picked photo without boxes (the lobby has no photo)', async () => {
+    pick.mockResolvedValue(PHOTO);
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
+    await chooseRoom('Office lobby');
+    await screen.findByTestId('scan-progress');
+    expect(screen.getByTestId('processing-photo')).toHaveProp('accessibilityLabel', 'Your room photo');
   });
 
   it('the scan reveal (#129) shows the lobby’s detected objects (no photo) and a tap skips it', async () => {
@@ -202,6 +266,7 @@ describe('Scan (mock API)', () => {
     pick.mockResolvedValue(PHOTO);
     await setup();
     await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.continue }));
     const choice = within(screen.getByTestId('room-choice'));
     expect(choice.getByRole('button', { name: 'Bedroom, 9 objects' })).toBeOnTheScreen();
     expect(choice.getByRole('button', { name: 'Office lobby, 7 objects' })).toBeOnTheScreen();
@@ -221,5 +286,14 @@ describe('Scan (mock API)', () => {
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.check }));
     expect(done[0].sessionId).toBe(demoLobby.sessionId);
     expect(done[0].objects.map((o) => o.displayName)).toContain('Phone booth');
+  });
+
+  it('the bedroom photo is sized to its frame, not drawn at 1280 × 720 (the human: only wall showed)', async () => {
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await chooseRoom('Bedroom');
+    const frame = await screen.findByTestId('processing-photo');
+    await fireEvent(frame, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 343, height: 193 } } });
+    expect(screen.getByTestId('processing-photo-image')).toHaveStyle({ width: 343, height: 193 });
   });
 });

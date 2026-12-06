@@ -93,9 +93,17 @@ export function buildRunRequest(
 }
 
 /** Modules in display order: available first, then beta, then coming soon. */
+/** The three checks the app leads with, as equal choices (#202). */
+export const LEAD_MODULES = ['earthquake', 'child_safety', 'accessibility'] as const;
+
 export function sortModules(modules: SafetyModuleSummary[]): SafetyModuleSummary[] {
-  const rank = { available: 0, beta: 1, coming_soon: 2 } as const;
-  // Earthquake (P0) leads among the available ones; the rest keep the server's order.
-  const first = (m: SafetyModuleSummary) => (m.id === 'earthquake' ? 0 : 1);
-  return [...modules].sort((a, b) => rank[a.status] - rank[b.status] || first(a) - first(b));
+  // #202: Earthquake, Child Safety, Accessibility first (beta or not), then any other open
+  // module, then coming soon; otherwise the server's order.
+  const lead = LEAD_MODULES as readonly string[];
+  const rank = (m: SafetyModuleSummary) => {
+    if (m.status === 'coming_soon') return lead.length + 1;
+    const i = lead.indexOf(m.id);
+    return i >= 0 ? i : lead.length;
+  };
+  return [...modules].sort((a, b) => rank(a) - rank(b));
 }

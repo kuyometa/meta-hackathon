@@ -5,8 +5,11 @@ import type { ComparisonResult, ModuleRunRequest, ModuleRunResult, RoomSession }
 /** Bottom tabs from spec §5: Home · Scan · Simulate · Agent · Reports. */
 export type RootTabParamList = {
   Home: undefined;
-  /** From Home (#188): open the camera or the photo library at once; `at` makes each tap new. */
-  Scan: { source: 'camera' | 'library'; at: number } | undefined;
+  /**
+   * From Home (#188, #202): open the camera or the photo library, or start the bedroom
+   * (`demo`), at once; `at` makes each tap new.
+   */
+  Scan: { source: 'camera' | 'library' | 'demo'; at: number } | undefined;
   /** From Confirm (#90): the saved twin's session. */
   Simulate: { sessionId: string } | undefined;
   /** From Simulate (#91): the run to explain. */

@@ -1,6 +1,6 @@
-// "What do you want to check?" (#189): Earthquake as the biggest card, Child Safety and
-// Wheelchair Accessibility medium, the coming-soon modules small and grey. Each available
-// module has a small line logo (ModuleLogo).
+// "What do you want to check?" (#189, #202): Earthquake, Child Safety and Wheelchair
+// Accessibility first as three equal cards, the coming-soon modules small and grey below.
+// Each available module has a small line logo (ModuleLogo).
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -20,12 +20,10 @@ export function moduleLabel(m: SafetyModuleSummary): string {
 function ModuleCard({
   m,
   selected,
-  big,
   onPress,
 }: {
   m: SafetyModuleSummary;
   selected: boolean;
-  big: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -37,7 +35,7 @@ function ModuleCard({
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
-        big ? styles.big : styles.half,
+        styles.row,
         {
           borderColor: selected ? colors.primary : colors.rule,
           borderWidth: selected ? 2 : 1,
@@ -46,10 +44,10 @@ function ModuleCard({
         },
       ]}
     >
-      <ModuleLogo id={m.id} size={big ? 56 : 44} />
+      <ModuleLogo id={m.id} size={44} />
       <View style={styles.words}>
         {m.status === 'beta' ? <Overline parts={['Beta']} /> : null}
-        <Text style={[big ? typography.title : typography.headline, { color: colors.text }]}>{plainDashes(m.title)}</Text>
+        <Text style={[typography.headline, { color: colors.text }]}>{plainDashes(m.title)}</Text>
       </View>
     </Pressable>
   );
@@ -66,18 +64,14 @@ export function ModulePicker({
 }) {
   const { colors } = useTheme();
   const open = modules.filter((m) => m.status !== 'coming_soon');
-  const [first, ...rest] = open;
   const soon = modules.filter((m) => m.status === 'coming_soon');
   return (
     <View style={styles.block} testID="module-picker">
       <Overline parts={['03', 'Modules']} />
       <DotHeadline>{pickerCopy.title}</DotHeadline>
-      {first ? <ModuleCard m={first} big selected={first.id === selectedId} onPress={() => onPick(first.id)} /> : null}
-      <View style={styles.row}>
-        {rest.map((m) => (
-          <ModuleCard key={m.id} m={m} big={false} selected={m.id === selectedId} onPress={() => onPick(m.id)} />
-        ))}
-      </View>
+      {open.map((m) => (
+        <ModuleCard key={m.id} m={m} selected={m.id === selectedId} onPress={() => onPick(m.id)} />
+      ))}
       {soon.length ? (
         <View style={styles.soonGrid}>
           {soon.map((m) => (
@@ -103,10 +97,8 @@ export function ModulePicker({
 const styles = StyleSheet.create({
   block: { gap: spacing.md },
   card: { padding: spacing.md, gap: spacing.sm },
-  big: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg },
-  half: { flex: 1 },
+  row: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   words: { flexShrink: 1, gap: 2 },
-  row: { flexDirection: 'row', gap: spacing.sm },
   soonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   soon: { width: '32%', minHeight: 56, padding: spacing.xs, borderWidth: 1, justifyContent: 'space-between' },
   soonTag: { fontSize: 9, letterSpacing: 1 },
