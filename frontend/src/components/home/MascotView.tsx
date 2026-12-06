@@ -2,7 +2,7 @@
 // the three.js page is loaded at app start-up.
 
 import { Asset } from 'expo-asset';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
@@ -36,10 +36,22 @@ async function mascotUri(): Promise<string> {
   return glbDataUri(await readBytes(asset.localUri ?? asset.uri));
 }
 
-export function MascotView({ visible, onLoaded, onFail }: { visible: boolean; onLoaded: () => void; onFail: () => void }) {
+interface Props {
+  visible: boolean;
+  /** Changes when the mascot is tapped: say hello again. */
+  helloCount: number;
+  onLoaded: () => void;
+  onFail: () => void;
+}
+
+export function MascotView({ visible, helloCount, onLoaded, onFail }: Props) {
   const webview = useRef<WebView<NoExtraProps>>(null);
   const send = (msg: object) =>
     webview.current?.injectJavaScript(`window.__stMascot && window.__stMascot.receive(${JSON.stringify(msg)}); true;`);
+
+  useEffect(() => {
+    if (helloCount > 0) send({ type: 'hello' });
+  }, [helloCount]);
 
   const onMessage = async (e: WebViewMessageEvent) => {
     let event: { type?: string };

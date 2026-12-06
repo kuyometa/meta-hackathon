@@ -1,15 +1,18 @@
 // The heart mascot on Home (#186): a small, separate three.js page in a WebView (ADR-0004),
 // built by viewer/build.mjs as MASCOT_HTML. Transparent background (the app's colours show
-// through), soft light, no glow, a slow turn (still when Reduce Motion is on).
+// through), soft light, no glow. It says hello (two hops and a wiggle) when it appears and
+// on 'hello', then sways gently; still when Reduce Motion is on. The model has no skeleton,
+// so the whole heart moves.
 //
-// Bridge: RN → page window.__stMascot.receive({ type: 'load', uri } | { type: 'settings',
-// reduceMotion }); page → RN { type: 'ready' | 'loaded' | 'error' }.
+// Bridge: RN → page window.__stMascot.receive({ type: 'load', uri } | { type: 'hello' } |
+// { type: 'settings', reduceMotion }); page → RN { type: 'ready' | 'loaded' | 'error' }.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const TURN_RAD_PER_SEC = (Math.PI * 2) / 14;
+const HELLO_SEC = 1.6;
+const HOP_SEC = 0.4;
 
 function post(event) {
   const json = JSON.stringify(event);
@@ -44,6 +47,12 @@ const turntable = new THREE.Group();
 scene.add(turntable);
 let reduceMotion = false;
 let loaded = false;
+let helloAt = -Infinity;
+let fitHeight = 1;
+
+function hello() {
+  helloAt = performance.now() / 1000;
+}
 
 function resize() {
   const w = window.innerWidth || 1;
@@ -66,10 +75,12 @@ async function load(uri) {
     const centre = box.getCenter(new THREE.Vector3());
     model.position.sub(centre);
     turntable.add(model);
+    fitHeight = size.y;
     const radius = Math.max(size.x, size.y, size.z) * 0.62;
     camera.position.set(0, 0, radius / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     camera.lookAt(0, 0, 0);
     loaded = true;
+    hello();
     post({ type: 'loaded' });
   } catch (err) {
     post({ type: 'error', message: 'mascot load failed', detail: String((err && err.message) || err) });
@@ -79,15 +90,28 @@ async function load(uri) {
 function receive(msg) {
   if (!msg) return;
   if (msg.type === 'load') load(msg.uri);
+  else if (msg.type === 'hello') hello();
   else if (msg.type === 'settings') reduceMotion = !!msg.reduceMotion;
 }
 window.__stMascot = { receive };
 
-let last = performance.now();
+/** Hello: hops with a side-to-side wiggle that fades out; then a gentle sway and bob. */
+function pose(t) {
+  const since = t - helloAt;
+  let hop = 0;
+  let wiggle = 0;
+  if (since >= 0 && since < HELLO_SEC) {
+    const fade = 1 - since / HELLO_SEC;
+    hop = Math.abs(Math.sin((Math.PI * since) / HOP_SEC)) * 0.09 * fitHeight * fade;
+    wiggle = Math.sin((2 * Math.PI * since) / HOP_SEC) * 0.28 * fade;
+  }
+  turntable.position.y = hop + Math.sin(t * 1.6) * 0.012 * fitHeight;
+  turntable.rotation.z = wiggle;
+  turntable.rotation.y = Math.sin(t * 0.6) * 0.35;
+}
+
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  if (loaded && !reduceMotion) turntable.rotation.y += TURN_RAD_PER_SEC * dt;
+  if (loaded && !reduceMotion) pose(now / 1000);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
