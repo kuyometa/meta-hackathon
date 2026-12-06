@@ -35,8 +35,23 @@ _DEFAULT_DISCLAIMER = (
 
 
 def source_library() -> dict[str, dict[str, Any]]:
-    """Verified source entries by id (from the contract fixtures; see contracts/README)."""
-    return {s["id"]: s for s in fixture("earthquake.analysis")["sources"]}
+    """Verified source entries by id (from the contract fixtures; see contracts/README):
+    the earthquake analysis' sources plus ``sources.json`` (e.g. CPSC Anchor It!, #167)."""
+    library = {s["id"]: s for s in fixture("earthquake.analysis")["sources"]}
+    try:
+        extra = fixture("sources")["sources"]
+    except FileNotFoundError:
+        extra = []
+    return {**library, **{s["id"]: s for s in extra}}
+
+
+# The source each module's rule advice cites (the first library entry otherwise).
+_MODULE_SOURCE = {"earthquake": "src_afad_home_preparedness", "child_safety": "src_cpsc_anchor_it"}
+
+
+def _source_for(module_id: str, library: dict[str, dict[str, Any]]) -> list[str]:
+    wanted = _MODULE_SOURCE.get(module_id)
+    return [wanted] if wanted in library else sorted(library)[:1]
 
 
 def _module_disclaimer(module_id: str) -> str:
@@ -139,7 +154,6 @@ def analyze(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     started = time.perf_counter()
     names = _names(twin)
     library = source_library()
-    source_ids = sorted(library)
 
     def name(object_id: str) -> str:
         return names.get(object_id, object_id).lower()
@@ -195,7 +209,7 @@ def analyze(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
                     "targetObjectId": object_id,
                     "priority": priority,
                     "uncertainty": _uncertainty(name(object_id), checks.get(object_id)),
-                    "sourceRefs": source_ids[:1],
+                    "sourceRefs": _source_for("earthquake", library),
                 },
             )
         )
@@ -239,7 +253,7 @@ def _analyze_findings(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, An
     def name(object_id: str) -> str:
         return names.get(object_id, object_id).lower()
 
-    observations, recs = _finding_part(run, name, sorted(library))
+    observations, recs = _finding_part(run, name, _source_for(run["moduleId"], library))
     recommendations = [
         {"id": f"rec_{i:02d}", **rec} for i, rec in enumerate(recs[:MAX_RECOMMENDATIONS], start=1)
     ]

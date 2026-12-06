@@ -108,6 +108,11 @@ def test_the_baseline_gets_the_rule_advice(settings: Settings) -> None:
     assert "skateboard" in titles[1]
     assert "wooden chair" in titles[2] and "armchair" in titles[2] and "window" in titles[2]
     assert analysis["headline"] == "Anchor the bookshelf to the wall"
+    # Cites the CPSC Anchor It! source (sources.json), not the earthquake guide.
+    assert {ref for r in analysis["recommendations"] for ref in r["sourceRefs"]} == {
+        "src_cpsc_anchor_it"
+    }
+    assert [s["id"] for s in analysis["sources"]] == ["src_cpsc_anchor_it"]
     assert len(analysis["observations"]) == 4
     assert all(o["basis"] == "rule_finding" for o in analysis["observations"])
     for text in _texts(analysis):
@@ -136,3 +141,4 @@ def test_earthquake_advice_is_unchanged(settings: Settings) -> None:
     analysis = client.post(f"{API}/agent/analyze", json=ask).json()
     assert analysis["source"] == "rule_fallback"
     assert json.dumps(analysis).count("rule_finding") == 0
+    assert {s["id"] for s in analysis["sources"]} <= {"src_afad_home_preparedness"}
