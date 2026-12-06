@@ -55,11 +55,15 @@ def test_the_access_board_source_is_in_the_library() -> None:
     assert source["publisher"] == "U.S. Access Board"
 
 
-def test_accessibility_is_listed_as_beta(settings: Settings) -> None:
+def test_accessibility_is_listed_and_runnable(settings: Settings) -> None:
     modules = client_for(settings).get(f"{API}/modules").json()
     assert_valid(modules, "module-list")
     status = {m["id"]: m["status"] for m in modules["modules"]}
-    assert (status["accessibility"], status["child_safety"]) == ("beta", "beta")
+    # Runnable whether the contract says beta or available (#179 made both available).
+    expected = {m["id"]: m["status"] for m in fixture("modules")["modules"]}
+    for module_id in ("accessibility", "child_safety"):
+        assert status[module_id] == expected[module_id]
+        assert status[module_id] in ("beta", "available")
     assert status["earthquake"] == "available"
 
 
@@ -71,6 +75,7 @@ def test_the_demo_runs_are_served_cached(settings: Settings, name: str, engine: 
     expected = fixture(f"{DEMO_ROOM}/accessibility.run.{name}")
     assert (run["runId"], run["source"]) == (expected["runId"], "cached_run")
     assert run["findings"] == expected["findings"]
+    assert run.get("routes") == expected.get("routes")  # wheelchair routes, if any (#179)
 
 
 def test_compare_baseline_and_fixed(settings: Settings) -> None:
