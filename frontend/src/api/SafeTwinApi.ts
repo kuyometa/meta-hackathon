@@ -28,6 +28,8 @@ export interface AnalyzeRoomInput {
   imageUri?: string;
   useDemo?: boolean;
   sessionId?: SessionId;
+  /** Offline only (#195): which recorded room to show; default the bedroom. */
+  demoRoom?: 'bedroom' | 'lobby';
 }
 
 export interface ReconstructInput {

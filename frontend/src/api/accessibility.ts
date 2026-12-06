@@ -6,6 +6,10 @@ import requestBaseline from '../../assets/demo/accessibility/accessibility.run-r
 import requestFixed from '../../assets/demo/accessibility/accessibility.run-request.fixed.json';
 import runBaseline from '../../assets/demo/accessibility/accessibility.run.baseline.json';
 import runFixed from '../../assets/demo/accessibility/accessibility.run.fixed.json';
+import lobbyRequestBaseline from '../../assets/demo/demo-lobby/accessibility.run-request.baseline.json';
+import lobbyRequestFixed from '../../assets/demo/demo-lobby/accessibility.run-request.fixed.json';
+import lobbyRunBaseline from '../../assets/demo/demo-lobby/accessibility.run.baseline.json';
+import lobbyRunFixed from '../../assets/demo/demo-lobby/accessibility.run.fixed.json';
 import type { Intervention, ModuleRunRequest, ModuleRunResult, SafetyAnalysis } from './types';
 
 export const ACCESSIBILITY = 'accessibility';
@@ -52,4 +56,21 @@ export const accessibilityAdvice = {
   followUpQuestion: null,
   disclaimer: 'Prevention awareness tool, not a professional safety or structural assessment.',
   modelRun: { provider: 'fixture', status: 'mock', latencyMs: null },
+} as unknown as SafetyAnalysis;
+
+/* The office lobby (#195): contracts/fixtures/demo-lobby. Its reach and path check found
+   nothing, so the baseline and the "fixed" run are the same recorded run. */
+
+export const accessibilityLobby = {
+  requests: { baseline: lobbyRequestBaseline as unknown as ModuleRunRequest, fixed: lobbyRequestFixed as unknown as ModuleRunRequest },
+  runs: { baseline: lobbyRunBaseline as unknown as ModuleRunResult, fixed: lobbyRunFixed as unknown as ModuleRunResult },
+};
+
+/** The lobby's Accessibility advice: nothing to fix (rule-based, never Glimmer). */
+export const accessibilityLobbyAdvice = {
+  ...accessibilityAdvice,
+  runId: lobbyRunBaseline.runId,
+  headline: 'No problems found for a wheelchair user',
+  observations: [],
+  recommendations: [],
 } as unknown as SafetyAnalysis;

@@ -2,10 +2,9 @@
 // Results keep the fixtures' own labels (`demo`, `deterministic_demo`, `cached_run`,
 // `cached`), so every screen shows honest badges in mock mode.
 
-import { ACCESSIBILITY, accessibility, accessibilityAdvice } from './accessibility';
-import { CHILD_SAFETY, childSafety, childSafetyAdvice } from './childSafety';
-import { demoV3 } from './demoV3';
-import { recordedAnalysis } from './demoV3Glimmer';
+import { ACCESSIBILITY } from './accessibility';
+import { CHILD_SAFETY } from './childSafety';
+import { DEMO_ROOMS, demoRoomById, demoRoomFor, type DemoRoom } from './demoRooms';
 import { ApiError } from './errors';
 import { fixtures as defaultFixtures, type Fixtures } from './fixtures';
 import { roomAssetsFromSession } from './roomAssets';
@@ -91,36 +90,42 @@ export class MockSafeTwinApi implements SafeTwinApi {
     return clone(value);
   }
 
-  /** The demo room (demo-v3, #155): recorded once, so labelled `cached` here. */
-  private demoTwin(): RoomSession {
-    const t = clone(demoV3.room);
+  /** A recorded room (the bedroom demo-v3 #155, the office lobby #195): `cached` here. */
+  private demoTwin(room: DemoRoom = demoRoomById('bedroom')): RoomSession {
+    const t = clone(room.earthquake.room);
     t.provenance.pipelineSource = 'cached';
     return t;
   }
 
+  /** The recorded room this session is, if any. */
+  private demo(sessionId: SessionId): DemoRoom | undefined {
+    return sessionId ? demoRoomFor(sessionId) : undefined;
+  }
+
   private isDemo(sessionId: SessionId): boolean {
-    return sessionId === demoV3.sessionId;
+    return !!this.demo(sessionId);
   }
 
   async analyzeRoom(input: AnalyzeRoomInput): Promise<RoomAnalysis> {
-    const twin = this.demoTwin();
+    const twin = this.demoTwin(demoRoomById(input.demoRoom));
     const analysis: RoomAnalysis = {
       apiVersion: 'v1',
       sessionId: twin.sessionId,
       source: 'cached',
       objects: twin.objects,
-      warnings: ['Recorded SAM 3.1 result for the demo room; no live model call was made.'],
+      warnings: [`Recorded SAM 3.1 result for the ${demoRoomById(input.demoRoom).title.toLowerCase()}; no live model call was made.`],
       modelRun: { provider: 'fixture', status: 'cached', latencyMs: null },
     };
     if (input.imageUri && !input.useDemo) {
-      analysis.warnings.push('Demo mode: your photo was not analysed; showing the demo room.');
+      analysis.warnings.push(`Demo mode: your photo was not analysed; showing the recorded ${demoRoomById(input.demoRoom).title.toLowerCase()}.`);
     }
     return this.respond(analysis);
   }
 
   async reconstructObjects(input: ReconstructInput): Promise<RoomSession> {
-    if (this.isDemo(input.sessionId)) {
-      const twin = this.demoTwin();
+    const room = this.demo(input.sessionId);
+    if (room) {
+      const twin = this.demoTwin(room);
       const total = twin.objects.length;
       const job = (stage: ReconstructionJob['stage'], done: number): ReconstructionJob => ({
         apiVersion: 'v1',
@@ -162,7 +167,8 @@ export class MockSafeTwinApi implements SafeTwinApi {
   getSavedTwin(sessionId: SessionId): RoomSession {
     const saved = this.twins.get(sessionId);
     if (saved) return clone(saved);
-    if (this.isDemo(sessionId)) return this.demoTwin();
+    const room = this.demo(sessionId);
+    if (room) return this.demoTwin(room);
     return clone(this.isScanned(sessionId) ? this.fx.scannedRoom : this.fx.demoRoom);
   }
 
@@ -215,8 +221,9 @@ export class MockSafeTwinApi implements SafeTwinApi {
    * The demo room is recorded at every slider stop (#155): the level is the request's
    * scenario id (no scenario: Violent, where the slider opens).
    */
-  private demoLevel(input: ModuleRunRequest) {
-    const level = demoV3.levelFor(input.scenario?.id ?? demoV3.requests.baseline.scenario!.id);
+  private demoLevel(room: DemoRoom, input: ModuleRunRequest) {
+    const eq = room.earthquake;
+    const level = eq.levelFor(input.scenario?.id ?? eq.requests.baseline.scenario!.id);
     if (!level) {
       throw mockError('demo_run_unavailable', 'The demo room is recorded at the five slider stops only.', 422, true);
     }
@@ -227,26 +234,31 @@ export class MockSafeTwinApi implements SafeTwinApi {
     this.checkModule(moduleId);
     if (moduleId === ACCESSIBILITY) {
       // The demo room's recorded reach and path checks (#178): as is, or with the fixes.
-      if (!this.isDemo(input.sessionId)) {
-        throw mockError('demo_run_unavailable', 'Accessibility is a beta on the demo room only.', 422, true);
+      const room = this.demo(input.sessionId);
+      if (!room) {
+        throw mockError('demo_run_unavailable', 'Accessibility is a beta on the recorded rooms only.', 422, true);
       }
-      return this.respond(clone(input.interventions.length ? accessibility.runs.fixed : accessibility.runs.baseline));
+      const { runs } = room.accessibility;
+      return this.respond(clone(input.interventions.length ? runs.fixed : runs.baseline));
     }
     if (moduleId === CHILD_SAFETY) {
       // The demo room's recorded rule checks (#168): the room as is, or with every fix.
-      if (!this.isDemo(input.sessionId)) {
-        throw mockError('demo_run_unavailable', 'Child Safety is a beta on the demo room only.', 422, true);
+      const room = this.demo(input.sessionId);
+      if (!room) {
+        throw mockError('demo_run_unavailable', 'Child Safety is a beta on the recorded rooms only.', 422, true);
       }
-      return this.respond(clone(input.interventions.length ? childSafety.runs.fixed : childSafety.runs.baseline));
+      const { runs } = room.childSafety;
+      return this.respond(clone(input.interventions.length ? runs.fixed : runs.baseline));
     }
-    if (this.isDemo(input.sessionId)) {
-      const level = this.demoLevel(input);
+    const demo = this.demo(input.sessionId);
+    if (demo) {
+      const level = this.demoLevel(demo, input);
       if (input.interventions.length === 0) return this.respond(replayed(level.runs.baseline));
-      const fix = demoV3.fixOf(input.interventions);
+      const fix = demo.earthquake.fixOf(input.interventions);
       if (fix) return this.respond(replayed(level.runs[fix]));
       throw mockError(
         'demo_run_unavailable',
-        'Demo mode has recorded runs only for the baseline, the anchored bookshelf and all fixes together.',
+        'Demo mode has recorded runs only for the baseline, the one anchored object and all fixes together.',
         422,
       );
     }
@@ -264,13 +276,14 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async compare(moduleId: ModuleId, input: ModuleRunRequest): Promise<ComparisonResult> {
     this.checkModule(moduleId);
-    if (this.isDemo(input.sessionId)) {
-      const level = this.demoLevel(input);
-      const fix = demoV3.fixOf(input.interventions);
+    const demo = this.demo(input.sessionId);
+    if (demo) {
+      const level = this.demoLevel(demo, input);
+      const fix = demo.earthquake.fixOf(input.interventions);
       if (fix) return this.respond(replayedCompare(level.compares[fix]));
       throw mockError(
         'demo_run_unavailable',
-        'Demo mode can compare only the anchored bookshelf, or all fixes together, with the baseline.',
+        'Demo mode can compare only the one anchored object, or all fixes together, with the baseline.',
         422,
       );
     }
@@ -286,8 +299,10 @@ export class MockSafeTwinApi implements SafeTwinApi {
   }
 
   async getPoses(keyframesUrl: string): Promise<PosesDocument> {
-    const demo = demoV3.posesByUrl[keyframesUrl];
-    if (demo) return this.respond(demo);
+    for (const room of DEMO_ROOMS) {
+      const demo = room.earthquake.posesByUrl[keyframesUrl];
+      if (demo) return this.respond(demo);
+    }
     // The scanned room's runs have their own engine poses (#98).
     const scanned = this.fx.scannedCompareMujoco;
     if (keyframesUrl === scanned.baseline.playback.keyframesUrl) {
@@ -313,19 +328,21 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {
     this.checkModule(input.moduleId);
-    if (input.moduleId === ACCESSIBILITY && this.isDemo(input.sessionId)) {
-      return this.respond(clone(accessibilityAdvice));
+    const demo = this.demo(input.sessionId);
+    if (input.moduleId === ACCESSIBILITY && demo) {
+      return this.respond(clone(demo.accessibility.advice));
     }
-    if (input.moduleId === CHILD_SAFETY && this.isDemo(input.sessionId)) {
-      return this.respond(clone(childSafetyAdvice));
+    if (input.moduleId === CHILD_SAFETY && demo) {
+      return this.respond(clone(demo.childSafety.advice));
     }
-    if (this.isDemo(input.sessionId)) {
+    if (demo) {
       // Labelled demo advice for the level of the run it explains (#155).
-      const run = demoV3.runById(input.runId) ?? demoV3.runs.baseline;
+      const eq = demo.earthquake;
+      const run = eq.runById(input.runId) ?? eq.runs.baseline;
       // Glimmer's recording for exactly this run (#161); otherwise the labelled rule-based advice.
-      const recorded = recordedAnalysis(run.runId);
+      const recorded = demo.glimmer(run.runId);
       if (recorded) return this.respond(recorded);
-      return this.respond({ ...clone(demoV3.analysisFor(run.scenario?.id)), runId: run.runId });
+      return this.respond({ ...clone(eq.analysisFor(run.scenario?.id)), runId: run.runId });
     }
     // The bundled analysis describes the synthetic demo room (TV, dresser); never pair it
     // with the scanned room. Its analysis comes from Glimmer window 4 / the backend (#80).

@@ -83,6 +83,19 @@ const SETS = [
     to: join(frontend, 'assets', 'demo', 'meshes'),
     ext: '.glb',
   },
+  // The office lobby (#194, #195): a second recorded room, laid out like demo-v3; its
+  // Child Safety and Accessibility runs stay next to its earthquake runs.
+  {
+    from: join(contracts, 'fixtures', 'demo-lobby'),
+    to: join(frontend, 'assets', 'demo', 'demo-lobby'),
+    ext: '.json',
+    exclude: ['report.json'],
+  },
+  {
+    from: join(contracts, 'fixtures', 'demo-lobby', 'glb'),
+    to: join(frontend, 'assets', 'demo', 'meshes-lobby'),
+    ext: '.glb',
+  },
 ];
 
 /** The demo room ships SHA256SUMS (#122): refuse to copy a file that doesn't match it. */
@@ -102,9 +115,11 @@ function verifySums(dir) {
   }
   return bad;
 }
-if (verifySums(join(contracts, 'fixtures', 'demo-v3')) > 0) {
-  console.error('contracts/fixtures/demo-v3 does not match its SHA256SUMS; not syncing.');
-  process.exit(1);
+for (const room of ['demo-v3', 'demo-lobby']) {
+  if (verifySums(join(contracts, 'fixtures', room)) > 0) {
+    console.error(`contracts/fixtures/${room} does not match its SHA256SUMS; not syncing.`);
+    process.exit(1);
+  }
 }
 const check = process.argv.includes('--check');
 

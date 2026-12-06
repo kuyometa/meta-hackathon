@@ -1,0 +1,48 @@
+{
+  "runId": "run_child_safety_f14ffb8b3847",
+  "moduleId": "child_safety",
+  "engine": "static_rules",
+  "source": "engine",
+  "scenario": null,
+  "interventions": [],
+  "events": [],
+  "findings": [
+    {
+      "objectId": "obj_03",
+      "rule": "tall_furniture_unanchored",
+      "severity": "high",
+      "evidence": "rule_check",
+      "detail": "The phone booth is 2.18 m tall and not anchored. A child pulling on it or climbing it can tip it over."
+    },
+    {
+      "objectId": "obj_04",
+      "rule": "tall_furniture_unanchored",
+      "severity": "high",
+      "evidence": "rule_check",
+      "detail": "The potted plant is 1.73 m tall and not anchored. A child pulling on it or climbing it can tip it over."
+    },
+    {
+      "objectId": "obj_05",
+      "rule": "tall_furniture_unanchored",
+      "severity": "high",
+      "evidence": "rule_check",
+      "detail": "The potted plant is 1.59 m tall and not anchored. A child pulling on it or climbing it can tip it over."
+    }
+  ],
+  "verification": [],
+  "playback": {
+    "keyframesUrl": null,
+    "meshesUrl": "rooms/sess_f1fce8c3bd0316f7/assets"
+  },
+  "summary": {
+    "eventCount": 0,
+    "findingCount": 3,
+    "blockedRoutes": [],
+    "limitations": [
+      "Rule checks on the confirmed room only; nothing is simulated.",
+      "Sizes, positions and anchoring are estimates confirmed by the user; unknown anchoring is treated as not anchored.",
+      "Sockets, cords, sharp edges and small objects are not in the room data, so they are not checked.",
+      "The window position is taken from the curtain."
+    ]
+  }
+}

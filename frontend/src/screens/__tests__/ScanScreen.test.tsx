@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ApiError } from '../../api/errors';
+import { demoLobby } from '../../api/demoLobby';
 import { demoV3 } from '../../api/demoV3';
 import { fixtures } from '../../api/fixtures';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
@@ -22,6 +23,10 @@ jest.mock('../../components/home/MascotView', () => ({ MascotView: () => null })
 const pick = pickPhoto as jest.MockedFunction<typeof pickPhoto>;
 processingTiming.stepMs = 0;
 const PHOTO = { kind: 'photo' as const, uri: 'file:///tmp/room.jpg', width: 1600, height: 1200 };
+
+/** Offline, the scan first asks which recorded room (#195). */
+const chooseRoom = (title: 'Bedroom' | 'Office lobby') =>
+  fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${title},`) }));
 
 async function setup(api = new MockSafeTwinApi()) {
   const done: RoomSession[] = [];
@@ -51,10 +56,12 @@ describe('Scan (mock API)', () => {
     const { done } = await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: label }));
     expect(pick).toHaveBeenCalledWith(src);
-    expect(analyze).toHaveBeenCalledWith({ imageUri: PHOTO.uri });
+    expect(analyze).not.toHaveBeenCalled();
+    await chooseRoom('Bedroom');
+    expect(analyze).toHaveBeenCalledWith({ imageUri: PHOTO.uri, demoRoom: 'bedroom' });
     expect(screen.getByLabelText('Your room photo')).toBeOnTheScreen();
     expect(screen.getByText(/1600 × 1200/)).toBeOnTheScreen();
-    expect(screen.getByText('Demo mode: your photo was not analysed; showing the demo room.')).toBeOnTheScreen();
+    expect(screen.getByText('Demo mode: your photo was not analysed; showing the recorded bedroom.')).toBeOnTheScreen();
     expect(screen.getByText(PRIVACY_LINE)).toBeOnTheScreen();
     await fireEvent.press(await screen.findByRole('button', { name: scanCopy.check }));
     expect(done).toHaveLength(1);
@@ -69,7 +76,8 @@ describe('Scan (mock API)', () => {
     expect(screen.getByText(pickerCopy.denied)).toBeOnTheScreen();
     expect(analyze).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
-    expect(analyze).toHaveBeenCalledWith({ useDemo: true });
+    await chooseRoom('Bedroom');
+    expect(analyze).toHaveBeenCalledWith({ useDemo: true, demoRoom: 'bedroom' });
   });
 
   it('a cancel does nothing', async () => {
@@ -86,6 +94,7 @@ describe('Scan (mock API)', () => {
   it('demo room (demo-v3) → steps (no source labels) → boxes become 3D → Check the objects', async () => {
     const { done } = await setup();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await chooseRoom('Bedroom');
     const progress = within(await screen.findByTestId('scan-progress'));
     expect(progress.getByLabelText('SAM 3.1 · finding objects: done')).toBeOnTheScreen();
     expect(progress.getByText('9 objects found')).toBeOnTheScreen();
@@ -107,6 +116,7 @@ describe('Scan (mock API)', () => {
   it('the scan reveal (#129) shows the detected objects and a tap skips it', async () => {
     await setup();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await chooseRoom('Bedroom');
     const reveal = await screen.findByTestId('scan-reveal');
     expect(within(reveal).getByText(revealCopy.noPhoto)).toBeOnTheScreen();
     expect(within(reveal).getAllByText(demoV3.room.objects[0].displayName).length).toBeGreaterThan(0);
@@ -123,7 +133,8 @@ describe('Scan (mock API)', () => {
       return new Promise((r) => (finish = r));
     };
     await setup(api);
-    const pressed = fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    const pressed = chooseRoom('Bedroom');
     const progress = within(await screen.findByTestId('scan-progress'));
     expect(progress.getByText('3 of 7 3D models')).toBeOnTheScreen();
     expect(progress.getByLabelText('SAM 3D · building 3D objects: active')).toBeOnTheScreen();
@@ -139,6 +150,7 @@ describe('Scan (mock API)', () => {
       Promise.reject(new ApiError({ code: 'no_image', message: 'x', retryable: false, fallbackAvailable: true }, 422));
     await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await chooseRoom('Bedroom');
     expect(await screen.findByText(/no longer in the server’s memory/)).toBeOnTheScreen();
     expect(screen.getAllByRole('button', { name: scanCopy.useDemo }).length).toBe(2);
   });
@@ -149,10 +161,37 @@ describe('Scan (mock API)', () => {
       Promise.reject(new ApiError({ code: 'network_error', message: 'x', retryable: true, fallbackAvailable: false }, null));
     const { done } = await setup(api);
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await chooseRoom('Bedroom');
     expect(await screen.findByText('Cannot reach the SafeTwin server right now.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: scanCopy.retry })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: scanCopy.offlineDemo }));
+    await chooseRoom('Bedroom');
     await fireEvent.press(await screen.findByRole('button', { name: scanCopy.check }));
     await waitFor(() => expect(done).toHaveLength(1));
+  });
+
+  it('offline, the photo leads to one choice: Bedroom or Office lobby, each with its top view (#195)', async () => {
+    pick.mockResolvedValue(PHOTO);
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: pickerCopy.library }));
+    const choice = within(screen.getByTestId('room-choice'));
+    expect(choice.getByRole('button', { name: 'Bedroom, 9 objects' })).toBeOnTheScreen();
+    expect(choice.getByRole('button', { name: 'Office lobby, 7 objects' })).toBeOnTheScreen();
+    expect(choice.getAllByTestId('room-top-view')).toHaveLength(2);
+    // The pick card waits behind the choice.
+    expect(screen.queryByRole('button', { name: pickerCopy.camera })).toBeNull();
+  });
+
+  it('Office lobby → its 7 objects, its 3D preview, and its twin on Looks right (#195)', async () => {
+    const { done } = await setup();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await chooseRoom('Office lobby');
+    const progress = within(await screen.findByTestId('scan-progress'));
+    expect(progress.getByText('7 objects found')).toBeOnTheScreen();
+    expect(progress.getByText('7 of 7 objects have a 3D model')).toBeOnTheScreen();
+    expect(screen.getByTestId('room-preview')).toHaveTextContent(demoLobby.sessionId);
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.check }));
+    expect(done[0].sessionId).toBe(demoLobby.sessionId);
+    expect(done[0].objects.map((o) => o.displayName)).toContain('Phone booth');
   });
 });

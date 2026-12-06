@@ -38,7 +38,7 @@ describe('demo moments: the shake (#129)', () => {
   });
 
   it('with the bookshelf anchored the door stays green the whole run', () => {
-    const poses = viewerPosesFromDocument(demoV3.posesByUrl[demoV3.runs.anchorBookshelf.playback.keyframesUrl!]);
+    const poses = viewerPosesFromDocument(demoV3.posesByUrl[demoV3.runs.anchorOne.playback.keyframesUrl!]);
     expect(doorState(poses.markers, 'door_01', poses.durationSec)).toBe('clear');
   });
 

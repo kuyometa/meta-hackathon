@@ -185,7 +185,7 @@ describe('MockSafeTwinApi: the demo-v3 room at every slider stop (#155)', () => 
     expect(base.source).toBe('cached_run');
     expect(base.engine).toBe('physics_mujoco');
     expect(base.summary.blockedRoutes).toEqual(['door_01']);
-    expect((await api.runModule('earthquake', req.anchorBookshelf)).summary.blockedRoutes).toEqual([]);
+    expect((await api.runModule('earthquake', req.anchorOne)).summary.blockedRoutes).toEqual([]);
     expect((await api.runModule('earthquake', req.fixed)).runId).toBe('run_earthquake_mj_6c0c44c436d4');
   });
 
@@ -202,7 +202,7 @@ describe('MockSafeTwinApi: the demo-v3 room at every slider stop (#155)', () => 
       const base = await api.runModule('earthquake', level.requests.baseline);
       expect(base.runId).toBe(level.runs.baseline.runId);
       expect(base.scenario?.id).toBe(level.scenarioId);
-      for (const fix of ['anchorBookshelf', 'fixed'] as const) {
+      for (const fix of ['anchorOne', 'fixed'] as const) {
         expect((await api.runModule('earthquake', level.requests[fix])).runId).toBe(level.runs[fix].runId);
         const c = await api.compare('earthquake', level.requests[fix]);
         expect(c.baseline.runId).toBe(level.runs.baseline.runId);
@@ -214,7 +214,7 @@ describe('MockSafeTwinApi: the demo-v3 room at every slider stop (#155)', () => 
   });
 
   it('compares the bookshelf fix and all fixes; anything else is honestly unavailable', async () => {
-    const one = await api.compare('earthquake', req.anchorBookshelf);
+    const one = await api.compare('earthquake', req.anchorOne);
     expect(one.diff.blockedRoutesBefore).toEqual(['door_01']);
     expect(one.diff.blockedRoutesAfter).toEqual([]);
     expect(one.baseline.source).toBe('cached_run');

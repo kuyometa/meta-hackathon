@@ -6,6 +6,10 @@ import requestBaseline from '../../assets/demo/child-safety/child_safety.run-req
 import requestFixed from '../../assets/demo/child-safety/child_safety.run-request.fixed.json';
 import runBaseline from '../../assets/demo/child-safety/child_safety.run.baseline.json';
 import runFixed from '../../assets/demo/child-safety/child_safety.run.fixed.json';
+import lobbyRequestBaseline from '../../assets/demo/demo-lobby/child_safety.run-request.baseline.json';
+import lobbyRequestFixed from '../../assets/demo/demo-lobby/child_safety.run-request.fixed.json';
+import lobbyRunBaseline from '../../assets/demo/demo-lobby/child_safety.run.baseline.json';
+import lobbyRunFixed from '../../assets/demo/demo-lobby/child_safety.run.fixed.json';
 import type { Intervention, ModuleRunRequest, ModuleRunResult, SafetyAnalysis } from './types';
 
 export const CHILD_SAFETY = 'child_safety';
@@ -61,4 +65,29 @@ export const childSafetyAdvice = {
   followUpQuestion: null,
   disclaimer: 'Prevention awareness tool, not a professional safety or structural assessment.',
   modelRun: { provider: 'fixture', status: 'mock', latencyMs: null },
+} as unknown as SafetyAnalysis;
+
+/* The office lobby (#195): contracts/fixtures/demo-lobby, the same check for a 3-year-old. */
+
+export const childSafetyLobby = {
+  requests: { baseline: lobbyRequestBaseline as unknown as ModuleRunRequest, fixed: lobbyRequestFixed as unknown as ModuleRunRequest },
+  runs: { baseline: lobbyRunBaseline as unknown as ModuleRunResult, fixed: lobbyRunFixed as unknown as ModuleRunResult },
+};
+
+/** Rule-based advice for the lobby's Child Safety check (never shown as Glimmer). */
+export const childSafetyLobbyAdvice = {
+  ...childSafetyAdvice,
+  runId: lobbyRunBaseline.runId,
+  headline: 'Anchor the phone booth and the two tall plants',
+  observations: lobbyRunBaseline.findings.map((f) => ({
+    objectId: f.objectId,
+    text: f.detail,
+    basis: 'rule_check',
+    confidence: f.severity === 'high' ? 'high' : 'medium',
+  })),
+  recommendations: [
+    rec('rec_01', 'Anchor the phone booth', 'It is 2.18 m tall and not anchored, so a child pulling on it or climbing it can tip it over.', 'anchor', 'obj_03', 'high', 'How the booth is fixed to the building could not be seen in the photo.'),
+    rec('rec_02', 'Anchor the tall potted plant by the booth', 'It is 1.73 m tall and not anchored, so a child pulling on it can tip it over.', 'anchor', 'obj_04', 'high', 'Its weight is an estimate, not measured.'),
+    rec('rec_03', 'Anchor the other tall potted plant', 'It is 1.59 m tall and not anchored, so a child pulling on it can tip it over.', 'anchor', 'obj_05', 'high', 'Its weight is an estimate, not measured.'),
+  ],
 } as unknown as SafetyAnalysis;

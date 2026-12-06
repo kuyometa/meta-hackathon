@@ -5,6 +5,8 @@
 
 import { Asset } from 'expo-asset';
 
+import { demoLobby } from '../api/demoLobby';
+
 import { glbDataUri } from './base64';
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro asset modules */
@@ -18,6 +20,16 @@ const MESHES: Record<string, number> = {
   obj_07: require('../../assets/demo/meshes/obj_07.glb'),
   obj_09: require('../../assets/demo/meshes/obj_09.glb'),
   obj_10: require('../../assets/demo/meshes/obj_10.glb'),
+};
+/** The office lobby's SAM 3D meshes (#195), from contracts/fixtures/demo-lobby/glb. */
+const LOBBY_MESHES: Record<string, number> = {
+  obj_01: require('../../assets/demo/meshes-lobby/obj_01.glb'),
+  obj_03: require('../../assets/demo/meshes-lobby/obj_03.glb'),
+  obj_04: require('../../assets/demo/meshes-lobby/obj_04.glb'),
+  obj_05: require('../../assets/demo/meshes-lobby/obj_05.glb'),
+  obj_06: require('../../assets/demo/meshes-lobby/obj_06.glb'),
+  obj_07: require('../../assets/demo/meshes-lobby/obj_07.glb'),
+  obj_08: require('../../assets/demo/meshes-lobby/obj_08.glb'),
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -36,17 +48,27 @@ function readBytes(uri: string): Promise<Uint8Array> {
   });
 }
 
-/** objectId → loader that resolves to the mesh as a data: URI. */
-export const bundledMeshLoaders: Record<string, () => Promise<string>> = Object.fromEntries(
-  Object.entries(MESHES).map(([objectId, moduleId]) => [
-    objectId,
-    async () => {
-      const asset = Asset.fromModule(moduleId);
-      await asset.downloadAsync();
-      return glbDataUri(await readBytes(asset.localUri ?? asset.uri));
-    },
-  ]),
-);
+function loaders(meshes: Record<string, number>): Record<string, () => Promise<string>> {
+  return Object.fromEntries(
+    Object.entries(meshes).map(([objectId, moduleId]) => [
+      objectId,
+      async () => {
+        const asset = Asset.fromModule(moduleId);
+        await asset.downloadAsync();
+        return glbDataUri(await readBytes(asset.localUri ?? asset.uri));
+      },
+    ]),
+  );
+}
+
+/** The bedroom's (demo-v3): objectId → loader that resolves to the mesh as a data: URI. */
+export const bundledMeshLoaders: Record<string, () => Promise<string>> = loaders(MESHES);
+const lobbyMeshLoaders = loaders(LOBBY_MESHES);
+
+/** The bundled meshes for this session's recorded room, by objectId (#195). */
+export function bundledMeshLoadersFor(sessionId: string | null | undefined): Record<string, () => Promise<string>> {
+  return sessionId === demoLobby.sessionId ? lobbyMeshLoaders : bundledMeshLoaders;
+}
 
 /**
  * The same loaders keyed by the twin's `asset.url`, so a bundled mesh is only used for
@@ -58,6 +80,10 @@ export function bundledLoadersByAssetUrl(
   const out: Record<string, () => Promise<string>> = {};
   for (const o of twinObjects) {
     if (o.asset.url && bundledMeshLoaders[o.id]) out[o.asset.url] = bundledMeshLoaders[o.id];
+  }
+  // The lobby's asset urls are its own, so its meshes never land on the bedroom.
+  for (const o of demoLobby.room.objects) {
+    if (o.asset.url && lobbyMeshLoaders[o.id]) out[o.asset.url] = lobbyMeshLoaders[o.id];
   }
   return out;
 }

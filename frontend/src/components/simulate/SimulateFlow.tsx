@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { ApiError } from '../../api/errors';
 import { ACCESSIBILITY, accessibilityRequest } from '../../api/accessibility';
 import { CHILD_AGE_MAX, CHILD_AGE_MIN, CHILD_AGE_YEARS, CHILD_SAFETY, childSafetyRequest } from '../../api/childSafety';
-import { demoV3 } from '../../api/demoV3';
+import { demoRoomFor } from '../../api/demoRooms';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult, RoomSession, SafetyModuleSummary } from '../../api/types';
@@ -46,14 +46,20 @@ export const simulateCopy = {
   checkingTitle: 'Checking your room',
   doneTitle: 'Here is what happened',
   nothingFlagged: 'Nothing flagged after the fixes.',
+  noProblems: 'No problems found.',
 };
 
 /** A module's label: words only, with "Beta" for beta modules (#168). */
 export { moduleLabel } from './ModulePicker';
 
+/** The recorded room's request (the bedroom unless the session is the lobby, #195). */
+function demoRequest(sessionId: string): ModuleRunRequest {
+  return (demoRoomFor(sessionId) ?? demoRoomFor(null)!).earthquake.requests.baseline;
+}
+
 /** The recorded demo run, with its own labels (never relabelled as the user's run). */
-function demoRun(): Promise<ModuleRunResult> {
-  return new MockSafeTwinApi({ latencyMs: 0 }).runModule('earthquake', demoV3.requests.baseline);
+function demoRun(sessionId: string): Promise<ModuleRunResult> {
+  return new MockSafeTwinApi({ latencyMs: 0 }).runModule('earthquake', demoRequest(sessionId));
 }
 
 /** Module + scenario → run → results (spec §5 steps 5–6, #91). */
@@ -160,7 +166,7 @@ export function SimulateFlow({
 
   const useDemo = async () => {
     setError(null);
-    show(demoV3.requests.baseline, await demoRun(), true);
+    show(demoRequest(sessionId), await demoRun(sessionId), true);
   };
 
   const link = (label: string, onPress: () => void) => (
@@ -260,13 +266,16 @@ export function SimulateFlow({
             <RunResults run={result.run} nameOf={nameOf} title="What happened" showBadges={false} />
           )}
           <CreditLine />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onSeeWhatHelps(result.request, result.run)}
-            style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
-          >
-            <Text style={[typography.headline, { color: colors.onPrimary }]}>{simulateCopy.seeWhatHelps}</Text>
-          </Pressable>
+          {/* A rule check that found nothing has nothing to fix (#195: the lobby's wheelchair check). */}
+          {RULE_MODULES[result.run.moduleId] && result.run.findings.length === 0 ? null : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onSeeWhatHelps(result.request, result.run)}
+              style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
+            >
+              <Text style={[typography.headline, { color: colors.onPrimary }]}>{simulateCopy.seeWhatHelps}</Text>
+            </Pressable>
+          )}
         </View>
       ) : null}
 
@@ -291,7 +300,9 @@ function RuleFindings({ run, nameOf, title }: { run: ModuleRunResult; nameOf: (i
         {title}
       </Text>
       {findings.length === 0 ? (
-        <Text style={[typography.body, { color: colors.text }]}>{simulateCopy.nothingFlagged}</Text>
+        <Text style={[typography.body, { color: colors.text }]}>
+          {run.interventions.length ? simulateCopy.nothingFlagged : simulateCopy.noProblems}
+        </Text>
       ) : (
         findings.map((f) => (
           <View key={`${f.objectId}:${f.rule}`} style={[styles.finding, { borderColor: colors.border }]}>

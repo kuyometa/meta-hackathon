@@ -126,7 +126,7 @@ describe('Recommendations with the run from Simulate', () => {
 describe('Compare replay (#91)', () => {
   it('opens on the assumed fix (the fix moment, #129) and toggles back to the baseline', async () => {
     const api = new MockSafeTwinApi();
-    const cmp = await api.compare('earthquake', demoV3.requests.anchorBookshelf);
+    const cmp = await api.compare('earthquake', demoV3.requests.anchorOne);
     await render(<Compare comparison={cmp} api={api} sessionId={demoV3.sessionId} />);
     expect(screen.getByRole('radio', { name: 'After (assumed fix)' })).toBeChecked();
     expect(screen.getByTestId('player')).toHaveTextContent(`${demoV3.sessionId}:${cmp.withInterventions.runId}`);
@@ -179,7 +179,7 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
     const compared = await demoSetup();
     await fireEvent.press(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ }));
     await waitFor(() => expect(compared).toHaveLength(1));
-    expect(compared[0].withInterventions.runId).toBe(demoV3.runs.anchorBookshelf.runId);
+    expect(compared[0].withInterventions.runId).toBe(demoV3.runs.anchorOne.runId);
     expect(compared[0].diff.blockedRoutesAfter).toEqual([]);
   });
 
@@ -229,6 +229,6 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
     await fireEvent.press(within(screen.getByTestId('rec-rec_01')).getByRole('button', { name: /Try this fix/ }));
     await waitFor(() => expect(compared).toHaveLength(1));
     expect(compared[0].baseline.runId).toBe(severe.runs.baseline.runId);
-    expect(compared[0].withInterventions.runId).toBe(severe.runs.anchorBookshelf.runId);
+    expect(compared[0].withInterventions.runId).toBe(severe.runs.anchorOne.runId);
   });
 });
