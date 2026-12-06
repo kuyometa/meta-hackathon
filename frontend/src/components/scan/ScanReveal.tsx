@@ -33,6 +33,8 @@ export function ScanReveal({
   const [fades] = useState(() => boxes.map(() => new Animated.Value(0)));
   const [whole] = useState(() => new Animated.Value(1));
   const finished = useRef(false);
+  // Sized in points from the frame (an absolute-fill image drew photos at their own size).
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
 
   const finish = () => {
     if (finished.current) return;
@@ -80,9 +82,19 @@ export function ScanReveal({
     >
       <Animated.View
         style={[styles.frame, { aspectRatio: aspect, borderColor: colors.border, backgroundColor: colors.surface, opacity: whole }]}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          setSize((v) => (v && v.width === width && v.height === height ? v : { width, height }));
+        }}
       >
         {photoUri ? (
-          <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="stretch" />
+          size ? (
+            <Image
+              source={{ uri: photoUri }}
+              style={{ position: 'absolute', top: 0, left: 0, width: size.width, height: size.height }}
+              resizeMode="stretch"
+            />
+          ) : null
         ) : (
           <Text style={[typography.caption, styles.note, { color: colors.textMuted }]}>{revealCopy.noPhoto}</Text>
         )}

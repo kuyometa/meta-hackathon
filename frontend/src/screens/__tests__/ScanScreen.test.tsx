@@ -287,4 +287,13 @@ describe('Scan (mock API)', () => {
     expect(done[0].sessionId).toBe(demoLobby.sessionId);
     expect(done[0].objects.map((o) => o.displayName)).toContain('Phone booth');
   });
+
+  it('the bedroom photo is sized to its frame, not drawn at 1280 × 720 (the human: only wall showed)', async () => {
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: scanCopy.useDemo }));
+    await chooseRoom('Bedroom');
+    const frame = await screen.findByTestId('processing-photo');
+    await fireEvent(frame, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 343, height: 193 } } });
+    expect(screen.getByTestId('processing-photo-image')).toHaveStyle({ width: 343, height: 193 });
+  });
 });
