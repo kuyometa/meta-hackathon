@@ -91,3 +91,5 @@ export interface RoomShell {
   floor: string;
 }
 export declare function roomPalette(colorScheme: string | undefined, shell?: RoomShell | null): RoomPalette;
+/** Where a blocked route leaves the clear road: its last point shared with a clear route (0 if none). */
+export declare function branchStart(points: [number, number][], clearPaths: [number, number][][]): number;

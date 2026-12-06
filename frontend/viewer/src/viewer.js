@@ -23,6 +23,7 @@ import {
   groundDisplacement,
   pulseScale,
   roomPalette,
+  branchStart,
   sampleQuat,
   sampleVec3,
   startView,
@@ -157,7 +158,10 @@ const ROUTE_LAYERS = [
   { color: '#D9822B', width: 0.9, y: 0.02 },
   { color: '#5E8C61', width: 0.5, y: 0.026 },
 ];
-const ROUTE_END = { color: '#B3261E', depth: 0.08, y: 0.032 };
+const ROUTE_END = { color: '#B3261E', depth: 0.08, y: 0.036 };
+// A blocked route is only a red stop bar at its end (#178).
+const ROUTE_BRANCH = { barWidth: 0.35 };
+
 const ROUTE_T = 0.004;
 let routeGroup = null;
 
@@ -191,12 +195,12 @@ function setRoutes(list) {
   routeGroup.name = 'routes';
   const layers = ROUTE_LAYERS.map((l) => ({ ...l, material: new THREE.MeshStandardMaterial({ color: l.color, roughness: 0.95 }) }));
   const endMaterial = new THREE.MeshStandardMaterial({ color: ROUTE_END.color, roughness: 0.9 });
-  for (const route of list) {
+  const floorPoints = (route) =>
     // Points are [x, z] on the floor; anything else is ignored, so nothing leaves the floor.
-    const pts = (route.points || []).filter(
-      (p) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]),
-    );
-    if (pts.length < 2) continue;
+    (route.points || []).filter((p) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  const clear = list.filter((r) => r.status !== 'blocked').map(floorPoints).filter((pts) => pts.length >= 2);
+  // Clear routes: the full layered road, round ends and joints.
+  for (const pts of clear) {
     for (const layer of layers) {
       for (let i = 0; i < pts.length - 1; i += 1) {
         const [x0, z0] = pts[i];
@@ -207,13 +211,16 @@ function setRoutes(list) {
       }
       for (const [x, z] of pts) routeGroup.add(flatDisc(layer.width / 2, x, layer.y, z, layer.material));
     }
-    if (route.status === 'blocked') {
-      const [xa, za] = pts[pts.length - 2];
-      const [xb, zb] = pts[pts.length - 1];
-      routeGroup.add(
-        flatBox(ROUTE_END.depth, ROUTE_LAYERS[0].width + 0.06, xb, ROUTE_END.y, zb, -Math.atan2(zb - za, xb - xa), endMaterial),
-      );
-    }
+  }
+  // Blocked routes: no road of their own (no orange inside the green, the human, #178),
+  // only the red stop bar across their end, next to what blocks them.
+  for (const route of list.filter((r) => r.status === 'blocked')) {
+    const all = floorPoints(route);
+    if (all.length < 2) continue;
+    const pts = all.slice(branchStart(all, clear));
+    const [xa, za] = pts[pts.length - 2];
+    const [xb, zb] = pts[pts.length - 1];
+    routeGroup.add(flatBox(ROUTE_END.depth, ROUTE_BRANCH.barWidth, xb, ROUTE_END.y, zb, -Math.atan2(zb - za, xb - xa), endMaterial));
   }
   // The door as a green threshold mark on the floor, in place of the standing frame.
   const threshold = new THREE.MeshStandardMaterial({ color: ROUTE_LAYERS[2].color, roughness: 0.9 });

@@ -97,3 +97,20 @@ describe('the demo room keeps its real wall and floor colours (#155)', () => {
     expect(roomPalette('light', undefined)).toBe(ROOM_PALETTES.light);
   });
 });
+
+describe('wheelchair route branch (#178)', () => {
+  it('the blocked desk route branches off the bed route at their last shared point', async () => {
+    const { branchStart } = jest.requireActual<typeof import('../../../viewer/src/playback')>('../../../viewer/src/playback');
+    const { accessibility } = jest.requireActual<typeof import('../../api/accessibility')>('../../api/accessibility');
+    const routes = (accessibility.runs.baseline as unknown as { routes: { id: string; points: [number, number][] }[] }).routes;
+    const bed = routes.find((r) => r.id === 'route_bed')!.points;
+    const desk = routes.find((r) => r.id === 'route_desk')!.points;
+    const at = branchStart(desk, [bed]);
+    expect(desk[at]).toEqual([0.09, 0.6]);
+    expect(desk.slice(at)).toEqual([[0.09, 0.6], [0.09, -0.15]]);
+    // No clear route: the whole blocked route is the branch.
+    expect(branchStart(desk, [])).toBe(0);
+    // Diverging at once: from the start.
+    expect(branchStart([[0, 0], [1, 1]], [[[5, 5], [6, 6]]])).toBe(0);
+  });
+});
