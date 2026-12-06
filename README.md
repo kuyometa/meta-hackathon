@@ -97,7 +97,8 @@ for any module.
 - The photo is held in backend memory only for the session, never written to disk or logs, and
   sent only to fal.ai for SAM 3 / SAM 3D. Results are cached by image hash (not the photo).
 - The bedroom photo in the app is published with its owner's consent (resized, EXIF/GPS
-  stripped). User photos are still processed for analysis only and not stored by default.
+  stripped). A user's own photo may be shown back on their phone while it is processed; it
+  is still used for analysis only and not stored by default.
   No other personal photos are in the repo.
 - No accounts, no analytics. API keys live only in `backend/.env` on the backend machine.
 
