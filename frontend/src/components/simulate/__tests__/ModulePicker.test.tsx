@@ -21,6 +21,8 @@ describe('ModulePicker (#189)', () => {
     const quake = within(radios[0]).getByText('Earthquake');
     expect(quake.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ fontSize: 32 })]));
 
+    for (const id of ['earthquake', 'child_safety', 'accessibility']) expect(screen.getByTestId(`logo-${id}`)).toBeOnTheScreen();
+
     const soon = modules.filter((m) => m.status === 'coming_soon');
     expect(soon.length).toBeGreaterThan(0);
     for (const m of soon) expect(screen.getByLabelText(`${m.title}, coming soon`)).toBeDisabled();

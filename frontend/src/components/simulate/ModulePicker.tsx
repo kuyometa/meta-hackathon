@@ -1,23 +1,15 @@
 // "What do you want to check?" (#189): Earthquake as the biggest card, Child Safety and
-// Wheelchair Accessibility medium, the coming-soon modules small and grey. The illustrations
-// are crops of the pitch deck's slide 5 floor plans (assets/modules/).
+// Wheelchair Accessibility medium, the coming-soon modules small and grey. Each available
+// module has a small line logo (ModuleLogo).
 
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SafetyModuleSummary } from '../../api/types';
 import { spacing, stateOpacity, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { DotHeadline, Overline } from '../deck/Deck';
 import { plainDashes } from '../text/plainDashes';
-
-const ART: Record<string, ImageSourcePropType> = {
-  earthquake: require('../../../assets/modules/earthquake.png'),
-  child_safety: require('../../../assets/modules/child-safety.png'),
-  accessibility: require('../../../assets/modules/accessibility.png'),
-};
-
-/** Width / height of the slide 5 crops. */
-const ART_ASPECT = 600 / 470;
+import { ModuleLogo } from './ModuleLogo';
 
 export const pickerCopy = { title: 'What do you want to check' } as const;
 
@@ -37,7 +29,6 @@ function ModuleCard({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const art = ART[m.id];
   return (
     <Pressable
       accessibilityRole="radio"
@@ -55,9 +46,11 @@ function ModuleCard({
         },
       ]}
     >
-      {art ? <Image source={art} style={[styles.art, { aspectRatio: ART_ASPECT }]} resizeMode="contain" /> : null}
-      {m.status === 'beta' ? <Overline parts={['Beta']} /> : null}
-      <Text style={[big ? typography.title : typography.headline, { color: colors.text }]}>{plainDashes(m.title)}</Text>
+      <ModuleLogo id={m.id} size={big ? 56 : 44} />
+      <View style={styles.words}>
+        {m.status === 'beta' ? <Overline parts={['Beta']} /> : null}
+        <Text style={[big ? typography.title : typography.headline, { color: colors.text }]}>{plainDashes(m.title)}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -109,10 +102,10 @@ export function ModulePicker({
 
 const styles = StyleSheet.create({
   block: { gap: spacing.md },
-  card: { padding: spacing.sm, gap: spacing.xs },
-  big: { alignSelf: 'stretch' },
+  card: { padding: spacing.md, gap: spacing.sm },
+  big: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg },
   half: { flex: 1 },
-  art: { width: '100%' },
+  words: { flexShrink: 1, gap: 2 },
   row: { flexDirection: 'row', gap: spacing.sm },
   soonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   soon: { width: '32%', minHeight: 56, padding: spacing.xs, borderWidth: 1, justifyContent: 'space-between' },
