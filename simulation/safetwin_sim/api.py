@@ -208,6 +208,20 @@ def _run_static_rules(
     return result
 
 
+def _run_reach_and_path(
+    module: Mapping[str, Any],
+    room_session: Mapping[str, Any],
+    run_request: Mapping[str, Any],
+    interventions: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Accessibility rule checks (#176): no scenario, findings only."""
+    from safetwin_sim.engines.reach_and_path import run_reach_and_path
+
+    return run_reach_and_path(
+        room_session, run_request.get("profile") or {}, interventions, module_id=module["id"]
+    )
+
+
 _RUN_CACHE: OrderedDict[str, Tuple[Dict[str, Any], Dict[str, Any]]] = OrderedDict()
 _CACHE_LOCK = threading.Lock()
 
@@ -262,6 +276,7 @@ _ENGINES: Dict[str, Callable[..., Dict[str, Any]]] = {
     "physics_shake": _run_physics_shake,
     "physics_mujoco": _run_physics_mujoco,
     "static_rules": _run_static_rules,
+    "reach_and_path": _run_reach_and_path,
 }
 
 
