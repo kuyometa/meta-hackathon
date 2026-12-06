@@ -267,11 +267,18 @@ export function SimulateFlow({
             onPlayback={onPlayback}
           />
           {RULE_MODULES[result.run.moduleId] ? (
-            <RuleFindings
-              run={result.run}
-              nameOf={nameOf}
-              title={RULE_MODULES[result.run.moduleId].title(result.request.profile?.childAgeYears as number | undefined)}
-            />
+            <>
+              <RuleFindings
+                run={result.run}
+                nameOf={nameOf}
+                title={RULE_MODULES[result.run.moduleId].title(result.request.profile?.childAgeYears as number | undefined)}
+              />
+              {/* The human: the thinking step and the ideas here too, once the check is done
+                  (rule-based advice keeps its own title and note). Nothing found: nothing to fix. */}
+              {result.run.findings.length > 0 ? (
+                <IdeasAfterPlayback key={result.run.runId} api={api} request={result.request} run={result.run} nameOf={nameOf} />
+              ) : null}
+            </>
           ) : ended ? (
             // #203: the shake first, then Glimmer; "What happened" only after it.
             <>

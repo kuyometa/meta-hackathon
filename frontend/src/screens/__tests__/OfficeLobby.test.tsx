@@ -164,3 +164,32 @@ describe('Office lobby: advice (#195)', () => {
     expect(compared[1].withInterventions.runId).toBe(demoLobby.runs.fixed.runId);
   });
 });
+
+describe('Ideas after the rule checks (the human)', () => {
+  beforeAll(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../../components/simulate/IdeasAfterPlayback').ideasTiming.thinkMs = 0;
+  });
+
+  it.each([
+    ['Child Safety', demoV3.sessionId],
+    ['Wheelchair Accessibility', demoV3.sessionId],
+    ['Child Safety', LOBBY],
+  ] as const)('%s (%s): the ideas follow the findings, rule-based, never titled Glimmer', async (module, sessionId) => {
+    await render(<Simulate api={new MockSafeTwinApi()} sessionId={sessionId} onSeeWhatHelps={() => {}} />);
+    await fireEvent.press(await screen.findByRole('radio', { name: module }));
+    if (module === 'Child Safety') await fireEvent.press(screen.getByRole('button', { name: simulateCopy.checkRoom }));
+    const ideas = within(await screen.findByTestId('ideas'));
+    expect(ideas.getByRole('header', { name: 'What to fix first.' })).toBeOnTheScreen();
+    expect(ideas.queryByTestId('glimmer-credit')).toBeNull();
+    expect(ideas.getByTestId('rule-based')).toBeOnTheScreen();
+  });
+
+  it('the lobby wheelchair check found nothing: no ideas, nothing to fix', async () => {
+    await render(<Simulate api={new MockSafeTwinApi()} sessionId={LOBBY} onSeeWhatHelps={() => {}} />);
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Wheelchair Accessibility' }));
+    await screen.findByTestId('run-result');
+    expect(screen.queryByTestId('ideas')).toBeNull();
+    expect(screen.queryByTestId('ideas-thinking')).toBeNull();
+  });
+});

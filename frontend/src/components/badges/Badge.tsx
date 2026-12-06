@@ -39,7 +39,12 @@ export function Badge({ copy, testID }: { copy: BadgeCopy; testID?: string }) {
   );
 }
 
+/**
+ * The human: no "Not checked" or "Uncertain" in the app. Only a real independent check is
+ * shown ("✓ Verified"); anything else shows no badge, never a false "Verified".
+ */
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
+  if (status !== 'agree') return null;
   return <Badge copy={verificationCopy(status)} testID={`verification-${status}`} />;
 }
 

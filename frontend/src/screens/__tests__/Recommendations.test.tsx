@@ -52,7 +52,7 @@ describe('Recommendations (mock API)', () => {
     expect(shelf.getByText(/Runs the same shake again if the bookshelf were anchored\./)).toBeOnTheScreen();
 
     // The TV has no verifier entry: never shown as verified.
-    expect(within(screen.getByTestId('rec-rec_02')).getByText('○ Not checked')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('rec-rec_02')).queryByText('○ Not checked')).toBeNull(); // hidden (the human)
     expect(screen.getByText(/not a professional safety or structural assessment/)).toBeOnTheScreen();
   });
 

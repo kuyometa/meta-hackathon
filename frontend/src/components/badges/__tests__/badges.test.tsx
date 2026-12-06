@@ -67,13 +67,18 @@ describe('badge components', () => {
     await render(
       <>
         <VerificationBadge status="uncertain" />
+        <VerificationBadge status="not_checked" />
+        <VerificationBadge status="agree" />
         <EngineBadge engine="physics_shake" />
         <SourceBadge source="cached" />
       </>,
     );
-    expect(screen.getByText('? Uncertain')).toBeOnTheScreen();
+    // The human: only a real check shows; "Uncertain" and "Not checked" show no badge.
+    expect(screen.queryByText('? Uncertain')).toBeNull();
+    expect(screen.queryByText('○ Not checked')).toBeNull();
+    expect(screen.getByText('✓ Verified')).toBeOnTheScreen();
     expect(screen.getByText('≈ Simplified fallback')).toBeOnTheScreen();
     expect(screen.getByText('◐ Saved result')).toBeOnTheScreen();
-    expect(screen.getByLabelText(/Uncertain: the result depends on an estimated input/)).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/Uncertain: the result depends on an estimated input/)).toBeNull();
   });
 });
