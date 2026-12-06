@@ -146,27 +146,39 @@ const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00', note: '#8A8F98' };
 const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
 
 // --- wheelchair routes (#178) ---------------------------------------------------------
-// A flat path on the floor: green when clear; amber up to where it stops plus a short red
-// end mark when blocked. Calm: matte, no glow, ~0.35 m wide (the rules keep `widthM`).
-// Each route sits at its own height (2.0 cm, 2.6 cm, ...) with no depth offset, so two
-// routes never fight for the same depth and nothing shows through the furniture.
-const ROUTE_COLOR = { clear: '#5E8C61', blocked: '#B26A00', end: '#B3261E' };
-const ROUTE_WIDTH_M = 0.35;
-const ROUTE_Y = 0.02;
-const ROUTE_STEP_Y = 0.006;
+// One layered road, like a clearance band, the same for every route (the human, #182):
+// a thin red rim (1.0 m), orange out to the wheelchair's width (0.9 m), green in the
+// middle (0.5 m). Flat, matte, round ends and joints. Each layer has one material and one
+// height for all routes, so where routes share a stretch the road is drawn once (same
+// colour, same height, same shading) and the layers never fight. A blocked route stops
+// with a red bar across it. With routes, the door is a green threshold mark on the floor.
+const ROUTE_LAYERS = [
+  { color: '#B3261E', width: 1.0, y: 0.014 },
+  { color: '#D9822B', width: 0.9, y: 0.02 },
+  { color: '#5E8C61', width: 0.5, y: 0.026 },
+];
+const ROUTE_END = { color: '#B3261E', depth: 0.08, y: 0.032 };
 const ROUTE_T = 0.004;
 let routeGroup = null;
 
 function clearRoutes() {
+  for (const d of doors) if (d.group) d.group.visible = true;
   if (!routeGroup) return;
   roomGroup.remove(routeGroup);
   disposeTree(routeGroup);
   routeGroup = null;
 }
 
-/** A flat disc (round end or joint) on the floor at [x, z]. */
-function routeDisc(x, z, y, radius, material) {
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, ROUTE_T, 32), material);
+function flatBox(len, width, x, y, z, angle, material) {
+  const box = new THREE.Mesh(new THREE.BoxGeometry(len, ROUTE_T, width), material);
+  box.position.set(x, y, z);
+  box.rotation.set(0, angle, 0);
+  box.receiveShadow = true;
+  return box;
+}
+
+function flatDisc(radius, x, y, z, material) {
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, ROUTE_T, 40), material);
   disc.position.set(x, y, z);
   disc.receiveShadow = true;
   return disc;
@@ -177,48 +189,42 @@ function setRoutes(list) {
   if (!list || !list.length) return;
   routeGroup = new THREE.Group();
   routeGroup.name = 'routes';
-  list.forEach((route, index) => {
+  const layers = ROUTE_LAYERS.map((l) => ({ ...l, material: new THREE.MeshStandardMaterial({ color: l.color, roughness: 0.95 }) }));
+  const endMaterial = new THREE.MeshStandardMaterial({ color: ROUTE_END.color, roughness: 0.9 });
+  for (const route of list) {
     // Points are [x, z] on the floor; anything else is ignored, so nothing leaves the floor.
     const pts = (route.points || []).filter(
       (p) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]),
     );
-    if (pts.length < 2) return;
-    const w = ROUTE_WIDTH_M;
-    const y = ROUTE_Y + index * ROUTE_STEP_Y;
-    const blocked = route.status === 'blocked';
-    const material = new THREE.MeshStandardMaterial({
-      color: blocked ? ROUTE_COLOR.blocked : ROUTE_COLOR.clear,
-      roughness: 0.95,
-    });
-    for (let i = 0; i < pts.length - 1; i += 1) {
-      const [x0, z0] = pts[i];
-      const [x1, z1] = pts[i + 1];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      if (len < 1e-3) continue;
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(len, ROUTE_T, w), material);
-      seg.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
-      seg.rotation.set(0, -Math.atan2(z1 - z0, x1 - x0), 0);
-      seg.receiveShadow = true;
-      routeGroup.add(seg);
+    if (pts.length < 2) continue;
+    for (const layer of layers) {
+      for (let i = 0; i < pts.length - 1; i += 1) {
+        const [x0, z0] = pts[i];
+        const [x1, z1] = pts[i + 1];
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        if (len < 1e-3) continue;
+        routeGroup.add(flatBox(len, layer.width, (x0 + x1) / 2, layer.y, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0), layer.material));
+      }
+      for (const [x, z] of pts) routeGroup.add(flatDisc(layer.width / 2, x, layer.y, z, layer.material));
     }
-    // Soft round start, round joints; a round end when clear, a red bar when blocked.
-    const last = pts.length - 1;
-    for (let i = 0; i <= last; i += 1) {
-      if (i === last && blocked) continue;
-      routeGroup.add(routeDisc(pts[i][0], pts[i][1], y, w / 2, material));
-    }
-    if (blocked) {
-      const [xa, za] = pts[last - 1];
-      const [xb, zb] = pts[last];
-      const end = new THREE.Mesh(
-        new THREE.BoxGeometry(0.08, ROUTE_T, w + 0.06),
-        new THREE.MeshStandardMaterial({ color: ROUTE_COLOR.end, roughness: 0.9 }),
+    if (route.status === 'blocked') {
+      const [xa, za] = pts[pts.length - 2];
+      const [xb, zb] = pts[pts.length - 1];
+      routeGroup.add(
+        flatBox(ROUTE_END.depth, ROUTE_LAYERS[0].width + 0.06, xb, ROUTE_END.y, zb, -Math.atan2(zb - za, xb - xa), endMaterial),
       );
-      end.position.set(xb, y + ROUTE_STEP_Y / 2, zb);
-      end.rotation.set(0, -Math.atan2(zb - za, xb - xa), 0);
-      routeGroup.add(end);
     }
-  });
+  }
+  // The door as a green threshold mark on the floor, in place of the standing frame.
+  const threshold = new THREE.MeshStandardMaterial({ color: ROUTE_LAYERS[2].color, roughness: 0.9 });
+  for (const d of doors) {
+    if (!d.group) continue;
+    d.group.visible = false;
+    const mark = new THREE.Mesh(new THREE.BoxGeometry((d.widthM || 0.9) + 0.1, ROUTE_T, 0.1), threshold);
+    mark.position.set(d.group.position.x, ROUTE_END.y, d.group.position.z);
+    mark.rotation.set(0, d.group.rotation.y, 0);
+    routeGroup.add(mark);
+  }
   roomGroup.add(routeGroup);
   shadowsDirty = true;
 }
@@ -365,7 +371,7 @@ function addDoors(room) {
       group.position.set(d.position[0], 0, Math.sign(d.position[2]) * (room.length / 2 - inset));
     }
     roomGroup.add(group);
-    doors.push({ id: d.id, material, state: 'clear' });
+    doors.push({ id: d.id, material, state: 'clear', group, widthM: d.widthM });
   }
 }
 
