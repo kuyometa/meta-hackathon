@@ -244,3 +244,26 @@ def test_the_coacd_budget_reaches_a_library_that_accepts_it(
     body = request_for(scanned_session(client), profile={"children": True})
     client.post(f"{API}/modules/earthquake/run", json=body)
     assert seen["budget"] == 180.0
+
+
+AGENT = json.loads((DEMO_ROOM_DIR / "agent" / "index.json").read_text("utf-8"))["recordings"]
+TAG_OF = {lv["words"]: tag for lv, tag in zip(LEVELS, TAGS, strict=True)}
+
+
+@pytest.mark.parametrize("entry", AGENT, ids=[f"{e['level']}-{e['run']}" for e in AGENT])
+def test_recorded_glimmer_advice_is_served_for_its_demo_run(
+    settings: Settings, entry: dict
+) -> None:
+    client = app_with(settings, "physics_mujoco")
+    session = scanned_session(client)
+    body = demo_request(session, entry["run"], TAG_OF[entry["level"]])
+    run = client.post(f"{API}/modules/earthquake/run", json=body).json()
+    assert run["runId"] == entry["runId"]
+    ask = {"apiVersion": "v1", "sessionId": session, "moduleId": "earthquake",
+           "runId": run["runId"], "profile": body.get("profile", {})}  # fmt: skip
+    analysis = client.post(f"{API}/agent/analyze", json=ask).json()
+    assert_valid(analysis, "safety-analysis")
+    assert (analysis["source"], analysis["modelRun"]["status"]) == ("muse_glimmer", "cached")
+    texts = [analysis["headline"], *(o["text"] for o in analysis["observations"])]
+    texts += [r[k] for r in analysis["recommendations"] for k in ("title", "why", "uncertainty")]
+    assert not any("obj_" in t or "door_" in t for t in texts)  # names, not ids (#160)

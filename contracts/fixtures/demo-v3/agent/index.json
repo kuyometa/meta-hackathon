@@ -1,0 +1,49 @@
+{
+  "room": "demo-v3",
+  "provider": "muse-glimmer",
+  "note": "Recorded Muse Glimmer analyses (#160), served as muse_glimmer / cached for the run with the same runKey.",
+  "recordings": [
+    {
+      "level": "Moderate",
+      "run": "baseline",
+      "runId": "run_earthquake_mj_2394e5d05b58",
+      "runKey": "3f59cfda161b56d1df1de86c78d6f9bc64cff01772c75d1623899b3120a6868a",
+      "file": "run_earthquake_mj_2394e5d05b58.analysis.json"
+    },
+    {
+      "level": "Very strong",
+      "run": "baseline",
+      "runId": "run_earthquake_mj_691427f27668",
+      "runKey": "ef51f0424a436fc2f3f44c5723966d0a1f93cb67a1bfe2ff430c43034c8c2d82",
+      "file": "run_earthquake_mj_691427f27668.analysis.json"
+    },
+    {
+      "level": "Severe",
+      "run": "baseline",
+      "runId": "run_earthquake_mj_6cd5451158ce",
+      "runKey": "3c4635ebea575dc9a9f45889f89250b6947bde058070d8397217f5ee43576516",
+      "file": "run_earthquake_mj_6cd5451158ce.analysis.json"
+    },
+    {
+      "level": "Violent",
+      "run": "baseline",
+      "runId": "run_earthquake_mj_467a2d4d31fd",
+      "runKey": "02ce75d2160e58d2811c84585c6c847132080bb57ebe13624f419080c356702d",
+      "file": "run_earthquake_mj_467a2d4d31fd.analysis.json"
+    },
+    {
+      "level": "Violent",
+      "run": "anchor-bookshelf",
+      "runId": "run_earthquake_mj_f856fa22d9ea",
+      "runKey": "7f330106beb69de661d3e3d2d632a287f3231cdc1a47d5e46b720d4630e52f11",
+      "file": "run_earthquake_mj_f856fa22d9ea.analysis.json"
+    },
+    {
+      "level": "Violent",
+      "run": "fixed",
+      "runId": "run_earthquake_mj_6c0c44c436d4",
+      "runKey": "e12ddec24fa83ec8961357e20c0ef94153330b6f50e03a6ac29c7f3fe53bb85f",
+      "file": "run_earthquake_mj_6c0c44c436d4.analysis.json"
+    }
+  ]
+}
