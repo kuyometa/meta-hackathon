@@ -146,11 +146,15 @@ const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00', note: '#8A8F98' };
 const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
 
 // --- wheelchair routes (#178) ---------------------------------------------------------
-// A flat road on the floor, ~0.9 m wide, slightly raised: green when clear; amber up to
-// where it stops plus a short red end mark when blocked. Calm: matte, no glow.
+// A flat path on the floor: green when clear; amber up to where it stops plus a short red
+// end mark when blocked. Calm: matte, no glow, ~0.35 m wide (the rules keep `widthM`).
+// Each route sits at its own height (2.0 cm, 2.6 cm, ...) with no depth offset, so two
+// routes never fight for the same depth and nothing shows through the furniture.
 const ROUTE_COLOR = { clear: '#5E8C61', blocked: '#B26A00', end: '#B3261E' };
+const ROUTE_WIDTH_M = 0.35;
 const ROUTE_Y = 0.02;
-const ROUTE_T = 0.01;
+const ROUTE_STEP_Y = 0.006;
+const ROUTE_T = 0.004;
 let routeGroup = null;
 
 function clearRoutes() {
@@ -160,21 +164,31 @@ function clearRoutes() {
   routeGroup = null;
 }
 
+/** A flat disc (round end or joint) on the floor at [x, z]. */
+function routeDisc(x, z, y, radius, material) {
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, ROUTE_T, 32), material);
+  disc.position.set(x, y, z);
+  disc.receiveShadow = true;
+  return disc;
+}
+
 function setRoutes(list) {
   clearRoutes();
   if (!list || !list.length) return;
   routeGroup = new THREE.Group();
   routeGroup.name = 'routes';
-  for (const route of list) {
-    const pts = (route.points || []).filter((p) => Array.isArray(p) && p.length >= 2);
-    if (pts.length < 2) continue;
-    const w = route.widthM || 0.9;
+  list.forEach((route, index) => {
+    // Points are [x, z] on the floor; anything else is ignored, so nothing leaves the floor.
+    const pts = (route.points || []).filter(
+      (p) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]),
+    );
+    if (pts.length < 2) return;
+    const w = ROUTE_WIDTH_M;
+    const y = ROUTE_Y + index * ROUTE_STEP_Y;
     const blocked = route.status === 'blocked';
     const material = new THREE.MeshStandardMaterial({
       color: blocked ? ROUTE_COLOR.blocked : ROUTE_COLOR.clear,
       roughness: 0.95,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
     });
     for (let i = 0; i < pts.length - 1; i += 1) {
       const [x0, z0] = pts[i];
@@ -182,31 +196,29 @@ function setRoutes(list) {
       const len = Math.hypot(x1 - x0, z1 - z0);
       if (len < 1e-3) continue;
       const seg = new THREE.Mesh(new THREE.BoxGeometry(len, ROUTE_T, w), material);
-      seg.position.set((x0 + x1) / 2, ROUTE_Y, (z0 + z1) / 2);
-      seg.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+      seg.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+      seg.rotation.set(0, -Math.atan2(z1 - z0, x1 - x0), 0);
       seg.receiveShadow = true;
       routeGroup.add(seg);
     }
-    // Round joints so the road bends smoothly.
-    for (let i = 1; i < pts.length - 1; i += 1) {
-      const joint = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, ROUTE_T, 32), material);
-      joint.position.set(pts[i][0], ROUTE_Y, pts[i][1]);
-      joint.receiveShadow = true;
-      routeGroup.add(joint);
+    // Soft round start, round joints; a round end when clear, a red bar when blocked.
+    const last = pts.length - 1;
+    for (let i = 0; i <= last; i += 1) {
+      if (i === last && blocked) continue;
+      routeGroup.add(routeDisc(pts[i][0], pts[i][1], y, w / 2, material));
     }
     if (blocked) {
-      // A short red bar across the road where it stops.
-      const [xa, za] = pts[pts.length - 2];
-      const [xb, zb] = pts[pts.length - 1];
+      const [xa, za] = pts[last - 1];
+      const [xb, zb] = pts[last];
       const end = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, ROUTE_T * 2, w),
+        new THREE.BoxGeometry(0.08, ROUTE_T, w + 0.06),
         new THREE.MeshStandardMaterial({ color: ROUTE_COLOR.end, roughness: 0.9 }),
       );
-      end.position.set(xb, ROUTE_Y + ROUTE_T / 2, zb);
-      end.rotation.y = -Math.atan2(zb - za, xb - xa);
+      end.position.set(xb, y + ROUTE_STEP_Y / 2, zb);
+      end.rotation.set(0, -Math.atan2(zb - za, xb - xa), 0);
       routeGroup.add(end);
     }
-  }
+  });
   roomGroup.add(routeGroup);
   shadowsDirty = true;
 }
