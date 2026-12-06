@@ -198,14 +198,19 @@ export function ScanFlow({
   const started = busy || !!analysis || !!twin;
   const objects = twin?.objects ?? analysis?.objects ?? [];
 
-  // Photo first (#197): the user's own photo, or the bedroom's (published with consent);
-  // the lobby has none. Boxes only on the photo they were detected in.
-  const bedroom = !photo && (room ? room === 'bedroom' : true);
-  const frame = photo
+  // Photo first (#197): the user's own photo when it was really analysed (live); whenever
+  // the recorded bedroom is shown instead (offline), its own photo with its boxes, never a
+  // grey box (the human). The lobby has no photo. Boxes only on the photo they belong to.
+  const recordedResult = analysis ? analysis.source !== 'live' : api.mode === 'mock';
+  const userPhotoShown = !!photo && !recordedResult;
+  const bedroom = !userPhotoShown && (room ? room === 'bedroom' : true);
+  const frame = userPhotoShown && photo
     ? { source: { uri: photo.uri }, aspect: photo.height > 0 ? photo.width / photo.height : undefined, label: 'Your room photo', own: analysis?.source === 'live' }
     : bedroom
       ? { source: BEDROOM_PHOTO?.source ?? null, aspect: BEDROOM_PHOTO ? BEDROOM_PHOTO.width / BEDROOM_PHOTO.height : undefined, label: 'The bedroom photo', own: true }
-      : null;
+      : photo && !bedroom
+        ? { source: { uri: photo.uri }, aspect: photo.height > 0 ? photo.width / photo.height : undefined, label: 'Your room photo', own: false }
+        : null;
   const frameBoxes = frame?.own && shownDone >= 1 ? objects : [];
 
   return (
@@ -274,7 +279,7 @@ export function ScanFlow({
       {steps ? (
         <View style={styles.block} testID="scan-progress">
           {frame ? <ProcessingPhoto source={frame.source} aspect={frame.aspect} label={frame.label} boxes={frameBoxes} /> : null}
-          {photo ? (
+          {photo && frame?.label === 'Your room photo' ? (
             <Text style={[typography.caption, { color: colors.textMuted }]}>
               {`Your photo, ${photo.width} × ${photo.height}. It is only used for this scan.`}
             </Text>
