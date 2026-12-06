@@ -39,7 +39,7 @@ describe('RunResults on the MuJoCo fixture (mock API)', () => {
     await render(<RunResults run={run} nameOf={nameOf} />);
 
     expect(screen.getByText('⚙ MuJoCo')).toBeOnTheScreen();
-    expect(screen.getByText('◐ Cached run')).toBeOnTheScreen();
+    expect(screen.getByText('◐ Saved run')).toBeOnTheScreen();
     expect(screen.getByText(/^Bookshelf tipped over/)).toBeOnTheScreen();
     expect(screen.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     expect(screen.getByText(/^Dresser wobbled at .* s, observed in this scenario$/)).toBeOnTheScreen();
@@ -51,7 +51,7 @@ describe('RunResults on the MuJoCo fixture (mock API)', () => {
   it('labels the physics_shake run as the simplified fallback, unchecked', async () => {
     await render(<RunResults run={fixtures.run} nameOf={nameOf} />);
     expect(screen.getByText('≈ Simplified fallback')).toBeOnTheScreen();
-    expect(screen.getByText('◇ Demo run')).toBeOnTheScreen();
+    expect(screen.getByText('◇ Recorded run')).toBeOnTheScreen();
     expect(screen.getAllByText('○ Not checked').length).toBe(fixtures.run.events.length);
   });
 });

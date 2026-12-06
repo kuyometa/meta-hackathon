@@ -76,7 +76,7 @@ describe('Recommendations (mock API)', () => {
     await fireEvent.press(
       within(screen.getByTestId('rec-rec_02')).getByRole('button', { name: /Try this fix/ }),
     );
-    expect(await screen.findByText(/no recorded run in demo mode/)).toBeOnTheScreen();
+    expect(await screen.findByText(/There is no recorded run for this/)).toBeOnTheScreen();
     expect(compared).toHaveLength(0);
   });
 
@@ -95,7 +95,7 @@ describe('Recommendations (mock API)', () => {
     const answer = within(await screen.findByTestId('agent-answer'));
     expect(answer.queryByText('◇ Demo')).toBeNull();
     expect(answer.getByText('Rule-based')).toBeOnTheScreen();
-    expect(answer.getByText(/Demo mode: the safety agent is offline/)).toBeOnTheScreen();
+    expect(answer.getByText(/The safety agent is offline/)).toBeOnTheScreen();
     expect(answer.getByText(/not a professional safety/)).toBeOnTheScreen();
   });
 
@@ -157,7 +157,7 @@ describe('Recommendations on the demo-v3 room (#155)', () => {
     expect(screen.getByTestId('credit-line')).toBeOnTheScreen();
     // No source or engine labels on Agent (the human, #141); verification stays.
     expect(screen.queryByTestId('agent-badges')).toBeNull();
-    expect(screen.queryByText('◐ Cached run')).toBeNull();
+    expect(screen.queryByText('◐ Saved run')).toBeNull();
     // Offline source line (#144).
     expect(screen.getAllByText('Source: AFAD home earthquake preparedness guidance').length).toBeGreaterThan(0);
     expect(screen.queryByText(/placeholder/i)).toBeNull();

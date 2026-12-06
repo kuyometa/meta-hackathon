@@ -7,7 +7,7 @@ import { useTheme } from '../../theme/useTheme';
 import { revealTimings } from './revealTimings';
 
 export const revealCopy = {
-  noPhoto: 'Demo photo not bundled (privacy). These are its detected objects.',
+  noPhoto: 'These are the objects found.',
   skip: 'Tap to skip',
 };
 

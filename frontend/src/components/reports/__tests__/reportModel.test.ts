@@ -4,7 +4,7 @@ import { detectorText, roomSummary } from '../reportModel';
 
 describe('report model', () => {
   it('room: size source and door origin', () => {
-    expect(roomSummary(fixtures.demoRoom).sizeText).toMatch(/demo values$/);
+    expect(roomSummary(fixtures.demoRoom).sizeText).toMatch(/recorded values$/);
     const est = { ...fixtures.demoRoom, room: { ...fixtures.demoRoom.room, dimensionsM: { ...fixtures.demoRoom.room.dimensionsM, source: 'model_estimate' as const } } };
     expect(roomSummary(est).sizeText).toMatch(/estimated automatically$/);
     const noDoor = { ...fixtures.demoRoom, openings: [] };
@@ -16,7 +16,7 @@ describe('report model', () => {
 
 describe('detector line', () => {
   it('names the detector from each object.source, never a fixed label', () => {
-    expect(detectorText(fixtures.demoRoom)).toBe('demo values');
+    expect(detectorText(fixtures.demoRoom)).toBe('recorded values');
     expect(detectorText(fixtures.scannedRoom)).toBe('SAM 3');
     const [first, ...rest] = fixtures.scannedRoom.objects;
     const mixed = {

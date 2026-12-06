@@ -117,7 +117,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
       modelRun: { provider: 'fixture', status: 'cached', latencyMs: null },
     };
     if (input.imageUri && !input.useDemo) {
-      analysis.warnings.push(`Demo mode: your photo was not analysed; showing the recorded ${demoRoomById(input.demoRoom).title.toLowerCase()}.`);
+      analysis.warnings.push(`Your photo was not analysed; showing the recorded ${demoRoomById(input.demoRoom).title.toLowerCase()}.`);
     }
     return this.respond(analysis);
   }
@@ -201,7 +201,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
     if (input.scenario && recorded && input.scenario.id !== recorded) {
       throw mockError(
         'demo_run_unavailable',
-        `Demo mode has a recorded run only for "${recorded}".`,
+        `There is a recorded run only for "${recorded}".`,
         422,
         true,
       );
@@ -225,7 +225,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
     const eq = room.earthquake;
     const level = eq.levelFor(input.scenario?.id ?? eq.requests.baseline.scenario!.id);
     if (!level) {
-      throw mockError('demo_run_unavailable', 'The demo room is recorded at the five slider stops only.', 422, true);
+      throw mockError('demo_run_unavailable', 'The room is recorded at the five slider stops only.', 422, true);
     }
     return level;
   }
@@ -258,7 +258,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
       if (fix) return this.respond(replayed(level.runs[fix]));
       throw mockError(
         'demo_run_unavailable',
-        'Demo mode has recorded runs only for the baseline, the one anchored object and all fixes together.',
+        'There are recorded runs only for the baseline, the one anchored object and all fixes together.',
         422,
       );
     }
@@ -269,7 +269,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
     }
     throw mockError(
       'demo_run_unavailable',
-      'Demo mode has cached runs only for the baseline and the anchored bookshelf.',
+      'There are recorded runs only for the baseline and the anchored bookshelf.',
       422,
     );
   }
@@ -283,7 +283,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
       if (fix) return this.respond(replayedCompare(level.compares[fix]));
       throw mockError(
         'demo_run_unavailable',
-        'Demo mode can compare only the one anchored object, or all fixes together, with the baseline.',
+        'Only the one anchored object, or all fixes together, can be compared with the baseline.',
         422,
       );
     }
@@ -291,7 +291,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
     if (!sameInterventions(input.interventions, compare.withInterventions.interventions)) {
       throw mockError(
         'demo_run_unavailable',
-        'Demo mode can compare only the anchored bookshelf with the baseline.',
+        'Only the anchored bookshelf can be compared with the baseline.',
         422,
       );
     }
@@ -349,7 +349,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
     if (this.isScanned(input.sessionId)) {
       throw mockError(
         'analysis_unavailable',
-        'No recorded agent analysis for the scanned room in offline demo mode yet.',
+        'No recorded agent analysis for the scanned room offline yet.',
         503,
       );
     }
@@ -361,7 +361,7 @@ export class MockSafeTwinApi implements SafeTwinApi {
       apiVersion: 'v1',
       source: 'demo',
       answer:
-        'Demo mode: the safety agent is offline. In the demo room the bookshelf can tip ' +
+        'The safety agent is offline. In the recorded bedroom the bookshelf can tip ' +
         'across the door in the Strong training shake. Anchoring it keeps the exit clear.',
       intent: null,
       disclaimer: this.fx.analysis.disclaimer,

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BEDROOM_PHOTO } from '../../api/bedroomPhoto';
 import type { DemoRoomId } from '../../api/demoRooms';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { SafeTwinApi } from '../../api/SafeTwinApi';
@@ -11,6 +12,7 @@ import { Chip } from '../confirm/Chip';
 import { Overline } from '../deck/Deck';
 import { Mascot } from '../home/Mascot';
 import { pickerCopy, pickPhoto, type PhotoSource } from './photoPicker';
+import { ProcessingPhoto } from './ProcessingPhoto';
 import { RoomChoice } from './RoomChoice';
 import { ScanReveal } from './ScanReveal';
 import { PRIVACY_LINE, scanErrorKind, scanErrorText, stepViews, type ScanErrorKind } from './scanSteps';
@@ -24,7 +26,7 @@ export const scanCopy = {
   edit: 'Fix an object',
   ready: 'Ready.',
   retry: 'Try again',
-  offlineDemo: 'Use the offline demo',
+  offlineDemo: 'Continue offline',
 };
 
 /** The processing steps fill in one by one (#189); tests set 0 to skip the pacing. */
@@ -48,7 +50,7 @@ function hasMesh(o: TwinObject): boolean {
   return (o.asset.kind === 'sam3d' || o.asset.kind === 'glb') && !!o.asset.url;
 }
 
-/** Scan (spec §5 steps 1–3, #110): demo photo → detection → 3D → life-size → Confirm. */
+/** Scan (spec §5 steps 1–3, #110): photo → detection → 3D → life-size → Confirm. */
 export function ScanFlow({
   api,
   onDone,
@@ -169,6 +171,16 @@ export function ScanFlow({
   const started = busy || !!analysis || !!twin;
   const objects = twin?.objects ?? analysis?.objects ?? [];
 
+  // Photo first (#197): the user's own photo, or the bedroom's (published with consent);
+  // the lobby has none. Boxes only on the photo they were detected in.
+  const bedroom = !photo && (room ? room === 'bedroom' : true);
+  const frame = photo
+    ? { source: { uri: photo.uri }, aspect: photo.height > 0 ? photo.width / photo.height : undefined, label: 'Your room photo', own: analysis?.source === 'live' }
+    : bedroom
+      ? { source: BEDROOM_PHOTO?.source ?? null, aspect: BEDROOM_PHOTO ? BEDROOM_PHOTO.width / BEDROOM_PHOTO.height : undefined, label: 'The bedroom photo', own: true }
+      : null;
+  const frameBoxes = frame?.own && shownDone >= 1 ? objects : [];
+
   return (
     <View style={styles.block}>
       {choosing && !started ? <RoomChoice onPick={chooseRoom} /> : null}
@@ -211,20 +223,14 @@ export function ScanFlow({
 
       {steps ? (
         <View style={styles.block} testID="scan-progress">
-          <Overline parts={['02', 'Scan']} />
-          <Mascot size={96} message={MASCOT_SAYS[Math.min(3, ready ? 3 : shownDone)]} />
+          {frame ? <ProcessingPhoto source={frame.source} aspect={frame.aspect} label={frame.label} boxes={frameBoxes} /> : null}
           {photo ? (
-          <View style={styles.photoRow}>
-            <Image
-              source={{ uri: photo.uri }}
-              accessibilityLabel="Your room photo"
-              style={[styles.thumb, { borderColor: colors.border }]}
-            />
-            <Text style={[typography.caption, styles.grow, { color: colors.textMuted }]}>
+            <Text style={[typography.caption, { color: colors.textMuted }]}>
               {`Your photo, ${photo.width} × ${photo.height}. It is only used for this scan.`}
             </Text>
-          </View>
-        ) : null}
+          ) : null}
+          <Overline parts={['02', 'Scan']} />
+          <Mascot size={96} message={MASCOT_SAYS[Math.min(3, ready ? 3 : shownDone)]} />
           {photo ? <Text style={[typography.caption, { color: colors.textMuted }]}>{PRIVACY_LINE}</Text> : null}
           {[...steps, { key: 'ready', label: scanCopy.ready, state: ready ? 'done' : 'waiting' } as const].map((s, i) => {
             const active = s.state === 'active';
@@ -303,10 +309,8 @@ export function ScanFlow({
         </View>
       ) : null}
 
-      {twin && revealed !== twin ? (
+      {twin && revealed !== twin && !frame?.own ? (
         <ScanReveal
-          photoUri={photo?.uri}
-          aspect={photo && photo.height > 0 ? photo.width / photo.height : undefined}
           objects={twin.objects}
           onDone={() => setRevealed(twin)}
         />
@@ -342,8 +346,6 @@ const styles = StyleSheet.create({
   secondary: { minHeight: minTouchTarget, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pair: { flexDirection: 'row', gap: spacing.sm },
   half: { flex: 1, paddingHorizontal: spacing.sm },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  thumb: { width: 72, height: 72, borderRadius: radius.md, borderWidth: 1 },
   grow: { flexGrow: 1, flexShrink: 1 },
   step: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1 },
   num: { width: 40, height: 40, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

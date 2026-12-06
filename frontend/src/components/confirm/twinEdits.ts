@@ -37,7 +37,7 @@ export function estimateBadge(o: TwinObject): EstimateBadge {
   if (o.attributes.estimateSource === 'fallback') {
     return { label: 'Estimated (fallback)', kind: 'fallback' };
   }
-  if (dim === 'demo' || mass === 'demo') return { label: 'Demo values', kind: 'demo' };
+  if (dim === 'demo' || mass === 'demo') return { label: 'Recorded values', kind: 'demo' };
   if (o.attributes.estimateSource === 'glimmer' || mass === 'glimmer_estimate' || dim === 'glimmer_estimate') {
     return { label: 'Estimated (Muse Glimmer)', kind: 'estimate' };
   }
