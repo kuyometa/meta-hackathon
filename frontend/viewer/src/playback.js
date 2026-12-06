@@ -268,3 +268,19 @@ export function roomPalette(colorScheme, shell) {
     gridOpacity: 0.25,
   };
 }
+
+const samePoint = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+
+/**
+ * Where a blocked route leaves the clear road (#178): the index of its last point shared,
+ * from the start, with any clear route (0 if none). Its branch is drawn from there on.
+ */
+export function branchStart(points, clearPaths) {
+  let best = 0;
+  for (const other of clearPaths) {
+    let i = 0;
+    while (i < points.length - 1 && i < other.length && samePoint(points[i], other[i])) i += 1;
+    best = Math.max(best, i - 1);
+  }
+  return best;
+}
