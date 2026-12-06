@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Mascot } from '../components/home/Mascot';
 import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -23,6 +24,7 @@ export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
+        <Mascot />
         <Text style={[typography.caption, styles.name, { color: colors.primary }]}>
           {homeCopy.name}
         </Text>
