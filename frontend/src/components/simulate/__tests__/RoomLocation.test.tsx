@@ -6,7 +6,7 @@ import { MockSafeTwinApi } from '../../../api/MockSafeTwinApi';
 import type { ModuleRunRequest } from '../../../api/types';
 import { Simulate } from '../../../screens/SimulateScreen';
 import { simulateCopy } from '../SimulateFlow';
-import { IBB_MAPPED, ISTANBUL_DISTRICTS, OUTSIDE_ISTANBUL, locationNote, rememberedLocation } from '../RoomLocation';
+import { ISTANBUL_DISTRICTS, OUTSIDE_ISTANBUL, locationNote, rememberedLocation } from '../RoomLocation';
 
 jest.mock('../LazyPlayer', () => {
   const { Text } = jest.requireActual('react-native');
@@ -14,21 +14,25 @@ jest.mock('../LazyPlayer', () => {
 });
 
 describe('room location (#184)', () => {
-  it('lists Istanbul\'s 39 districts; the mapped ones are among them', () => {
+  it('lists Istanbul\'s 39 districts', () => {
     expect(ISTANBUL_DISTRICTS).toHaveLength(39);
     expect(new Set(ISTANBUL_DISTRICTS).size).toBe(39);
-    for (const d of IBB_MAPPED) expect(ISTANBUL_DISTRICTS).toContain(d);
   });
 
   it('notes: general, honest, no numbers or dashes, ending with the survey line', () => {
     const mapped = locationNote({ district: 'Kadıköy', floor: 0 });
     expect(mapped[0]).toBe(
-      "In Kadıköy, ground conditions vary from street to street. Soft or filled ground can make shaking stronger. Istanbul's ground study: depremzemin.ibb.istanbul",
+      "In Kadıköy, ground conditions vary from street to street. Soft or filled ground can make shaking stronger. Istanbul's ground studies: depremzemin.ibb.istanbul",
     );
-    expect(mapped[1]).toBe('IBB has mapped the ground here.');
-    expect(mapped[2]).toMatch(/^On the ground floor/);
+    expect(mapped[1]).toMatch(/^On the ground floor/);
     expect(mapped.at(-1)).toBe('General guidance, not a site survey.');
-    expect(locationNote({ district: 'Şile', floor: null })[1]).toBe("IBB's ground map does not cover this district yet.");
+    // No per-district coverage claims (unverified, the leader, #185): the same line everywhere.
+    for (const d of ISTANBUL_DISTRICTS) {
+      expect(locationNote({ district: d, floor: null })).toEqual([
+        `In ${d}, ground conditions vary from street to street. Soft or filled ground can make shaking stronger. Istanbul's ground studies: depremzemin.ibb.istanbul`,
+        'General guidance, not a site survey.',
+      ]);
+    }
     expect(locationNote({ district: null, floor: 3 })[0]).toMatch(/^On a middle floor/);
     expect(locationNote({ district: null, floor: 1 })[0]).toMatch(/^On the ground floor/);
     expect(locationNote({ district: null, floor: 12 })[0]).toMatch(/^On a high floor/);
@@ -57,7 +61,8 @@ describe('room location (#184)', () => {
     for (let i = 0; i < 7; i += 1) await fireEvent.press(screen.getByRole('button', { name: 'Higher floor' }));
     expect(screen.getByRole('adjustable', { name: 'Floor' })).toHaveAccessibilityValue({ text: 'Floor 6' });
     const note = within(screen.getByTestId('location-note'));
-    expect(note.getByText('IBB has mapped the ground here.')).toBeOnTheScreen();
+    expect(note.getByText(/^In Kadıköy, ground conditions vary/)).toBeOnTheScreen();
+    expect(note.queryByText(/has mapped|does not cover/)).toBeNull();
     expect(note.getByText(/^On a high floor/)).toBeOnTheScreen();
     expect(note.getByText('General guidance, not a site survey.')).toBeOnTheScreen();
     expect(rememberedLocation()).toEqual({ district: 'Kadıköy', floor: 6 });

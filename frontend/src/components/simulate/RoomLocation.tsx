@@ -20,19 +20,6 @@ export const ISTANBUL_DISTRICTS = [
 
 export const OUTSIDE_ISTANBUL = 'Outside Istanbul';
 
-/**
- * Districts IBB's ground study covers (the European side's south and the Anatolian side,
- * #184). Conservative: a district we are not sure about reads "does not cover … yet".
- */
-export const IBB_MAPPED = new Set<string>([
-  // European side, south
-  'Avcılar', 'Bağcılar', 'Bahçelievler', 'Bakırköy', 'Bayrampaşa', 'Beşiktaş', 'Beylikdüzü',
-  'Beyoğlu', 'Esenler', 'Esenyurt', 'Fatih', 'Gaziosmanpaşa', 'Güngören', 'Kağıthane',
-  'Küçükçekmece', 'Şişli', 'Zeytinburnu',
-  // Anatolian side
-  'Ataşehir', 'Çekmeköy', 'Kadıköy', 'Kartal', 'Maltepe', 'Pendik', 'Sancaktepe',
-  'Sultanbeyli', 'Tuzla', 'Ümraniye', 'Üsküdar',
-]);
 
 /** Floors offered: Ground (0) to 20+ (20). */
 export const FLOOR_MAX = 20;
@@ -63,9 +50,8 @@ export function locationNote({ district, floor }: RoomLocation): string[] {
   const lines: string[] = [];
   if (district && district !== OUTSIDE_ISTANBUL) {
     lines.push(
-      `In ${district}, ground conditions vary from street to street. Soft or filled ground can make shaking stronger. Istanbul's ground study: depremzemin.ibb.istanbul`,
+      `In ${district}, ground conditions vary from street to street. Soft or filled ground can make shaking stronger. Istanbul's ground studies: depremzemin.ibb.istanbul`,
     );
-    lines.push(IBB_MAPPED.has(district) ? 'IBB has mapped the ground here.' : "IBB's ground map does not cover this district yet.");
   }
   if (floor !== null) {
     if (floor <= 1) lines.push('On the ground floor, you can usually get outside fastest; keep the way to the door clear.');
