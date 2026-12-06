@@ -1,5 +1,6 @@
 import { ApiError } from '../errors';
 import { demoV3 } from '../demoV3';
+import { recordedAnalysis, recordedRunIds } from '../demoV3Glimmer';
 import { fixtures } from '../fixtures';
 import { MockSafeTwinApi } from '../MockSafeTwinApi';
 import type { ModuleRunRequest } from '../types';
@@ -231,14 +232,40 @@ describe('MockSafeTwinApi: the demo-v3 room at every slider stop (#155)', () => 
     }
     const ask = (runId: string) =>
       api.getAgentAnalysis({ apiVersion: 'v1', sessionId: demoV3.sessionId, moduleId: 'earthquake', runId, profile: {} });
+    // Glimmer's recording of the Violent baseline (#161).
     const violent = await ask(demoV3.runs.baseline.runId);
-    expect(violent.source).toBe('demo');
+    expect(violent.source).toBe('muse_glimmer');
     expect(violent.runId).toBe(demoV3.runs.baseline.runId);
-    expect(violent.recommendations.map((r) => r.targetObjectId)).toEqual(['obj_01', 'obj_10', 'obj_06']);
-    const severe = await ask(demoV3.levelFor('shake_training_mmi8_v1')!.runs.baseline.runId);
-    expect(severe.headline).toBe('Keep the skateboard off the top of the bookshelf');
-    const moderate = await ask(demoV3.levelFor('shake_training_mmi5_v1')!.runs.baseline.runId);
-    expect(moderate.headline).toBe('Nothing serious moved at this strength');
+    expect(violent.recommendations.map((r) => r.targetObjectId)).toEqual(['obj_01', 'obj_03', 'obj_10']);
+    // Strong has no recording: the labelled rule-based advice for Strong.
+    const strong = await ask(demoV3.levelFor('shake_training_mmi6_v1')!.runs.baseline.runId);
+    expect(strong.source).toBe('demo');
+    expect(strong.headline).toBe('Nothing serious moved at this strength');
+    expect(strong.runId).toBe(demoV3.levelFor('shake_training_mmi6_v1')!.runs.baseline.runId);
+  });
+
+  it('serves Glimmer\'s recording for exactly the six recorded runs, and rule-based advice for the other nine (#161)', async () => {
+    const ask = (runId: string) =>
+      api.getAgentAnalysis({ apiVersion: 'v1', sessionId: demoV3.sessionId, moduleId: 'earthquake', runId, profile: {} });
+    expect(recordedRunIds).toHaveLength(6);
+    const all = demoV3.levels.flatMap((l) => Object.values(l.runs));
+    expect(all).toHaveLength(15);
+    for (const run of all) {
+      const a = await ask(run.runId);
+      expect(a.runId).toBe(run.runId);
+      if (recordedRunIds.includes(run.runId)) {
+        expect(a.source).toBe('muse_glimmer');
+        expect(a.modelRun).toEqual(expect.objectContaining({ provider: 'muse-glimmer', status: 'cached' }));
+        expect(a).toEqual(recordedAnalysis(run.runId));
+        // Its observations are about objects that moved in exactly this run.
+        const moved = new Set(run.events.map((e) => e.objectId));
+        for (const o of a.observations) expect(moved.has(o.objectId!)).toBe(true);
+        expect(a.sources.map((s) => s.id)).toEqual(['src_afad_home_preparedness']);
+      } else {
+        expect(a.source).toBe('demo');
+      }
+    }
+    expect(recordedAnalysis('run_not_recorded')).toBeNull();
   });
 
   it('the advice at each stop names only objects that moved in that run (or the bookshelf, with the Violent run named)', () => {

@@ -1,0 +1,88 @@
+{
+  "runKey": "7f330106beb69de661d3e3d2d632a287f3231cdc1a47d5e46b720d4630e52f11",
+  "moduleId": "earthquake",
+  "recordedAt": "2026-12-06T00:05:11+00:00",
+  "latencyMs": 233121,
+  "model": "muse-glimmer",
+  "runId": "run_earthquake_mj_f856fa22d9ea",
+  "payload": {
+    "headline": "Shake simulation observations",
+    "observations": [
+      {
+        "objectId": "obj_03",
+        "text": "In this scenario the desk wobbled at 2.93 s.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      },
+      {
+        "objectId": "obj_10",
+        "text": "In this scenario the skateboard collided with the desk at 2.93 s.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      },
+      {
+        "objectId": "obj_04",
+        "text": "In this scenario the wooden chair tipped at 3.68 s.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      },
+      {
+        "objectId": "obj_06",
+        "text": "In this scenario the office chair tipped at 4.47 s.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      },
+      {
+        "objectId": "obj_05",
+        "text": "In this scenario the armchair slid at 3.46 s.",
+        "basis": "simulation_event",
+        "confidence": "low"
+      },
+      {
+        "objectId": "obj_10",
+        "text": "In this scenario the skateboard fell at 3.52 s.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      }
+    ],
+    "recommendations": [
+      {
+        "id": "rec_01",
+        "title": "Move loose skateboard",
+        "why": "In this scenario the skateboard collided and fell.",
+        "actionType": "move_object",
+        "targetObjectId": "obj_10",
+        "priority": "high",
+        "uncertainty": "low",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_02",
+        "title": "Reposition wooden chair",
+        "why": "In this scenario the wooden chair tipped and collided.",
+        "actionType": "move_object",
+        "targetObjectId": "obj_04",
+        "priority": "high",
+        "uncertainty": "low",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_03",
+        "title": "Clear exit path",
+        "why": "Keep the door usable during shaking.",
+        "actionType": "keep_exit_clear",
+        "targetObjectId": "obj_01",
+        "priority": "medium",
+        "uncertainty": "low",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      }
+    ],
+    "followUpQuestion": null
+  }
+}

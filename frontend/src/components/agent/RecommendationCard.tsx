@@ -11,7 +11,7 @@ import {
   type NameOf,
   type Recommendation,
 } from './agentCopy';
-import { plainDashes, sourceLine } from '../text/plainDashes';
+import { plainDashes, sourceLine, uncertaintyText } from '../text/plainDashes';
 
 const PRIORITY: Record<Recommendation['priority'], string> = {
   high: 'High priority',
@@ -91,6 +91,7 @@ export function RecommendationCard({
 
   const sources = resolveSources(rec, analysis);
   const depends = verification !== 'agree' && detail ? dependsOnText(detail) : null;
+  const uncertainty = uncertaintyText(rec.uncertainty);
   return (
     <View
       testID={`rec-${rec.id}`}
@@ -109,10 +110,12 @@ export function RecommendationCard({
         <VerificationBadge status={verification} />
       </View>
       {depends ? <Text style={[typography.caption, { color: colors.textMuted }]}>{plainDashes(depends)}</Text> : null}
-      <Text style={[typography.caption, { color: colors.textMuted }]}>
-        <Text style={{ fontWeight: '600' }}>Uncertainty: </Text>
-        {rec.uncertainty}
-      </Text>
+      {uncertainty ? (
+        <Text style={[typography.caption, { color: colors.textMuted }]}>
+          <Text style={{ fontWeight: '600' }}>Uncertainty: </Text>
+          {uncertainty}
+        </Text>
+      ) : null}
       {sources.map((s) =>
         s.url ? (
           <Pressable

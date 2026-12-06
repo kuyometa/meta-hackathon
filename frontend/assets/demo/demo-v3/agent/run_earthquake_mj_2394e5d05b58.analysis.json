@@ -1,0 +1,52 @@
+{
+  "runKey": "3f59cfda161b56d1df1de86c78d6f9bc64cff01772c75d1623899b3120a6868a",
+  "moduleId": "earthquake",
+  "recordedAt": "2026-12-06T00:01:18+00:00",
+  "latencyMs": 216606,
+  "model": "muse-glimmer",
+  "runId": "run_earthquake_mj_2394e5d05b58",
+  "payload": {
+    "headline": "Minor wobble observed",
+    "observations": [
+      {
+        "objectId": "obj_04",
+        "text": "In this scenario the wooden chair wobbled with low severity.",
+        "basis": "simulation_event",
+        "confidence": "low"
+      },
+      {
+        "objectId": "obj_04",
+        "text": "In this scenario no tipping events were recorded.",
+        "basis": "simulation_event",
+        "confidence": "low"
+      }
+    ],
+    "recommendations": [
+      {
+        "id": "rec_01",
+        "title": "Keep exit clear",
+        "why": "In this scenario the door is the only opening.",
+        "actionType": "keep_exit_clear",
+        "targetObjectId": "obj_04",
+        "priority": "medium",
+        "uncertainty": "none",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_02",
+        "title": "Learn home preparedness",
+        "why": "General guidance supports preparedness review.",
+        "actionType": "learn_source",
+        "targetObjectId": "obj_04",
+        "priority": "low",
+        "uncertainty": "none",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      }
+    ],
+    "followUpQuestion": null
+  }
+}

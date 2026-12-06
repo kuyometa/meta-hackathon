@@ -15,6 +15,7 @@ const contracts = `${frontend}/../contracts/fixtures/demo-v3`;
 const pairs: [string, string, string][] = [
   [`${contracts}/glb`, `${frontend}/assets/demo/meshes`, '.glb'],
   [contracts, `${frontend}/assets/demo/demo-v3`, '.json'],
+  [`${contracts}/agent`, `${frontend}/assets/demo/demo-v3/agent`, '.json'],
 ];
 const sha = (b: Uint8Array) => crypto.createHash('sha256').update(b).digest('hex');
 
@@ -44,8 +45,9 @@ describe('bundled demo room matches contracts/fixtures/demo-v3', () => {
       expect(sha(fs.readFileSync(copy))).toBe(hash);
       checked += 1;
     }
-    // 57 JSON (twin, levels.json, 15 requests, 15 runs, 10 compares, 15 poses) + 9 GLB.
-    expect(checked).toBe(66);
+    // 57 JSON (twin, levels.json, 15 requests, 15 runs, 10 compares, 15 poses), 7 agent
+    // (index.json and 6 Glimmer recordings, #161) and 9 GLB.
+    expect(checked).toBe(73);
   });
 
   it('bundles exactly the 9 demo-v3 GLBs (no obj_08: the duplicate rug was dropped), each glTF and ≤ 2 MB', () => {

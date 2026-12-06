@@ -45,6 +45,12 @@ const SETS = [
     ext: '.json',
     exclude: ['report.json'],
   },
+  // Muse Glimmer's recorded advice for six of its runs (#160, #161), with index.json.
+  {
+    from: join(contracts, 'fixtures', 'demo-v3', 'agent'),
+    to: join(frontend, 'assets', 'demo', 'demo-v3', 'agent'),
+    ext: '.json',
+  },
   // Its SAM 3D meshes are the only GLBs in the app bundle (#128, #155).
   {
     from: join(contracts, 'fixtures', 'demo-v3', 'glb'),
