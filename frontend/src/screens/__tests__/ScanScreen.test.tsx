@@ -10,6 +10,7 @@ import { processingTiming, ScanFlow, scanCopy } from '../../components/scan/Scan
 import { pickerCopy, pickPhoto } from '../../components/scan/photoPicker';
 import { PRIVACY_LINE } from '../../components/scan/scanSteps';
 import { revealCopy } from '../../components/scan/ScanReveal';
+import { processingPhotoCopy } from '../../components/scan/ProcessingPhoto';
 
 jest.mock('../../components/scan/photoPicker', () => ({
   ...jest.requireActual('../../components/scan/photoPicker'),
@@ -125,6 +126,7 @@ describe('Scan (mock API)', () => {
     const progress = screen.getByTestId('scan-progress');
     expect(within(progress).getAllByTestId('processing-photo')).toHaveLength(1);
     expect(screen.queryByTestId('scan-reveal')).toBeNull();
+    expect(screen.queryByText(processingPhotoCopy.placeholder)).toBeNull(); // the bundled photo
     expect(screen.queryByText(/demo|cached/i)).toBeNull();
   });
 

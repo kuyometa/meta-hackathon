@@ -10,5 +10,9 @@ export interface BundledPhoto {
   height: number;
 }
 
-/** Null until the resized copy is added to `assets/rooms/bedroom.jpg`. */
-export const BEDROOM_PHOTO: BundledPhoto | null = null;
+/** 1280 × 720, JFIF only (checked: no EXIF, XMP or GPS segments). */
+export const BEDROOM_PHOTO: BundledPhoto | null = {
+  source: require('../../assets/rooms/bedroom.jpg'),
+  width: 1280,
+  height: 720,
+};
