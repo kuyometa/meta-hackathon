@@ -24,10 +24,18 @@ prevention becomes concrete.
    room, an office lobby, shown without its photo.
 2. **Confirm objects:** sizes, masses and anchoring are **estimated automatically**
    (ADR-0005). The user taps **Looks right**, or adjusts. No measuring.
-3. **Simulate:** pick a training shake (Light / Moderate / Strong) and watch the 3D room shake.
-4. **Results:** what tipped, fell or blocked the door, each with a verification badge.
-5. **Recommendations:** the agent's prioritized fixes, with why, uncertainty and sources.
-6. **Fix and compare:** "Try this fix" reruns the same shake with the fix assumed.
+3. **Pick a Safety Module:** Earthquake, Child Safety or Accessibility (beta); more are
+   shown as *coming soon*.
+4. **Earthquake:** answer a few questions (Istanbul district, floor), pick a training shake
+   (Moderate / Strong / Very strong / Severe / Violent) and watch the 3D room shake.
+5. **Results:** what tipped, fell or blocked the door, each with a verification badge.
+6. **Recommendations:** the agent's prioritized fixes, with why, uncertainty and sources.
+7. **Fix and compare:** "Try this fix" reruns the same shake with the fix assumed.
+
+**Two recorded rooms** run fully offline: the **bedroom** (`contracts/fixtures/demo-v3/`, with
+Muse Glimmer's recorded advice) and the **office lobby** (`contracts/fixtures/demo-lobby/`, 7
+objects, rule-based advice). Both have MuJoCo runs at all five shake levels, plus Child Safety
+and Accessibility runs.
 
 The scanned demo room's result (engine output, `contracts/fixtures/scanned-room/`): in the
 moderate shake the **bookshelf tips** (the verifier agrees). In MuJoCo it **pushes the desk
@@ -67,8 +75,11 @@ automatic metric scale (0005).
 ## 5. Safety Module system
 
 A Safety Module is a folder in `simulation/modules/<id>/` with a `module.json`
-(`contracts/schemas/safety-module.schema.json`) and an engine. **Earthquake** is available;
-other modules appear as *coming soon*. Every run returns the same `ModuleRunResult` shape
+(`contracts/schemas/safety-module.schema.json`) and an engine. Three are available:
+**Earthquake** (physics), **Child Safety** (`static_rules`: tall unanchored furniture, objects on
+top of it, climbable things near a window, for a child's age) and **Accessibility** (beta,
+`reach_and_path`: door approach space, desk approach and seated reach for a wheelchair user).
+Other modules appear as *coming soon*. Every run returns the same `ModuleRunResult` shape
 (events, findings, verification, playback), so the app, the agent and "fix and compare" work
 for any module.
 
@@ -89,7 +100,10 @@ for any module.
   fallback`, `muse_glimmer | rule_fallback`), and the app shows it as a badge.
 - **The P0 flow works with every model unreachable:** rule-based recommendations, category
   priors and bundled fixtures, all labelled as such.
-- **Glimmer recording status:** *to be filled in after window 4 (#28)*.
+- **Glimmer recording status:** six analyses of the bedroom are recorded from the local
+  server and replayed (`modelRun.status: cached`): the Moderate, Very strong, Severe and
+  Violent baselines, and Violent's two fixes. Every other run (the Strong stop, the office
+  lobby, Child Safety, Accessibility) uses the labelled rule-based advice.
 - **Cost:** the whole demo room took 15 fal.ai requests (about $0.10 at list prices). Tests use fixtures and never call fal.
 
 ## 7. Privacy
@@ -106,7 +120,9 @@ for any module.
 
 - **Sizes are estimates** from typical object sizes (ADR-0005), off by about ±10–25%. For
   example, the demo bookshelf comes out 1.54 m. The user can adjust any value.
-- **Training shakes, not real earthquakes:** synthetic floor motion at 0.2 / 0.5 / 0.8 g.
+- **Training shakes, not real earthquakes:** synthetic floor motion from about 0.06 g
+  (Moderate) to 0.8 g (Violent). The district and floor questions give general guidance, not a
+  site or building assessment.
 - **Masses and anchoring are assumptions** unless the user confirms them. The verifier's ±20%
   mass check shows where the outcome depends on them.
 - **Rigid bodies:** contents (books, drawers) don't spill; soft items are approximations.
