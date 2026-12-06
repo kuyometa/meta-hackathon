@@ -80,7 +80,7 @@ describe('Accessibility (beta, #178)', () => {
       ['route_bed', 'clear', 0.9],
       ['route_desk', 'blocked', 0.9],
     ]);
-    expect(base[0].points[0]).toEqual([1.5, 1.25]);
+    expect(base[0].points[0]).toEqual([1.5, 1.05]); // the engine's points (#179 5d07f59)
     expect(stillWithFindings(accessibility.runs.fixed).routes!.every((r) => r.status === 'clear')).toBe(true);
     // Earthquake and Child Safety runs have no routes.
     expect(stillWithFindings(demoV3.runs.baseline).routes).toBeUndefined();
