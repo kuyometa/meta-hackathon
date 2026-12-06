@@ -11,6 +11,23 @@ case **A2: Health & Wellbeing**:
 > Training scenarios for prevention awareness. **Not** an earthquake prediction or a
 > structural assessment.
 
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-home.jpg" width="180" alt="Home screen with the mascot"><br><sub>Home</sub></td>
+    <td align="center"><img src="docs/screenshots/02-scan.jpg" width="180" alt="Scan: SAM 3.1 boxes and SAM 3D steps"><br><sub>SAM 3.1 + SAM 3D</sub></td>
+    <td align="center"><img src="docs/screenshots/03-modules.jpg" width="180" alt="Safety Module picker"><br><sub>Pick a check</sub></td>
+    <td align="center"><img src="docs/screenshots/04-earthquake.jpg" width="180" alt="Earthquake questions and intensity slider"><br><sub>Earthquake questions</sub></td>
+    <td align="center"><img src="docs/screenshots/05-shake.jpg" width="180" alt="MuJoCo shake: the bookshelf tipping"><br><sub>The shake (MuJoCo)</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/06-after-shake.jpg" width="180" alt="After the shake: the door's path is blocked"><br><sub>After: the exit blocked</sub></td>
+    <td align="center"><img src="docs/screenshots/07-glimmer-ideas.jpg" width="180" alt="Glimmer's ideas, worst first"><br><sub>Glimmer's ideas</sub></td>
+    <td align="center"><img src="docs/screenshots/08-child-safety.jpg" width="180" alt="Child Safety findings for a 4-year-old"><br><sub>Child Safety</sub></td>
+    <td align="center"><img src="docs/screenshots/09-wheelchair-route.jpg" width="180" alt="Wheelchair route from the door"><br><sub>Wheelchair route</sub></td>
+    <td></td>
+  </tr>
+</table>
+
 ## 1. Why this fits A2 (Health & Wellbeing)
 
 In earthquakes, many indoor injuries come from furniture and objects that tip, fall or block
