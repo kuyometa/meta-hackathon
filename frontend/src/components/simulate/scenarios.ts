@@ -96,5 +96,7 @@ export function buildRunRequest(
 /** Modules in display order: available first, then beta, then coming soon. */
 export function sortModules(modules: SafetyModuleSummary[]): SafetyModuleSummary[] {
   const rank = { available: 0, beta: 1, coming_soon: 2 } as const;
-  return [...modules].sort((a, b) => rank[a.status] - rank[b.status]);
+  // Earthquake (P0) leads among the available ones; the rest keep the server's order.
+  const first = (m: SafetyModuleSummary) => (m.id === 'earthquake' ? 0 : 1);
+  return [...modules].sort((a, b) => rank[a.status] - rank[b.status] || first(a) - first(b));
 }

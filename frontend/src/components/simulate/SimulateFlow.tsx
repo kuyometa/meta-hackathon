@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/errors';
+import { ACCESSIBILITY, accessibilityRequest } from '../../api/accessibility';
 import { CHILD_AGE_MAX, CHILD_AGE_MIN, CHILD_AGE_YEARS, CHILD_SAFETY, childSafetyRequest } from '../../api/childSafety';
 import { demoV3 } from '../../api/demoV3';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
@@ -34,7 +35,6 @@ export const simulateCopy = {
   demoNote: 'Showing the recorded demo run (Strong training shake on the demo room).',
   seeWhatHelps: 'See what helps',
   childAge: 'How old is the child?',
-  childNote: 'Checks what a young child could pull over, reach or climb in this room.',
   checkRoom: 'Check room',
   checking: 'Checking…',
   nothingFlagged: 'Nothing flagged after the fixes.',
@@ -73,7 +73,7 @@ export function SimulateFlow({
   const [moduleId, setModuleId] = useState<string>('earthquake');
   const [age, setAge] = useState(CHILD_AGE_YEARS);
   const [step, setStep] = useState<number | null>(null);
-  const child = moduleId === CHILD_SAFETY;
+  const rule = RULE_MODULES[moduleId];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; retry: boolean; demo: boolean } | null>(null);
   const [result, setResult] = useState<{ request: ModuleRunRequest; run: ModuleRunResult; demo: boolean } | null>(null);
@@ -90,7 +90,7 @@ export function SimulateFlow({
   }, [api]);
 
   const earthquake = modules?.find((m) => m.id === 'earthquake' && m.status !== 'coming_soon');
-  const runnable = child ? !!modules?.some((m) => m.id === CHILD_SAFETY && m.status !== 'coming_soon') : !!earthquake;
+  const runnable = rule ? !!modules?.some((m) => m.id === moduleId && m.status !== 'coming_soon') : !!earthquake;
 
   const { recordRun } = useSession();
   const show = (request: ModuleRunRequest, run: ModuleRunResult, demo: boolean) => {
@@ -107,15 +107,15 @@ export function SimulateFlow({
   };
 
   const run = async () => {
-    const request = child ? childSafetyRequest(sessionId, [], age) : buildRunRequest(earthquake, level, sessionId);
+    const request = rule ? rule.request(sessionId, age) : buildRunRequest(earthquake, level, sessionId);
     setBusy(true);
     setError(null);
     try {
-      const pending = api.runModule(child ? CHILD_SAFETY : 'earthquake', request);
-      if (child) {
-        // The room check, step by step (#168): what it looks at, then the result.
+      const pending = api.runModule(rule ? moduleId : 'earthquake', request);
+      if (rule) {
+        // The room check, step by step (#168, #178): what it looks at, then the result.
         setResult(null);
-        for (let i = 0; i < childSteps(age).length; i += 1) {
+        for (let i = 0; i < rule.steps(age).length; i += 1) {
           setStep(i);
           await wait(childCheckTiming.stepMs);
         }
@@ -167,13 +167,19 @@ export function SimulateFlow({
         </View>
       )}
 
-      {child ? (
+      {rule ? (
         <>
-          <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
-            {simulateCopy.childAge.toUpperCase()}
+          {rule.age ? (
+            <>
+              <Text accessibilityRole="header" style={[typography.caption, styles.label, { color: colors.textMuted }]}>
+                {simulateCopy.childAge.toUpperCase()}
+              </Text>
+              <AgeStepper value={age} onChange={setAge} disabled={busy} />
+            </>
+          ) : null}
+          <Text style={[rule.age ? typography.caption : typography.body, { color: rule.age ? colors.textMuted : colors.text }]}>
+            {rule.note}
           </Text>
-          <AgeStepper value={age} onChange={setAge} disabled={busy} />
-          <Text style={[typography.caption, { color: colors.textMuted }]}>{simulateCopy.childNote}</Text>
         </>
       ) : (
         <>
@@ -193,21 +199,21 @@ export function SimulateFlow({
         style={({ pressed }) => [styles.primary, { backgroundColor: colors.primary, opacity: stateOpacity(pressed, busy || !runnable) }]}
       >
         <Text style={[typography.headline, { color: colors.onPrimary }]}>
-          {child ? (busy ? simulateCopy.checking : simulateCopy.checkRoom) : busy ? simulateCopy.running : simulateCopy.run}
+          {rule ? (busy ? simulateCopy.checking : simulateCopy.checkRoom) : busy ? simulateCopy.running : simulateCopy.run}
         </Text>
       </Pressable>
 
-      {child && step !== null ? (
-        <View style={styles.block} testID="child-steps" accessibilityLiveRegion="polite">
+      {rule && step !== null ? (
+        <View style={styles.block} testID="rule-steps" accessibilityLiveRegion="polite">
           <View style={[styles.track, { backgroundColor: colors.surfaceMuted }]}>
             <View
               style={[
                 styles.fill,
-                { backgroundColor: colors.primary, width: `${((step + 1) / childSteps(age).length) * 100}%` },
+                { backgroundColor: colors.primary, width: `${((step + 1) / rule.steps(age).length) * 100}%` },
               ]}
             />
           </View>
-          {childSteps(age).map((s, i) => (
+          {rule.steps(age).map((s, i) => (
             <Text
               key={s}
               style={[typography.body, { color: i <= step ? colors.text : colors.textMuted, fontWeight: i === step ? '600' : '400' }]}
@@ -226,7 +232,7 @@ export function SimulateFlow({
           </Text>
           <View style={styles.chips}>
             {error.retry ? <Chip role="button" label={simulateCopy.retry} selected={false} onPress={run} /> : null}
-            {error.demo && !child ? <Chip role="button" label={simulateCopy.useDemo} selected={false} onPress={useDemo} /> : null}
+            {error.demo && !rule ? <Chip role="button" label={simulateCopy.useDemo} selected={false} onPress={useDemo} /> : null}
           </View>
         </View>
       ) : null}
@@ -237,8 +243,12 @@ export function SimulateFlow({
             <Text style={[typography.caption, { color: colors.textMuted }]}>{simulateCopy.demoNote}</Text>
           ) : null}
           <LazyPlayer api={api} sessionId={result.request.sessionId} run={result.run} />
-          {result.run.moduleId === CHILD_SAFETY ? (
-            <ChildFindings run={result.run} nameOf={nameOf} age={result.request.profile?.childAgeYears as number | undefined} />
+          {RULE_MODULES[result.run.moduleId] ? (
+            <RuleFindings
+              run={result.run}
+              nameOf={nameOf}
+              title={RULE_MODULES[result.run.moduleId].title(result.request.profile?.childAgeYears as number | undefined)}
+            />
           ) : (
             <RunResults run={result.run} nameOf={nameOf} title="What happened" showBadges={false} />
           )}
@@ -256,15 +266,15 @@ export function SimulateFlow({
   );
 }
 
-/** The Child Safety findings (#168): object name and the rule's detail, worst first. */
-function ChildFindings({ run, nameOf, age }: { run: ModuleRunResult; nameOf: (id: string) => string; age?: number }) {
+/** A rule check's findings (#168, #178): severity, object name and the rule's detail, worst first. */
+function RuleFindings({ run, nameOf, title }: { run: ModuleRunResult; nameOf: (id: string) => string; title: string }) {
   const { colors } = useTheme();
   const order: Record<string, number> = { high: 0, medium: 1, low: 2 };
   const findings = [...run.findings].sort((a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3));
   return (
-    <View style={styles.block} testID="child-findings">
+    <View style={styles.block} testID="rule-findings">
       <Text style={[typography.headline, { color: colors.text }]} accessibilityRole="header">
-        {childTitle(age)}
+        {title}
       </Text>
       {findings.length === 0 ? (
         <Text style={[typography.body, { color: colors.text }]}>{simulateCopy.nothingFlagged}</Text>
@@ -274,10 +284,13 @@ function ChildFindings({ run, nameOf, age }: { run: ModuleRunResult; nameOf: (id
             <Text
               style={[
                 typography.caption,
-                { color: f.severity === 'high' ? colors.riskHigh : colors.riskMedium, fontWeight: '700' },
+                {
+                  color: f.severity === 'high' ? colors.riskHigh : f.severity === 'medium' ? colors.riskMedium : colors.textMuted,
+                  fontWeight: '700',
+                },
               ]}
             >
-              {f.severity === 'high' ? '▲ High' : 'Medium'}
+              {f.severity === 'high' ? '▲ High' : f.severity === 'medium' ? 'Medium' : 'Low'}
             </Text>
             <Text style={[typography.body, { color: colors.text, fontWeight: '600' }]}>{plainDashes(nameOf(f.objectId))}</Text>
             <Text style={[typography.body, { color: colors.text }]}>{plainDashes(f.detail ?? '')}</Text>
@@ -287,6 +300,44 @@ function ChildFindings({ run, nameOf, age }: { run: ModuleRunResult; nameOf: (id
     </View>
   );
 }
+
+/** A module checked by rules on the still room (#168, #178), with its own copy and steps. */
+interface RuleModule {
+  note: string;
+  /** Asks the child's age (Child Safety). */
+  age: boolean;
+  steps: (age: number) => string[];
+  title: (age?: number) => string;
+  request: (sessionId: string, age: number) => ModuleRunRequest;
+}
+
+const RULE_MODULES: Record<string, RuleModule> = {
+  [CHILD_SAFETY]: {
+    note: 'Checks what a young child could pull over, reach or climb in this room.',
+    age: true,
+    steps: (age) => childSteps(age),
+    title: (age) => childTitle(age),
+    request: (sessionId, age) => childSafetyRequest(sessionId, [], age),
+  },
+  [ACCESSIBILITY]: {
+    note: 'Checks how a wheelchair user can move through this room.',
+    age: false,
+    steps: () => accessibilitySteps,
+    title: () => 'What to fix for a wheelchair user',
+    request: (sessionId) => accessibilityRequest(sessionId),
+  },
+};
+
+/** What the Accessibility check looks at, in order (#178). */
+export const accessibilitySteps = [
+  'Reading the confirmed furniture sizes',
+  'Checking the door and the space in front of it',
+  'Checking room to pull up to the desk and the bed',
+  'Checking turning space',
+  'Checking what is out of reach from a seat',
+  'Finding a wheelchair route from the door',
+  'Marking what to fix',
+];
 
 /** How long each step of the room check shows (#168); tests set 0. */
 export const childCheckTiming = { stepMs: 700 };

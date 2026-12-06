@@ -64,7 +64,7 @@
       "id": "child_safety",
       "version": "1.0.0",
       "title": "Child Safety",
-      "status": "beta",
+      "status": "available",
       "engine": "static_rules",
       "checks": [
         "Objects within reach for the child's age",
@@ -119,8 +119,8 @@
     {
       "id": "accessibility",
       "version": "1.0.0",
-      "title": "Accessibility",
-      "status": "coming_soon",
+      "title": "Wheelchair Accessibility",
+      "status": "available",
       "engine": "reach_and_path",
       "checks": [
         "Door clearance, turning space and path width"
@@ -130,7 +130,9 @@
       ],
       "profileInputs": [],
       "scenarios": [],
-      "interventions": [],
+      "interventions": [
+        "move_object"
+      ],
       "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment."
     },
     {

@@ -65,12 +65,23 @@ export interface ViewerPoses {
   tracks: PoseTrack[];
   /** Hazard markers (poses.v2 `markers`); high / medium are drawn from `timeSec` on. */
   markers?: ViewerMarker[];
+  /** Wheelchair routes drawn as a road on the floor (#178). */
+  routes?: ViewerRoute[];
+}
+
+/** A route on the floor: `[x, z]` points in room metres, from the door. */
+export interface ViewerRoute {
+  id: string;
+  status: 'clear' | 'blocked';
+  widthM: number;
+  points: [number, number][];
 }
 
 export interface ViewerMarker {
   objectId: string;
   timeSec: number;
-  severity: 'high' | 'medium' | 'low';
+  /** `note`: a low rule-check finding, drawn quieter (#178). */
+  severity: 'high' | 'medium' | 'low' | 'note';
   event?: string;
   /** For path_obstructed: the opening (door) it blocks. */
   targetId?: string;
