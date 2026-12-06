@@ -4,17 +4,28 @@ import { demoV3 } from '../../api/demoV3';
 import { ApiError } from '../../api/errors';
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
 import type { ModuleRunRequest, ModuleRunResult } from '../../api/types';
+import { ideasCopy, ideasTiming } from '../../components/simulate/IdeasAfterPlayback';
 import { childCheckTiming, simulateCopy } from '../../components/simulate/SimulateFlow';
 import { Simulate, simulateScreenCopy } from '../SimulateScreen';
 
 childCheckTiming.stepMs = 0;
+ideasTiming.thinkMs = 0;
+
+/** The shake plays to its end (#203). */
+/** Ends the (mocked) playback once the check has finished and the player is shown. */
+const endPlayback = async () => fireEvent.press(await screen.findByRole('button', { name: 'End playback' }));
 
 // The 3D replay is a WebView; here it is a marker that shows which run it would play.
 jest.mock('../../components/simulate/LazyPlayer', () => {
-  const { Text } = jest.requireActual('react-native');
+  const { Pressable, Text } = jest.requireActual('react-native');
   return {
-    LazyPlayer: ({ run, sessionId }: { run: { runId: string }; sessionId: string }) => (
-      <Text testID="player">{`${sessionId}:${run.runId}`}</Text>
+    // A marker of the run it would play, and a stand-in for the shake's end (#203).
+    LazyPlayer: ({ run, sessionId, onPlayback }: { run: { runId: string }; sessionId: string; onPlayback?: (s: string) => void }) => (
+      <>
+        <Text testID="player">{`${sessionId}:${run.runId}`}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="End playback" onPress={() => onPlayback?.('ended')} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Replay playback" onPress={() => onPlayback?.('playing')} />
+      </>
     ),
   };
 });
@@ -45,6 +56,8 @@ describe('Simulate (mock API)', () => {
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
     const result = within(await screen.findByTestId('run-result'));
+    await endPlayback();
+    await result.findByTestId('ideas');
     expect(result.getAllByText('✓ Verified').length).toBeGreaterThan(0);
     expect(result.getByText(/^Bookshelf tipped over/)).toBeOnTheScreen();
     expect(result.getAllByText(/^Skateboard fell/).length).toBeGreaterThan(0);
@@ -106,6 +119,59 @@ describe('Simulate (mock API)', () => {
     expect(screen.queryByText(simulateCopy.demoNote)).toBeNull();
   });
 
+  describe('the shake first, then Glimmer (#203)', () => {
+    afterEach(() => {
+      ideasTiming.thinkMs = 0;
+    });
+
+    it('during playback: no What happened and no ideas; at the end Glimmer thinks, then its ideas', async () => {
+      ideasTiming.thinkMs = 30;
+      await setup();
+      await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+      const result = within(await screen.findByTestId('run-result'));
+      expect(result.queryByText('What happened')).toBeNull();
+      expect(result.queryByTestId('ideas-thinking')).toBeNull();
+      expect(result.queryByTestId('ideas')).toBeNull();
+
+      await endPlayback();
+      expect(result.getByText(ideasCopy.thinking)).toBeOnTheScreen();
+      const ideas = within(await result.findByTestId('ideas'));
+      expect(ideas.getByRole('header', { name: `${ideasCopy.title}.` })).toBeOnTheScreen();
+      expect(ideas.getByTestId('glimmer-credit')).toBeOnTheScreen();
+      expect(ideas.queryByTestId('rule-based')).toBeNull();
+      expect(result.queryByTestId('ideas-thinking')).toBeNull();
+      // "What happened" comes back below the ideas.
+      expect(result.getByText('What happened')).toBeOnTheScreen();
+    });
+
+    it('a replay resets the sequence; the end brings the ideas back', async () => {
+      await setup();
+      await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+      const result = within(await screen.findByTestId('run-result'));
+      await endPlayback();
+      await result.findByTestId('ideas');
+      await fireEvent.press(result.getByRole('button', { name: 'Replay playback' }));
+      expect(result.queryByTestId('ideas')).toBeNull();
+      expect(result.queryByText('What happened')).toBeNull();
+      await endPlayback();
+      expect(await result.findByTestId('ideas')).toBeOnTheScreen();
+    });
+
+    it('a new level resets it too', async () => {
+      await setup();
+      await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+      await endPlayback();
+      await screen.findByTestId('ideas');
+      await fireEvent.press(screen.getByRole('button', { name: simulateCopy.another }));
+      await fireEvent.press(await screen.findByRole('radio', { name: 'Earthquake' }));
+      await fireEvent(screen.getByTestId('intensity-slider'), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+      await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
+      await screen.findByTestId('run-result');
+      expect(screen.queryByTestId('ideas')).toBeNull();
+      expect(screen.queryByTestId('ideas-thinking')).toBeNull();
+    });
+  });
+
   describe('demo-clean Simulate (#141)', () => {
     const debugToggle = () => screen.queryByRole('button', { name: new RegExp(simulateScreenCopy.debug.replace(/[()]/g, '\\$&')) });
     const dev = (globalThis as unknown as { __DEV__: boolean }).__DEV__;
@@ -120,6 +186,8 @@ describe('Simulate (mock API)', () => {
       expect(screen.queryByText('WebView viewer')).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: simulateCopy.run }));
       const result = within(await screen.findByTestId('run-result'));
+      await endPlayback();
+      await result.findByTestId('ideas');
       expect(result.getByTestId('player')).toBeOnTheScreen();
       expect(result.queryByText('◐ Saved run')).toBeNull();
       expect(result.queryByText('⚙ MuJoCo')).toBeNull();

@@ -45,14 +45,14 @@ describe('RunResults on the MuJoCo fixture (mock API)', () => {
     expect(screen.getByText(/^Dresser wobbled at .* s, observed in this scenario$/)).toBeOnTheScreen();
     expect(screen.getByText(/Depends on how full the drawers are/)).toBeOnTheScreen();
     // The TV has events but no verifier entry: shown as not checked, never as verified.
-    expect(screen.getAllByText('○ Not checked').length).toBe(2);
+    expect(screen.queryAllByText('○ Not checked')).toHaveLength(0); // hidden (the human)
   });
 
   it('labels the physics_shake run as the simplified fallback, unchecked', async () => {
     await render(<RunResults run={fixtures.run} nameOf={nameOf} />);
     expect(screen.getByText('≈ Simplified fallback')).toBeOnTheScreen();
     expect(screen.getByText('◇ Recorded run')).toBeOnTheScreen();
-    expect(screen.getAllByText('○ Not checked').length).toBe(fixtures.run.events.length);
+    expect(screen.queryAllByText('○ Not checked')).toHaveLength(0); // hidden (the human)
   });
 });
 

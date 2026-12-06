@@ -25,8 +25,11 @@ export function RunPlayer({
   run,
   loadersByUrl,
   height = 320,
+  onPlayback,
 }: {
   api: SafeTwinApi;
+  /** #203: `ended` when the shake has played to the end (or cannot play); `playing` on replay. */
+  onPlayback?: (state: 'playing' | 'ended') => void;
   sessionId: string;
   run: ModuleRunResult;
   loadersByUrl?: Record<string, () => Promise<string>>;
@@ -91,7 +94,10 @@ export function RunPlayer({
       else if (e.type === 'fps') {
         setT(e.t);
         setPlaying(e.playing);
-      } else if (e.type === 'ended') setPlaying(false);
+      } else if (e.type === 'ended') {
+        setPlaying(false);
+        onPlayback?.('ended');
+      }
       else if (e.type === 'mesh') meshSettled();
       else if (e.type === 'loaded' && scene) {
         const token = ++streamToken.current;
@@ -109,20 +115,29 @@ export function RunPlayer({
         })();
       }
     },
-    [scene, meshSettled],
+    [scene, meshSettled, onPlayback],
   );
+
+  // No replay to wait for: the advice still comes (#203).
+  useEffect(() => {
+    if (error) onPlayback?.('ended');
+  }, [error, onPlayback]);
 
   const duration = scene?.poses.durationSec ?? 0;
   const progress = duration > 0 ? Math.min(1, t / duration) : 0;
   const toggle = () => {
     if (playing) viewer.current?.pause();
-    else viewer.current?.play();
+    else {
+      viewer.current?.play();
+      onPlayback?.('playing');
+    }
     setPlaying(!playing);
   };
   const replay = () => {
     viewer.current?.seek(0);
     viewer.current?.play();
     setPlaying(true);
+    onPlayback?.('playing');
   };
   const seek = (x: number) => {
     const target = Math.max(0, Math.min(duration, (x / barWidth) * duration));
