@@ -13,6 +13,7 @@ import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../th
 import { useTheme } from '../theme/useTheme';
 import { useSession } from '../state/session';
 import { demoTwin } from '../api/demo';
+import { GridBackdrop } from '../components/deck/Deck';
 
 export const confirmCopy = {
   title: 'Check the objects',
@@ -160,6 +161,7 @@ export function ConfirmObjectsScreen({ navigation, route }: RootTabScreenProps<'
   const loadTwin = useMemo(() => (given ? () => Promise.resolve(clone(given)) : loadDemoTwin), [given]);
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <GridBackdrop />
       <ConfirmObjects
         key={given?.sessionId ?? 'demo'}
         api={api}

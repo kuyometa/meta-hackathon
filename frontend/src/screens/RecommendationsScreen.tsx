@@ -33,6 +33,7 @@ import { demoV3 } from '../api/demoV3';
 import { isDemoSession } from '../api/demo';
 import { plainDashes } from '../components/text/plainDashes';
 import { CreditLine, RuleBasedNote } from '../components/text/Credits';
+import { GridBackdrop } from '../components/deck/Deck';
 
 export const recCopy = {
   title: 'What to fix first',
@@ -243,6 +244,7 @@ export function RecommendationsScreen({ navigation, route }: RootTabScreenProps<
   const api = useMemo(() => createSafeTwinApi(), []);
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <GridBackdrop />
       <Recommendations
         key={route.params?.run.runId ?? 'demo'}
         api={api}

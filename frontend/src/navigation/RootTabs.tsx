@@ -12,6 +12,7 @@ import { useTheme } from '../theme/useTheme';
 import type { RootTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
+const HIDDEN = { tabBarButton: () => null, tabBarItemStyle: { display: 'none' } } as const;
 
 export function RootTabs() {
   const { colors } = useTheme();
@@ -21,18 +22,20 @@ export function RootTabs() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.rule, borderTopWidth: 1 },
         // No icon package is approved yet; labels only, vertically centred.
         tabBarIconStyle: { display: 'none' },
-        tabBarLabelStyle: typography.label,
+        tabBarLabelStyle: typography.overline,
         tabBarItemStyle: { justifyContent: 'center' },
       }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Scan" component={ScanScreen} />
-      <Tab.Screen name="Simulate" component={SimulateScreen} />
-      <Tab.Screen name="Agent" component={RecommendationsScreen} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
+      {/* A linear flow (#188): scan → modules → check → advice are reached by their buttons,
+          not tabs. Only Home and Reports stay in the tab bar. */}
+      <Tab.Screen name="Scan" component={ScanScreen} options={HIDDEN} />
+      <Tab.Screen name="Simulate" component={SimulateScreen} options={HIDDEN} />
+      <Tab.Screen name="Agent" component={RecommendationsScreen} options={HIDDEN} />
       <Tab.Screen
         name="Confirm"
         component={ConfirmObjectsScreen}

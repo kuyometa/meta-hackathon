@@ -143,7 +143,8 @@ let ground = null;
 /** Hazard markers (poses.v2 `markers`): { objectId, timeSec, mesh }. */
 let markers = [];
 // `note`: a low rule-check finding (#178), a quieter grey; Earthquake never sends it.
-const MARKER_COLOR = { high: '#B3261E', medium: '#B26A00', note: '#8A8F98' };
+// The deck's red and orange (#188); notes stay grey.
+const MARKER_COLOR = { high: '#B3261E', medium: '#C4420C', note: '#8A8F98' };
 const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
 
 // --- wheelchair routes (#178) ---------------------------------------------------------
@@ -155,8 +156,8 @@ const markerGeometry = new THREE.SphereGeometry(0.09, 20, 12);
 // with a red bar across it. With routes, the door is a green threshold mark on the floor.
 const ROUTE_LAYERS = [
   { color: '#B3261E', width: 1.0, y: 0.014 },
-  { color: '#D9822B', width: 0.9, y: 0.02 },
-  { color: '#5E8C61', width: 0.5, y: 0.026 },
+  { color: '#C4420C', width: 0.9, y: 0.02 },
+  { color: '#0A7D4F', width: 0.5, y: 0.026 },
 ];
 const ROUTE_END = { color: '#B3261E', depth: 0.08, y: 0.036 };
 // A blocked route is only a red stop bar at its end (#178).

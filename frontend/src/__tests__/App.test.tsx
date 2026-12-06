@@ -1,39 +1,53 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import App from '../../App';
-import { confirmCopy } from '../screens/ConfirmObjectsScreen';
 import { scanCopy } from '../components/scan/ScanFlow';
+import { pickPhoto } from '../components/scan/photoPicker';
 import { homeCopy } from '../screens/HomeScreen';
 
-describe('App shell', () => {
-  it('renders Home with both CTAs and the boundary note', async () => {
+jest.mock('../components/scan/photoPicker', () => ({
+  ...jest.requireActual('../components/scan/photoPicker'),
+  pickPhoto: jest.fn(async () => ({ kind: 'cancel' })),
+}));
+
+describe('App shell (#188)', () => {
+  beforeEach(() => jest.mocked(pickPhoto).mockClear());
+
+  it('Home has only the mascot, the headline and one choice', async () => {
     await render(<App />);
 
-    expect(await screen.findByText(homeCopy.headline)).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: `${homeCopy.headline}.` })).toBeOnTheScreen();
+    expect(screen.getByRole('image', { name: 'SafeTwin mascot' })).toBeOnTheScreen();
+    const buttons = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel ?? '');
     expect(screen.getByRole('button', { name: homeCopy.scanCta })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: homeCopy.demoCta })).toBeOnTheScreen();
-    expect(screen.getByText(homeCopy.boundary)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: homeCopy.uploadCta })).toBeOnTheScreen();
+    expect(buttons.filter((n: string) => /demo/i.test(n))).toEqual([]);
   });
 
-  it('shows the five spec §5 tabs', async () => {
+  it('the tab bar keeps only Home and Reports (a linear flow)', async () => {
     await render(<App />);
 
-    for (const tab of ['Home', 'Scan', 'Simulate', 'Agent', 'Reports']) {
+    for (const tab of ['Home', 'Reports']) {
       expect(await screen.findByRole('button', { name: new RegExp(`^${tab}, tab`) })).toBeOnTheScreen();
+    }
+    for (const tab of ['Scan', 'Simulate', 'Agent']) {
+      expect(screen.queryByRole('button', { name: new RegExp(`^${tab}, tab`) })).toBeNull();
     }
   });
 
-  it('Scan a room opens the Scan tab', async () => {
+  it('Scan a room opens Scan and the camera at once', async () => {
     await render(<App />);
 
     await fireEvent.press(await screen.findByRole('button', { name: homeCopy.scanCta }));
     expect(await screen.findByText(scanCopy.how)).toBeOnTheScreen();
+    await waitFor(() => expect(pickPhoto).toHaveBeenCalledWith('camera'));
   });
 
-  it('Try the demo room opens the confirm-objects screen', async () => {
+  it('Upload a photo opens Scan and the photo library at once', async () => {
     await render(<App />);
 
-    await fireEvent.press(await screen.findByRole('button', { name: homeCopy.demoCta }));
-    expect(await screen.findByText(confirmCopy.title)).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: homeCopy.uploadCta }));
+    expect(await screen.findByText(scanCopy.how)).toBeOnTheScreen();
+    await waitFor(() => expect(pickPhoto).toHaveBeenCalledWith('library'));
   });
 });

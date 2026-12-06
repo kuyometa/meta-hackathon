@@ -142,7 +142,8 @@ export function pulseScale(t, eventT, reduceMotion) {
   return 1 + 0.6 * Math.sin((Math.PI * (t - eventT)) / PULSE_SEC);
 }
 
-export const DOOR_COLOR = { clear: '#2E7D32', blocked: '#B3261E' };
+/** The deck's green and red (#188). */
+export const DOOR_COLOR = { clear: '#0A7D4F', blocked: '#B3261E' };
 
 /** 'blocked' from the first path_obstructed marker on this door up to t, else 'clear'. */
 export function doorState(markers, doorId, t) {

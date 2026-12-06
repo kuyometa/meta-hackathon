@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MockSafeTwinApi } from '../../api/MockSafeTwinApi';
@@ -31,9 +31,12 @@ function hasMesh(o: TwinObject): boolean {
 export function ScanFlow({
   api,
   onDone,
+  autoPick,
 }: {
   api: SafeTwinApi;
   onDone: (twin: RoomSession) => void;
+  /** From Home (#188): open this source at once, once per tap (`at`). */
+  autoPick?: { source: PhotoSource; at: number };
 }) {
   const { colors } = useTheme();
   const [analysis, setAnalysis] = useState<RoomAnalysis | null>(null);
@@ -88,6 +91,14 @@ export function ScanFlow({
     setPhoto(r);
     await start(api, r.uri);
   };
+
+  useEffect(() => {
+    if (!autoPick) return;
+    // Opened after this render, and only for a new tap on Home (a new `at`).
+    const timer = setTimeout(() => void pick(autoPick.source), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPick?.at]);
 
   // Once the twin is back, every step is done (the last job poll may lag behind).
   const shownJob: ReconstructionJob | null = twin && job ? { ...job, stage: 'done' } : job;
