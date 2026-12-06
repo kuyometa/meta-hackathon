@@ -65,8 +65,10 @@ def test_module_json_validates_and_matches_hub_summary(registry):
         ),
         None,
     )
-    if hub is None or hub.get("status") != "beta":
-        pytest.skip("modules.json on this branch predates #175 (accessibility → beta)")
+    if hub is None or hub.get("status") == "coming_soon":
+        pytest.skip("modules.json on this branch predates #175")
+    if hub.get("status") == "beta" and module["status"] == "available":  # main before #179
+        hub = {**hub, "status": "available", "title": module["title"]}
     assert {k: module[k] for k in hub} == hub
 
 
@@ -141,3 +143,30 @@ def test_rug_and_curtain_are_not_obstacles():
 
 def test_same_input_gives_the_same_run_id():
     assert run()["runId"] == run()["runId"]
+
+
+def test_routes_on_demo_v3():
+    base = {r["id"]: r for r in run()["routes"]}
+    assert list(base) == ["route_bed", "route_desk"]
+    assert base["route_bed"]["status"] == "clear" and base["route_bed"]["blockedBy"] is None
+    assert base["route_desk"]["status"] == "blocked" and base["route_desk"]["blockedBy"] == "obj_06"
+    assert base["route_bed"]["points"][0] == [1.5, 1.05]  # just inside door_01
+    assert base["route_bed"]["points"][-1] == pytest.approx([-0.38, -0.14], abs=0.01)
+    moved = [
+        {"type": "move_object", "objectId": "obj_06"},
+        {"type": "move_object", "objectId": "obj_03"},
+    ]
+    fixed = {r["id"]: r for r in run(moved)["routes"]}
+    assert {r["status"] for r in fixed.values()} == {"clear"}
+
+
+def test_route_points_stay_clear_of_grown_obstacles():
+    from safetwin_sim.engines.reach_and_path import ROUTE_WIDTH_M, _footprint, _obstacle
+
+    rects = [_footprint(o) for o in ROOM["objects"] if _obstacle(o)]
+    for route in run()["routes"]:
+        for (x0, z0), (x1, z1) in zip(route["points"], route["points"][1:]):
+            for t in [i / 50 for i in range(51)]:
+                x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+                for r in rects:
+                    assert rp._distance(r, x, z) >= ROUTE_WIDTH_M / 2 - 0.05

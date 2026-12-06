@@ -24,11 +24,22 @@ Rules, in this order (thresholds: common wheelchair guidance, #175; not a buildi
    floor (grid search, ``GRID_STEP_M``). On the largest obstacle.
 5. ``out_of_seated_reach`` (low): storage furniture (``STORAGE_LABELS``) taller than
    ``SEATED_REACH_M`` (1.22 m).
+
+**Routes** (``routes``, #179): for each door and each target (desk, bed; also a moved one,
+since moving it is the fix), a ``ROUTE_WIDTH_M`` (0.9 m) wheelchair path from just inside
+the door (half the route width in from the wall) to the centre of the target's approach
+slot (in the middle of its longest free stretch, else the middle of its open side). Grid
+A* on ``ROUTE_CELL_M`` (5 cm) cells, 8-connected, with the walls and every remaining
+obstacle (the target too) grown by half the route width; the path is then reduced to its
+corner points (line of sight on the grid). ``clear`` if it arrives; else ``blocked``,
+ending at the reachable cell nearest the goal, with ``blockedBy`` the obstacle whose grown
+footprint covers the goal (else the one nearest to where the route stops).
 """
 
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -43,8 +54,11 @@ SLOT_DEPTH_M = 1.22
 TURNING_DIAMETER_M = 1.5
 SEATED_REACH_M = 1.22
 GRID_STEP_M = 0.01
+ROUTE_WIDTH_M = 0.9
+ROUTE_CELL_M = 0.05
 FLOOR_TOLERANCE_M = 0.05
 TARGET_LABELS = ("desk", "bed")
+ROUTE_TARGET_LABELS = ("bed", "desk")
 STORAGE_LABELS = frozenset({"bookshelf", "cabinet", "wardrobe"})
 
 LIMITATIONS = (
@@ -136,6 +150,7 @@ def run_reach_and_path(
         "interventions": interventions,
         "events": [],
         "findings": findings,
+        "routes": routes(room_session, interventions),
         "verification": [],
         "playback": {
             "keyframesUrl": None,
@@ -182,6 +197,187 @@ def measure(
         "turningDiameterM": round(diameter, 4),
         "largestId": largest["id"] if largest else None,
     }
+
+
+# --- Routes -----------------------------------------------------------------------------
+
+
+def routes(
+    room_session: Mapping[str, Any], interventions: Sequence[Mapping[str, Any]] = ()
+) -> List[Dict[str, Any]]:
+    """Wheelchair routes from each door to each target's approach slot (see module doc)."""
+    moved = {i.get("objectId") for i in interventions if i.get("type") == "move_object"}
+    everything = [o for o in room_session.get("objects", []) if _obstacle(o)]
+    rects = [(o, _footprint(o)) for o in everything if o.get("id") not in moved]
+    dims = room_session.get("room", {}).get("dimensionsM") or {}
+    half_w, half_l = float(dims.get("width", 0)) / 2, float(dims.get("length", 0)) / 2
+    room: Rect = (-half_w, half_w, -half_l, half_l)
+    grid = _Grid(room, [(o, _grow(r, ROUTE_WIDTH_M / 2)) for o, r in rects])
+    out = []
+    for opening in room_session.get("openings") or []:
+        if opening.get("kind") != "door":
+            continue
+        start = _door_start(opening, room)
+        for label in ROUTE_TARGET_LABELS:
+            for obj in everything:
+                if obj.get("label") != label:
+                    continue
+                target = _target(obj, _footprint(obj), room, rects)
+                goal = target["slotCentre"]
+                path, arrived = grid.path(start, goal)
+                blocked_by = None
+                if not arrived:
+                    blocked_by = grid.blocker(goal, path[-1] if path else start, exclude=obj)
+                route_id = f"route_{label}"
+                if any(r["id"] == route_id for r in out):
+                    route_id = f"route_{label}_{obj['id']}_{opening['id']}"
+                if len(path) < 2:
+                    path = [start, path[-1] if path else start]
+                out.append(
+                    {
+                        "id": route_id,
+                        "fromId": opening["id"],
+                        "toId": obj["id"],
+                        "status": "clear" if arrived else "blocked",
+                        "widthM": ROUTE_WIDTH_M,
+                        "points": [[round(x, 2), round(z, 2)] for x, z in path],
+                        "blockedBy": blocked_by,
+                    }
+                )
+    return out
+
+
+def _door_start(opening, room: Rect) -> Tuple[float, float]:
+    x, _, z = (float(v) for v in opening["position"])
+    inset = ROUTE_WIDTH_M / 2
+    wall = _nearest_wall(x, z, room)
+    if wall == "+z":
+        return x, room[3] - inset
+    if wall == "-z":
+        return x, room[2] + inset
+    if wall == "+x":
+        return room[1] - inset, z
+    return room[0] + inset, z
+
+
+def _grow(rect: Rect, by: float) -> Rect:
+    return rect[0] - by, rect[1] + by, rect[2] - by, rect[3] + by
+
+
+class _Grid:
+    def __init__(self, room: Rect, grown):
+        self.room, self.grown, self.h = room, grown, ROUTE_CELL_M
+        inset = ROUTE_WIDTH_M / 2
+        self.nx = int(round((room[1] - room[0]) / self.h))
+        self.nz = int(round((room[3] - room[2]) / self.h))
+        self.free = [
+            [self._free_point(self._x(i), self._z(k), inset) for k in range(self.nz + 1)]
+            for i in range(self.nx + 1)
+        ]
+
+    def _x(self, i):
+        return self.room[0] + i * self.h
+
+    def _z(self, k):
+        return self.room[2] + k * self.h
+
+    def _cell(self, x, z):
+        i = min(max(int(round((x - self.room[0]) / self.h)), 0), self.nx)
+        k = min(max(int(round((z - self.room[2]) / self.h)), 0), self.nz)
+        return i, k
+
+    def _free_point(self, x, z, inset):
+        if not (self.room[0] + inset - 1e-9 <= x <= self.room[1] - inset + 1e-9):
+            return False
+        if not (self.room[2] + inset - 1e-9 <= z <= self.room[3] - inset + 1e-9):
+            return False
+        return all(not (r[0] < x < r[1] and r[2] < z < r[3]) for _, r in self.grown)
+
+    def path(self, start, goal):
+        """``(points, arrived)``: corner points from ``start``; ``arrived`` if at ``goal``."""
+        s, g = self._cell(*start), self._cell(*goal)
+        if not self.free[s[0]][s[1]]:
+            return [start], False
+        dist = {s: 0.0}
+        prev: Dict[Tuple[int, int], Tuple[int, int]] = {}
+        heap = [(self._h(s, g), 0.0, s)]
+        best = s
+        while heap:
+            _, d, c = heapq.heappop(heap)
+            if d > dist.get(c, math.inf):
+                continue
+            if self._h(c, g) < self._h(best, g) or (
+                self._h(c, g) == self._h(best, g) and d < dist[best]
+            ):
+                best = c
+            if c == g:
+                break
+            for di in (-1, 0, 1):
+                for dk in (-1, 0, 1):
+                    if di == dk == 0:
+                        continue
+                    n = (c[0] + di, c[1] + dk)
+                    if not (0 <= n[0] <= self.nx and 0 <= n[1] <= self.nz):
+                        continue
+                    if not self.free[n[0]][n[1]]:
+                        continue
+                    if (
+                        di
+                        and dk
+                        and not (self.free[c[0] + di][c[1]] and self.free[c[0]][c[1] + dk])
+                    ):
+                        continue
+                    nd = d + math.hypot(di, dk)
+                    if nd < dist.get(n, math.inf) - 1e-12:
+                        dist[n], prev[n] = nd, c
+                        heapq.heappush(heap, (nd + self._h(n, g), nd, n))
+        end = g if g in dist else best
+        cells = [end]
+        while cells[-1] != s:
+            cells.append(prev[cells[-1]])
+        cells.reverse()
+        corners = self._simplify(cells)
+        points = [(self._x(i), self._z(k)) for i, k in corners]
+        points[0] = start
+        if end == g:
+            points[-1] = goal
+        return points, end == g
+
+    @staticmethod
+    def _h(a, b):
+        return math.hypot(a[0] - b[0], a[1] - b[1])
+
+    def _simplify(self, cells):
+        out, i = [cells[0]], 0
+        while i < len(cells) - 1:
+            j = len(cells) - 1
+            while j > i + 1 and not self._sight(cells[i], cells[j]):
+                j -= 1
+            out.append(cells[j])
+            i = j
+        return out
+
+    def _sight(self, a, b):
+        steps = int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2) + 1
+        for t in range(steps + 1):
+            i = a[0] + (b[0] - a[0]) * t / steps
+            k = a[1] + (b[1] - a[1]) * t / steps
+            for ci in {math.floor(i), math.ceil(i)}:
+                for ck in {math.floor(k), math.ceil(k)}:
+                    if not self.free[ci][ck]:
+                        return False
+        return True
+
+    def blocker(self, goal, stop, exclude=None) -> Optional[str]:
+        gx, gz = goal
+        covering = [
+            o for o, r in self.grown if o is not exclude and r[0] < gx < r[1] and r[2] < gz < r[3]
+        ]
+        pool = covering or [o for o, _ in self.grown if o is not exclude]
+        if not pool:
+            return None
+        rects = {id(o): r for o, r in self.grown}
+        return min(pool, key=lambda o: (_distance(rects[id(o)], *stop), o["id"]))["id"]
 
 
 # --- Geometry -----------------------------------------------------------------------------
@@ -241,8 +437,17 @@ def _target(obj, rect: Rect, room: Rect, rects) -> Dict[str, Any]:
         blocked.append((r[2], r[3]) if long_along_z else (r[0], r[1]))
         if overlap > best:
             best, blocker = overlap, other
-    free = _longest_free(along, blocked) if inside else 0.0
+    free, lo, hi = _longest_free_span(along, blocked) if inside else (0.0, along[0], along[0])
+    centre_along = (lo + hi) / 2 if free >= SLOT_WIDTH_M else (along[0] + along[1]) / 2
+    depth_centre = {
+        "+x": x1 + SLOT_DEPTH_M / 2,
+        "-x": x0 - SLOT_DEPTH_M / 2,
+        "+z": z1 + SLOT_DEPTH_M / 2,
+        "-z": z0 - SLOT_DEPTH_M / 2,
+    }[side]
+    slot = (depth_centre, centre_along) if long_along_z else (centre_along, depth_centre)
     return {
+        "slotCentre": slot,
         "id": obj["id"],
         "label": _name(obj),
         "side": side,
@@ -252,14 +457,18 @@ def _target(obj, rect: Rect, room: Rect, rects) -> Dict[str, Any]:
     }
 
 
-def _longest_free(span: Tuple[float, float], blocked: List[Tuple[float, float]]) -> float:
+def _longest_free_span(span, blocked) -> Tuple[float, float, float]:
+    """``(length, start, end)`` of the longest stretch of ``span`` not in ``blocked``."""
     lo, hi = span
     edges = sorted((max(a, lo), min(b, hi)) for a, b in blocked if b > lo and a < hi)
-    best, cursor = 0.0, lo
+    best, cursor = (0.0, lo, lo), lo
     for a, b in edges:
-        best = max(best, a - cursor)
+        if a - cursor > best[0]:
+            best = (a - cursor, cursor, a)
         cursor = max(cursor, b)
-    return max(best, hi - cursor)
+    if hi - cursor > best[0]:
+        best = (hi - cursor, cursor, hi)
+    return best
 
 
 def _largest_circle(room: Rect, rects: Sequence[Rect]) -> float:

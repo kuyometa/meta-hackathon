@@ -1,8 +1,8 @@
 {
   "id": "accessibility",
   "version": "1.0.0",
-  "title": "Accessibility",
-  "status": "beta",
+  "title": "Wheelchair Accessibility",
+  "status": "available",
   "engine": "reach_and_path",
   "checks": [
     "Door clearance, turning space and path width"

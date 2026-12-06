@@ -2,7 +2,7 @@
   "id": "child_safety",
   "version": "1.0.0",
   "title": "Child Safety",
-  "status": "beta",
+  "status": "available",
   "engine": "static_rules",
   "checks": [
     "Objects within reach for the child's age",
