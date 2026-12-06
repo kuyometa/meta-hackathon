@@ -13,12 +13,27 @@ export interface RunScene {
   poses: ViewerPoses;
   /** true when the poses come from the engine; false = room shake only (labelled). */
   enginePoses: boolean;
+  /** A rule check (Child Safety, #168): nothing moves, the findings are marked. */
+  still?: boolean;
   meshStream: { objectId: string; load: () => Promise<string> }[];
 }
 
 export function roomShakeOnly(): ViewerPoses {
   const frames = Math.round(spikeGround.durationSec * 60) + 1;
   return { fps: 60, durationSec: (frames - 1) / 60, ground: spikeGround, tracks: [] };
+}
+
+/** A still room with one marker per finding, shown from the start (#168). */
+export function stillWithFindings(run: ModuleRunResult): ViewerPoses {
+  return {
+    fps: 60,
+    durationSec: 0.1,
+    floor: [0, 0, 0],
+    tracks: [],
+    markers: run.findings
+      .filter((f) => f.severity === 'high' || f.severity === 'medium')
+      .map((f) => ({ objectId: f.objectId, timeSec: 0, severity: f.severity as 'high' | 'medium', event: f.rule })),
+  };
 }
 
 export async function buildRunScene(
@@ -38,6 +53,9 @@ export async function buildRunScene(
       const load = url ? loadersByUrl[url] : undefined;
       return load ? [{ objectId: o.id, load }] : [];
     });
+  if (run.engine === 'static_rules') {
+    return { room, objects, poses: stillWithFindings(run), enginePoses: false, still: true, meshStream };
+  }
   const { keyframesUrl, format } = run.playback;
   if (format === 'poses.v2' && keyframesUrl) {
     const poses = viewerPosesFromDocument(await api.getPoses(keyframesUrl));

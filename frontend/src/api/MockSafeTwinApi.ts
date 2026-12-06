@@ -2,6 +2,7 @@
 // Results keep the fixtures' own labels (`demo`, `deterministic_demo`, `cached_run`,
 // `cached`), so every screen shows honest badges in mock mode.
 
+import { CHILD_SAFETY, childSafety, childSafetyAdvice } from './childSafety';
 import { demoV3 } from './demoV3';
 import { recordedAnalysis } from './demoV3Glimmer';
 import { ApiError } from './errors';
@@ -223,6 +224,13 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async runModule(moduleId: ModuleId, input: ModuleRunRequest): Promise<ModuleRunResult> {
     this.checkModule(moduleId);
+    if (moduleId === CHILD_SAFETY) {
+      // The demo room's recorded rule checks (#168): the room as is, or with every fix.
+      if (!this.isDemo(input.sessionId)) {
+        throw mockError('demo_run_unavailable', 'Child Safety is a beta on the demo room only.', 422, true);
+      }
+      return this.respond(clone(input.interventions.length ? childSafety.runs.fixed : childSafety.runs.baseline));
+    }
     if (this.isDemo(input.sessionId)) {
       const level = this.demoLevel(input);
       if (input.interventions.length === 0) return this.respond(replayed(level.runs.baseline));
@@ -297,6 +305,9 @@ export class MockSafeTwinApi implements SafeTwinApi {
 
   async getAgentAnalysis(input: AgentAnalyzeRequest): Promise<SafetyAnalysis> {
     this.checkModule(input.moduleId);
+    if (input.moduleId === CHILD_SAFETY && this.isDemo(input.sessionId)) {
+      return this.respond(clone(childSafetyAdvice));
+    }
     if (this.isDemo(input.sessionId)) {
       // Labelled demo advice for the level of the run it explains (#155).
       const run = demoV3.runById(input.runId) ?? demoV3.runs.baseline;

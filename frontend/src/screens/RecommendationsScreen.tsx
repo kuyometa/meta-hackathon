@@ -27,6 +27,7 @@ import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../th
 import { useTheme } from '../theme/useTheme';
 import { useSession } from '../state/session';
 import { useTwin } from '../state/useTwin';
+import { CHILD_SAFETY } from '../api/childSafety';
 import { demoV3 } from '../api/demoV3';
 import { isDemoSession } from '../api/demo';
 import { plainDashes } from '../components/text/plainDashes';
@@ -80,7 +81,7 @@ export function Recommendations({
         const a = await api.getAgentAnalysis({
           apiVersion: 'v1',
           sessionId: request.sessionId,
-          moduleId: 'earthquake',
+          moduleId: r.moduleId ?? 'earthquake',
           runId: r.runId,
           profile: request.profile,
         });
@@ -128,7 +129,10 @@ export function Recommendations({
   const shown = analysis.recommendations.slice(0, MAX_RECS);
   // All fixes at once (#128). The demo room uses its recorded set (the skateboard's new
   // spot included); elsewhere each recommendation's own assumption.
-  const allFixes: Intervention[] = isDemoSession(request.sessionId)
+  const child = run.moduleId === CHILD_SAFETY;
+  const allFixes: Intervention[] = child
+    ? []
+    : isDemoSession(request.sessionId)
     ? demoV3.requests.fixed.interventions
     : shown.map(interventionFor).filter((i): i is Intervention => !!i);
 
@@ -136,7 +140,8 @@ export function Recommendations({
   // and all fixes together. Other recommendations offer no "Try this fix".
   const canTry = (rec: SafetyAnalysis['recommendations'][number]) => {
     const i = interventionFor(rec);
-    return !!i && (!isDemoSession(request.sessionId) || demoV3.fixOf([i]) !== null);
+    // Child Safety (beta) has no compare yet (#168).
+    return !child && !!i && (!isDemoSession(request.sessionId) || demoV3.fixOf([i]) !== null);
   };
 
   const tryFix = async (recId: string) => {
