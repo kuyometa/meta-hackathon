@@ -13,7 +13,7 @@ export const CHILD_AGE_YEARS = 3;
 
 /** The request for a room check: no scenario, a 3-year-old. */
 export function childSafetyRequest(sessionId: string, interventions: Intervention[] = []): ModuleRunRequest {
-  return { apiVersion: 'v1', sessionId, profile: { childAgeYears: CHILD_AGE_YEARS }, scenario: null, interventions } as unknown as ModuleRunRequest;
+  return { apiVersion: 'v1', sessionId, profile: { childAgeYears: CHILD_AGE_YEARS }, interventions };
 }
 
 export const childSafety = {

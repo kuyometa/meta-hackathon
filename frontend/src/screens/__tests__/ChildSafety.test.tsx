@@ -28,7 +28,7 @@ describe('Child Safety (beta, #168)', () => {
     expect(screen.getByText('Checks the room for a 3-year-old. Rule checks, no simulation.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.checkRoom }));
     const result = within(await screen.findByTestId('run-result'));
-    expect(result.getByTestId('player')).toHaveTextContent(/:run_child_safety_demo_v3_baseline$/);
+    expect(result.getByTestId('player')).toHaveTextContent(/:run_child_safety_18a4df07d921$/);
     const findings = within(result.getByTestId('child-findings'));
     for (const name of ['Bookshelf', 'Skateboard', 'Wooden chair', 'Armchair']) expect(findings.getByText(name)).toBeOnTheScreen();
     expect(findings.getByText(/1\.74 m tall and not anchored/)).toBeOnTheScreen();

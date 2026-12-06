@@ -4,7 +4,6 @@
   "profile": {
     "childAgeYears": 3
   },
-  "scenario": null,
   "interventions": [
     {
       "type": "anchor_assumed",
