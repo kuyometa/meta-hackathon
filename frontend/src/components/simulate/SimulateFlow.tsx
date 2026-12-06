@@ -34,7 +34,7 @@ export const simulateCopy = {
   demoNote: 'Showing the recorded demo run (Strong training shake on the demo room).',
   seeWhatHelps: 'See what helps',
   childAge: 'How old is the child?',
-  childNote: 'Checks what a child this age could pull over, reach or climb in this room.',
+  childNote: 'Checks what a young child could pull over, reach or climb in this room.',
   checkRoom: 'Check room',
   checking: 'Checking…',
   nothingFlagged: 'Nothing flagged after the fixes.',
@@ -305,7 +305,7 @@ export function childTitle(age: number | undefined): string {
 /** What the room check looks at, in order (#168). */
 export function childSteps(age: number): string[] {
   return [
-    'Measuring the furniture in the room',
+    'Reading the confirmed furniture sizes',
     `Checking what ${childWords(age)} could pull over`,
     'Checking what could fall from up high',
     'Checking climbing routes to the window',
@@ -313,7 +313,7 @@ export function childSteps(age: number): string[] {
   ];
 }
 
-/** The child's age, 0 to 12 years (modules.json `profileInputs`): minus, the age, plus. */
+/** The child's age, 1 to 6 years (the leader, #174; within modules.json's 0 to 12): minus, the age, plus. */
 function AgeStepper({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled: boolean }) {
   const { colors } = useTheme();
   const set = (v: number) => !disabled && onChange(Math.max(CHILD_AGE_MIN, Math.min(CHILD_AGE_MAX, v)));

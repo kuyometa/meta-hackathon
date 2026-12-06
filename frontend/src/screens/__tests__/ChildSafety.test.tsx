@@ -35,6 +35,15 @@ describe('Child Safety (beta, #168)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
     expect(screen.getByRole('adjustable', { name: 'Child age' })).toHaveAccessibilityValue({ text: '5 years' });
+    expect(screen.getByText('Checks what a young child could pull over, reach or climb in this room.')).toBeOnTheScreen();
+    // Ages 1 to 6: plus stops at 6, minus at 1.
+    await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
+    expect(screen.getByRole('adjustable', { name: 'Child age' })).toHaveAccessibilityValue({ text: '6 years' });
+    expect(screen.getByRole('button', { name: 'Older' })).toBeDisabled();
+    for (let i = 0; i < 6; i += 1) await fireEvent.press(screen.getByRole('button', { name: 'Younger' }));
+    expect(screen.getByRole('adjustable', { name: 'Child age' })).toHaveAccessibilityValue({ text: '1 year' });
+    for (let i = 0; i < 4; i += 1) await fireEvent.press(screen.getByRole('button', { name: 'Older' }));
     await fireEvent.press(screen.getByRole('button', { name: simulateCopy.checkRoom }));
     const result = within(await screen.findByTestId('run-result'));
     expect(result.getByTestId('player')).toHaveTextContent(/:run_child_safety_18a4df07d921$/);
@@ -79,6 +88,7 @@ describe('Child Safety (beta, #168)', () => {
   });
 
   it('the check steps name the age, in words, without saying it is a simulation', () => {
+    expect(childSteps(3)[0]).toBe('Reading the confirmed furniture sizes');
     expect(childSteps(3)).toContain('Checking what a 3-year-old could pull over');
     expect(childSteps(0)).toContain('Checking what a baby under 1 could pull over');
     expect(childSteps(3).join(' ')).not.toMatch(/simulat|—|–|\d\.\d/i);
