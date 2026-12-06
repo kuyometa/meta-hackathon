@@ -45,7 +45,7 @@ def errors(registry, name, doc):
 
 
 def test_earthquake_module_is_discoverable():
-    assert list_module_ids() == ["earthquake"]
+    assert list_module_ids() == ["child_safety", "earthquake"]
     with pytest.raises(UnknownModuleError):
         load_module("fire")
     with pytest.raises(UnknownModuleError):

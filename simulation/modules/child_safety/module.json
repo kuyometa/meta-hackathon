@@ -1,0 +1,72 @@
+{
+  "id": "child_safety",
+  "version": "1.0.0",
+  "title": "Child Safety",
+  "status": "beta",
+  "engine": "static_rules",
+  "checks": [
+    "Objects within reach for the child's age",
+    "Sharp edges, reachable sockets, unstable TVs, small objects, open windows"
+  ],
+  "doesNotCheck": [
+    "Child development or health",
+    "Whether a child will be injured"
+  ],
+  "profileInputs": [
+    {
+      "key": "childAgeYears",
+      "label": "Child age (years)",
+      "type": "integer",
+      "min": 0,
+      "max": 12,
+      "required": true
+    }
+  ],
+  "scenarios": [],
+  "interventions": [
+    "anchor_assumed",
+    "move_object",
+    "cover_socket",
+    "guard_edge"
+  ],
+  "disclaimer": "Prevention awareness tool — not a professional safety or structural assessment.",
+  "hazardRules": [
+    {
+      "id": "tall_furniture_unanchored",
+      "description": "A floor-standing object at least minHeightM tall that is not anchored (anchored unknown counts as not anchored) can be pulled over or climbed by a child.",
+      "params": {
+        "minHeightM": 1.2
+      }
+    },
+    {
+      "id": "object_on_tall_furniture",
+      "description": "An object resting on top of furniture at least minHeightM tall (attributes.supportedBy, or its base within topToleranceM of that furniture's top and over its footprint) can fall if a child pulls on the furniture.",
+      "params": {
+        "minHeightM": 1.2,
+        "topToleranceM": 0.15
+      }
+    },
+    {
+      "id": "climbable_near_window",
+      "description": "A floor-standing object at most maxHeightM tall within maxDistanceM of the window wall and in front of the window can be climbed to reach the window. The window is a window opening, else the curtain.",
+      "params": {
+        "maxHeightM": 1.0,
+        "maxDistanceM": 0.5
+      }
+    }
+  ],
+  "sourceRefs": [],
+  "agent": {
+    "promptId": "child_safety_v1",
+    "tools": [
+      "get_room_summary",
+      "run_module",
+      "get_run_results",
+      "apply_intervention",
+      "compare_runs",
+      "get_sources",
+      "create_recommendation_plan"
+    ],
+    "outputSchema": "SafetyAnalysis.v1"
+  }
+}

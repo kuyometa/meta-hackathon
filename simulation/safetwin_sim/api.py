@@ -174,6 +174,40 @@ def _run_physics_shake(
     return result
 
 
+def _run_static_rules(
+    module: Mapping[str, Any],
+    room_session: Mapping[str, Any],
+    run_request: Mapping[str, Any],
+    interventions: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Child Safety rule checks (#166): no scenario, findings only."""
+    from safetwin_sim.engines.static_rules import run_static_rules
+
+    profile = run_request.get("profile") or {}
+    for field in module.get("profileInputs", []):
+        value = profile.get(field["key"])
+        if value is None:
+            if field.get("required"):
+                raise InvalidRunRequestError(f"profile.{field['key']} is required")
+            continue
+        if field.get("type") == "integer" and (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not field.get("min", value) <= value <= field.get("max", value)
+        ):
+            raise InvalidRunRequestError(
+                f"profile.{field['key']} must be an integer in "
+                f"[{field.get('min')}, {field.get('max')}], got {value!r}"
+            )
+    result = run_static_rules(room_session, profile, interventions, module_id=module["id"])
+    unmodelled = sorted({i["type"] for i in interventions} - {"anchor_assumed", "move_object"})
+    if unmodelled:
+        result["summary"]["limitations"].append(
+            NOT_MODELLED_LIMITATION.format(", ".join(unmodelled))
+        )
+    return result
+
+
 _RUN_CACHE: OrderedDict[str, Tuple[Dict[str, Any], Dict[str, Any]]] = OrderedDict()
 _CACHE_LOCK = threading.Lock()
 
@@ -227,6 +261,7 @@ def _run_physics_mujoco(
 _ENGINES: Dict[str, Callable[..., Dict[str, Any]]] = {
     "physics_shake": _run_physics_shake,
     "physics_mujoco": _run_physics_mujoco,
+    "static_rules": _run_static_rules,
 }
 
 

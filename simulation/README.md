@@ -366,6 +366,21 @@ simulation/
   tests/                   # pytest; small JSON fixtures + contracts/, no GPU, no downloads
 ```
 
+### Child Safety `static_rules` (#166, beta)
+
+`run_module("child_safety", room, {"profile": {"childAgeYears": 3}, "interventions": [...]})`
+runs three rule checks on the confirmed room. Nothing is simulated: `events` is empty and
+the hazards are `findings` with `evidence: rule_check`.
+- `tall_furniture_unanchored` (high): floor-standing, ≥ 1.2 m, not anchored (`unknown`
+  counts as not anchored).
+- `object_on_tall_furniture` (medium): `attributes.supportedBy` a ≥ 1.2 m object, or its base
+  within 0.15 m of that object's top.
+- `climbable_near_window` (medium): floor-standing, ≤ 1.0 m, within 0.5 m of the window
+  wall and in front of the window (a `window` opening, else the curtain).
+
+`anchor_assumed` and `move_object` drop the affected findings; other interventions are listed
+as not modelled. The thresholds are the #165 contract's heuristics, not a measured standard.
+
 ### Merge views (#105, ADR-0006)
 
 `merge_views([{"viewId", "roomSession"}, ...]) -> (roomSession, report)` merges per-photo
