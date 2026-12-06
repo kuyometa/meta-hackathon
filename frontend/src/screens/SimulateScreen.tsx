@@ -10,6 +10,7 @@ import { SimulateFlow } from '../components/simulate/SimulateFlow';
 import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { GridBackdrop } from '../components/deck/Deck';
 
 // Both 3D stacks load on first use, so they stay out of app start-up (and tests).
 // ADR-0004: the WebView viewer (#58, #36) is the primary path; the R3F spike (#38) stays
@@ -113,6 +114,7 @@ export function SimulateScreen({ route, navigation }: RootTabScreenProps<'Simula
   const api = useMemo(() => createSafeTwinApi(), []);
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <GridBackdrop />
       <Simulate
         api={api}
         sessionId={route.params?.sessionId}

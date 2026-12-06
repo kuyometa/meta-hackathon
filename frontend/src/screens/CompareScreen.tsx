@@ -15,6 +15,7 @@ import type { RootTabScreenProps } from '../navigation/types';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { useTwin } from '../state/useTwin';
+import { GridBackdrop } from '../components/deck/Deck';
 
 /** Before / after (spec §5 step 8, #92), testable without navigation. */
 export function Compare({
@@ -94,6 +95,7 @@ export function CompareScreen({ route, navigation }: RootTabScreenProps<'Compare
   const comparison = route.params?.comparison;
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <GridBackdrop />
       {comparison ? (
         <Compare
           comparison={comparison}

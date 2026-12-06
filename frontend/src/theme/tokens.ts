@@ -1,6 +1,7 @@
-// Design tokens for SafeTwin AI: neutral greys with a violet primary (the human's choice
-// on 2026-12-05, #137; replaces spec §12's teal). Risks stay measured amber/red and a
-// clear exit stays green. Risk colours must always be paired with an icon or text, never
+// Design tokens for SafeTwin AI in the pitch deck's style (#188, the human, 2026-12-06):
+// white page, ink text, thin black rules, a blue accent (replaces #137's violet), Helvetica
+// Neue, square corners. Red is high risk, orange medium, green clear. The app uses the light
+// look in both system modes for now (the deck is light). Risk colours must always be paired with an icon or text, never
 // used alone. Contrast for every text/background pair is checked in __tests__/tokens.test.ts.
 
 export type ColorScheme = 'light' | 'dark';
@@ -21,41 +22,41 @@ export interface Palette {
   riskHigh: string;
   /** A clear exit (#129); same meaning as the viewer's clear door outline. */
   safe: string;
+  /** Thin section rules (the deck's black lines). */
+  rule: string;
+  /** The faint vertical grid lines behind a page. */
+  grid: string;
 }
 
-/** The violet accent, shared with the 3D viewer (#136). */
-export const VIOLET = { light: '#6741D9', dark: '#B4A0FF' } as const;
+/** The deck's colours (#188), shared with the 3D viewer's markers and routes. */
+export const DECK = {
+  ink: '#0B1220',
+  muted: '#59606B',
+  blue: '#1F5CFF',
+  green: '#0A7D4F',
+  red: '#B3261E',
+  orange: '#C4420C',
+} as const;
 
-export const palettes: Record<ColorScheme, Palette> = {
-  light: {
-    background: '#F4F4F7',
-    surface: '#FFFFFF',
-    surfaceMuted: '#ECEBF2',
-    text: '#1D1B24',
-    textMuted: '#555361',
-    border: '#DAD9E1',
-    primary: VIOLET.light,
-    primarySoft: '#EEE9FC',
-    onPrimary: '#FFFFFF',
-    riskMedium: '#965800',
-    riskHigh: '#B3261E',
-    safe: '#276C2B',
-  },
-  dark: {
-    background: '#121117',
-    surface: '#1C1B22',
-    surfaceMuted: '#26252E',
-    text: '#EDECF2',
-    textMuted: '#AAA8B6',
-    border: '#34323D',
-    primary: VIOLET.dark,
-    primarySoft: '#2C2546',
-    onPrimary: '#1A1033',
-    riskMedium: '#F0B45A',
-    riskHigh: '#F2867E',
-    safe: '#7BC67E',
-  },
+const deckLight: Palette = {
+  background: '#FFFFFF',
+  surface: '#FFFFFF',
+  surfaceMuted: '#F2F3F5',
+  text: DECK.ink,
+  textMuted: DECK.muted,
+  border: '#D5D8DE',
+  primary: DECK.blue,
+  primarySoft: '#F0F4FF',
+  onPrimary: '#FFFFFF',
+  riskMedium: DECK.orange,
+  riskHigh: DECK.red,
+  safe: DECK.green,
+  rule: DECK.ink,
+  grid: '#EEF0F3',
 };
+
+/** One light look in both system modes (the deck is light, #188). */
+export const palettes: Record<ColorScheme, Palette> = { light: deckLight, dark: deckLight };
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
@@ -74,13 +75,27 @@ export function stateOpacity(pressed: boolean, disabled = false): number {
   return pressed ? states.pressedOpacity : 1;
 }
 
+/** Helvetica Neue, built into iOS (the deck's type). */
+export const FONT = 'Helvetica Neue';
+
 export const typography = {
-  title: { fontSize: 30, fontWeight: '700', lineHeight: 36 },
-  headline: { fontSize: 20, fontWeight: '600', lineHeight: 26 },
-  body: { fontSize: 16, fontWeight: '400', lineHeight: 22 },
+  /** Home's big headline, ending in a blue dot like the logo. */
+  display: { fontFamily: FONT, fontSize: 46, fontWeight: '700', lineHeight: 48, letterSpacing: -1.5 },
+  title: { fontFamily: FONT, fontSize: 32, fontWeight: '700', lineHeight: 36, letterSpacing: -0.8 },
+  headline: { fontFamily: FONT, fontSize: 19, fontWeight: '700', lineHeight: 24, letterSpacing: -0.2 },
+  body: { fontFamily: FONT, fontSize: 16, fontWeight: '400', lineHeight: 22 },
   /** Short UI labels: tabs, chips' small print. */
-  label: { fontSize: 14, fontWeight: '600', lineHeight: 18 },
-  caption: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
+  label: { fontFamily: FONT, fontSize: 14, fontWeight: '500', lineHeight: 18 },
+  caption: { fontFamily: FONT, fontSize: 13, fontWeight: '400', lineHeight: 18 },
+  /** The deck's small UPPERCASE labels with letter-spacing ("02 · SCAN"). */
+  overline: {
+    fontFamily: FONT,
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 16,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+  },
 } as const;
 
 /** Minimum touch target in dp (spec §11: large touch targets). */

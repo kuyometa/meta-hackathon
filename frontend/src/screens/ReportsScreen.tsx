@@ -19,6 +19,7 @@ import { useSession, type SessionState } from '../state/session';
 import { minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { plainDashes } from '../components/text/plainDashes';
+import { GridBackdrop } from '../components/deck/Deck';
 
 const SEVERITY_TITLE = { high: 'High', medium: 'Medium', low: 'Low' } as const;
 
@@ -155,6 +156,7 @@ export function ReportsScreen({ navigation }: RootTabScreenProps<'Reports'>) {
   const session = useSession();
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <GridBackdrop />
       <ScrollView contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={[typography.title, { color: colors.text }]}>
           {reportCopy.title}

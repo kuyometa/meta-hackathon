@@ -1,66 +1,62 @@
+// Home (#188): one thing only. The mascot with its greeting, a big headline, and one choice:
+// scan a room with the camera or upload a photo. The demo room stays on the Scan screen.
+
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DotHeadline, GridBackdrop, Overline, Rule, SectionMark } from '../components/deck/Deck';
 import { Mascot } from '../components/home/Mascot';
 import type { RootTabScreenProps } from '../navigation/types';
-import { minTouchTarget, radius, spacing, stateOpacity, typography } from '../theme/tokens';
+import { minTouchTarget, spacing, stateOpacity, typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
-// Copy from spec §5.1 and §12.
 export const homeCopy = {
   name: 'SafeTwin AI',
-  tagline: 'One scan. Endless scenarios. A safer tomorrow.',
-  headline: 'Scan your space. See the risk. Prevent the injury.',
-  sub: 'Scan a room or try the demo. SafeTwin finds what could hurt you or your family, and helps you fix it.',
-  boundary:
-    'SafeTwin is a prevention awareness tool. It is not a medical, structural or professional safety assessment.',
+  /** Without the final full stop: the headline adds a blue dot. */
+  headline: 'Check your room',
   scanCta: 'Scan a room',
-  demoCta: 'Try the demo room',
+  uploadCta: 'Upload a photo',
 } as const;
 
 export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
   const { colors } = useTheme();
+  const go = (source: 'camera' | 'library') => navigation.navigate('Scan', { source, at: Date.now() });
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
+      <GridBackdrop />
       <ScrollView contentContainerStyle={styles.content}>
-        <Mascot />
-        <Text style={[typography.caption, styles.name, { color: colors.primary }]}>
-          {homeCopy.name}
-        </Text>
-        <Text style={[typography.body, { color: colors.textMuted }]}>{homeCopy.tagline}</Text>
+        <View style={styles.top}>
+          <SectionMark />
+          <Overline parts={[homeCopy.name]} color={colors.text} />
+        </View>
 
-        <Text accessibilityRole="header" style={[typography.title, styles.headline, { color: colors.text }]}>
-          {homeCopy.headline}
-        </Text>
-        <Text style={[typography.body, { color: colors.textMuted }]}>{homeCopy.sub}</Text>
+        <View style={styles.mascot}>
+          <Mascot />
+        </View>
+
+        <DotHeadline big>{homeCopy.headline}</DotHeadline>
+        <Rule style={styles.rule} />
 
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => navigation.navigate('Scan')}
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: colors.primary, opacity: stateOpacity(pressed) },
-            ]}
+            onPress={() => go('camera')}
+            style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: stateOpacity(pressed) }]}
           >
             <Text style={[typography.headline, { color: colors.onPrimary }]}>{homeCopy.scanCta}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => navigation.navigate('Confirm')}
+            onPress={() => go('library')}
             style={({ pressed }) => [
               styles.button,
               styles.secondary,
-              { borderColor: colors.primary, opacity: stateOpacity(pressed) },
+              { borderColor: colors.rule, opacity: stateOpacity(pressed) },
             ]}
           >
-            <Text style={[typography.headline, { color: colors.primary }]}>{homeCopy.demoCta}</Text>
+            <Text style={[typography.headline, { color: colors.text }]}>{homeCopy.uploadCta}</Text>
           </Pressable>
-        </View>
-
-        <View style={[styles.note, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[typography.caption, { color: colors.textMuted }]}>{homeCopy.boundary}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -69,17 +65,16 @@ export function HomeScreen({ navigation }: RootTabScreenProps<'Home'>) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { padding: spacing.lg, paddingTop: spacing.xl },
-  name: { fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
-  headline: { marginTop: spacing.xl, marginBottom: spacing.sm },
-  actions: { marginTop: spacing.xl, gap: spacing.md },
+  content: { flexGrow: 1, padding: spacing.lg, paddingTop: spacing.lg },
+  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  mascot: { marginTop: spacing.xl, marginBottom: spacing.lg },
+  rule: { marginTop: spacing.lg },
+  actions: { marginTop: spacing.lg, gap: spacing.md },
   button: {
     minHeight: minTouchTarget + 8,
-    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
   secondary: { borderWidth: 2 },
-  note: { marginTop: spacing.xl, padding: spacing.md, borderRadius: radius.md, borderWidth: 1 },
 });

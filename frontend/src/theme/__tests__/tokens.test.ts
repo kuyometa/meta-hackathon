@@ -1,5 +1,5 @@
 import { contrastRatio } from '../contrast';
-import { palettes, stateOpacity, VIOLET, type ColorScheme, type Palette } from '../tokens';
+import { DECK, palettes, stateOpacity, type ColorScheme, type Palette } from '../tokens';
 
 const AA_TEXT = 4.5;
 const AA_NON_TEXT = 3;
@@ -26,8 +26,9 @@ describe.each<ColorScheme>(['light', 'dark'])('%s palette', (scheme) => {
     expect(contrastRatio(p.primary, p.surface)).toBeGreaterThanOrEqual(AA_NON_TEXT);
   });
 
-  it('uses the shared violet and keeps risk colours apart from it', () => {
-    expect(p.primary).toBe(VIOLET[scheme]);
+  it('uses the deck blue (no violet) and keeps risk colours apart from it', () => {
+    expect(p.primary).toBe(DECK.blue);
+    expect(Object.values(p).join(' ')).not.toMatch(/6741D9|B4A0FF/i);
     for (const risk of [p.riskHigh, p.riskMedium, p.safe]) expect(risk).not.toBe(p.primary);
   });
 });
