@@ -72,10 +72,11 @@ def _names(twin: dict[str, Any]) -> dict[str, str]:
     return names
 
 
-def _uncertainty(name: str, check: dict[str, Any] | None) -> str:
+def _uncertainty(names: str, check: dict[str, Any] | None, many: bool = False) -> str:
+    """``names`` is the phrase with its article ("the bookshelf", "both stanchions")."""
     text = (
-        f"We can't tell from the photo whether the {name} is already anchored or what the "
-        "wall is made of."
+        f"We can't tell from the photo whether {names} {'are' if many else 'is'} already "
+        "anchored or what the wall is made of."
     )
     if check is not None and check.get("status") == "uncertain":
         text += " The independent check found this result uncertain"
@@ -86,30 +87,31 @@ def _uncertainty(name: str, check: dict[str, Any] | None) -> str:
 # Child Safety (#167): one recommendation per rule, built from the run's findings.
 _FINDING_ADVICE = {
     "tall_furniture_unanchored": (
-        "anchor", "Consider anchoring the {names} to the wall",
-        "It is tall and not anchored, so a child pulling on it or climbing it can tip it.",
+        "anchor", "Consider anchoring {names} to the wall",
+        "{It_is} tall and not anchored, so a child pulling on {pronoun} or climbing {pronoun} "
+        "can tip {pronoun}.",
     ),
     "object_on_tall_furniture": (
-        "move_object", "Move the {names} down to a low, stable place",
-        "It sits on top of tall furniture and can fall if a child pulls on it.",
+        "move_object", "Move {names} down to a low, stable place",
+        "{It_sits} on top of tall furniture and can fall if a child pulls on {pronoun}.",
     ),
     "climbable_near_window": (
-        "move_object", "Move the {names} away from the window",
+        "move_object", "Move {names} away from the window",
         "A child can climb on {pronoun} to reach the window.",
     ),
     # Accessibility (#177).
     "door_approach_space": (
-        "move_object", "Make room in front of the door: move the {names} back",
+        "move_object", "Make room in front of the door: move {names} back",
         "There is not enough clear floor in front of the door for a wheelchair to come in "
         "and turn.",
     ),
     "target_approach_blocked": (
-        "move_object", "Move the {names} so a wheelchair can pull up to the desk",
+        "move_object", "Move {names} so a wheelchair can pull up to the desk",
         "{Pronoun} the space along the desk.",
     ),
     "out_of_seated_reach": (
         "move_object", "Keep things you use daily on shelves below about 1.2 m",
-        "Shelves on the {names} above about 1.2 m are out of reach from a wheelchair.",
+        "Shelves on {names} above about 1.2 m are out of reach from a wheelchair.",
     ),
 }  # fmt: skip
 _HEADLINE_NONE = {
@@ -131,8 +133,41 @@ def _plain(text: str) -> str:
     return text.replace(" — ", ": ").replace("—", ", ")
 
 
+_COUNT = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+
+
+def _plural(name: str) -> str:
+    """Plural of a lower-case object name: "potted plant" -> "potted plants" (last word)."""
+    head, _, last = name.rpartition(" ")
+    if last.endswith(("s", "x", "z", "ch", "sh")):
+        last += "es"
+    elif last.endswith("y") and last[-2:-1] not in "aeiou":
+        last = last[:-1] + "ies"
+    elif last.endswith("f"):
+        last = last[:-1] + "ves"
+    else:
+        last += "s"
+    return f"{head} {last}" if head else last
+
+
+def _group(name: str, count: int) -> str:
+    """ "the bookshelf", "both potted plants", "the three stanchions"."""
+    if count == 1:
+        return f"the {name}"
+    if count == 2:
+        return f"both {_plural(name)}"
+    return f"the {_COUNT.get(count, str(count))} {_plural(name)}"
+
+
 def _and(items: list[str]) -> str:
-    return items[0] if len(items) == 1 else f"{', the '.join(items[:-1])} and the {items[-1]}"
+    """Names with their articles, repeats grouped, first-seen order (#198):
+    ["phone booth", "potted plant", "potted plant"] -> "the phone booth and both potted plants".
+    """
+    counts: dict[str, int] = {}
+    for item in items:
+        counts[item] = counts.get(item, 0) + 1
+    parts = [_group(name, n) for name, n in counts.items()]
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
 def _finding_part(
@@ -161,7 +196,7 @@ def _finding_part(
         priority = min((f["severity"] for f in found), key=_RANK.__getitem__)
         many = len(objects) > 1
         if action == "anchor":
-            uncertainty = _uncertainty(objects[0], None)
+            uncertainty = _uncertainty(_and(objects), None, many)
         elif run["moduleId"] == "accessibility":
             uncertainty = _ACCESS_UNCERTAINTY
         else:
@@ -172,6 +207,8 @@ def _finding_part(
                 names=_and(objects),
                 pronoun="them" if many else "it",
                 Pronoun="They fill" if many else "It fills",
+                It_is="They are" if many else "It is",
+                It_sits="They sit" if many else "It sits",
             ),
             "actionType": action,
             "targetObjectId": found[0]["objectId"],
@@ -223,28 +260,36 @@ def analyze(twin: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
         observations.append(observation)
         per_object.setdefault(object_id, []).append(event)
 
-    candidates = []
+    # One recommendation per name (#198): two stanchions that tip are "both stanchions".
+    by_name: dict[str, list[str]] = {}
     for object_id, events in per_object.items():
+        if {e["event"] for e in events} & _ANCHOR_EVENTS:
+            by_name.setdefault(name(object_id), []).append(object_id)
+    candidates = []
+    for label, ids in by_name.items():
+        events = [e for i in ids for e in per_object[i]]
         kinds = {e["event"] for e in events}
-        if not kinds & _ANCHOR_EVENTS:
-            continue
         priority = min((e["severity"] for e in events), key=_RANK.__getitem__)
         what = sorted(kinds & _ANCHOR_EVENTS)
-        why = f"It {' and '.join(_PAST[k] for k in what)} in the simulated shake"
+        many = len(ids) > 1
+        did = " and ".join(_PAST[k] for k in what)
+        why = f"{'They' if many else 'It'} {did} in the simulated shake"
         blocked = [e.get("targetId") for e in events if e["event"] == "path_obstructed"]
         if blocked:
             why += f" and blocked the {name(blocked[0] or '')}"
+        # The first object's verifier note stands for the group (the most severe one first).
+        lead = min(ids, key=lambda i: min(_RANK[e["severity"]] for e in per_object[i]))
         candidates.append(
             (
                 _RANK[priority],
                 min(e["timeSec"] for e in events),
                 {
-                    "title": f"Consider anchoring the {name(object_id)} to the wall",
+                    "title": f"Consider anchoring {_group(label, len(ids))} to the wall",
                     "why": why + ".",
                     "actionType": "anchor",
-                    "targetObjectId": object_id,
+                    "targetObjectId": lead,
                     "priority": priority,
-                    "uncertainty": _uncertainty(name(object_id), checks.get(object_id)),
+                    "uncertainty": _uncertainty(_group(label, len(ids)), checks.get(lead), many),
                     "sourceRefs": _source_for("earthquake", library),
                 },
             )
