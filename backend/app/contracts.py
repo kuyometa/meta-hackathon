@@ -41,7 +41,6 @@ def beta_runs(module_id: str) -> list[tuple[str, str]]:
     return [p for p in pairs if (FIXTURES_DIR / f"{p[1]}.json").is_file()]
 
 
-
 def demo_runs() -> list[tuple[str, str]]:
     """The demo room's pre-computed physics_mujoco runs, as (request, result) fixture names:
     every level in ``levels.json`` (baseline, anchor-bookshelf, fixed). Empty without it."""
@@ -68,6 +67,15 @@ def _load(path: Path) -> Any:
 def fixture(name: str) -> Any:
     """Return a deep copy of ``contracts/fixtures/<name>.json``."""
     return copy.deepcopy(_load(FIXTURES_DIR / f"{name}.json"))
+
+
+def local_demo_room(folder: Path | None) -> tuple[dict[str, Any] | None, list[bytes]]:
+    """The twin and meshes of a demo room kept outside the repo (SAFETWIN_DEMO_ROOM_DIR)."""
+    if folder is None or not (folder / "room-session.json").is_file():
+        return None, []
+    twin = json.loads((folder / "room-session.json").read_text(encoding="utf-8"))
+    glbs = [p.read_bytes() for p in sorted((folder / "glb").glob("*.glb"))]
+    return twin, glbs
 
 
 def scanned_glbs() -> list[bytes]:

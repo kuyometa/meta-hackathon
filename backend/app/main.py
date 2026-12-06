@@ -28,6 +28,7 @@ from app.contracts import (
     beta_runs,
     demo_runs,
     fixture,
+    local_demo_room,
     scanned_glbs,
 )
 from app.errors import REQUEST_ID_HEADER, install_error_handlers, request_id_of
@@ -120,6 +121,10 @@ def create_app(
     # The scanned demo room's meshes (#80). Asset ids are content hashes, so they match
     # the asset urls in scanned-room/room.json.
     for glb in scanned_glbs():
+        app.state.assets.put(glb)
+    # Another demo room from outside the repo (SAFETWIN_DEMO_ROOM_DIR), e.g. a new photo.
+    app.state.local_demo_room, local_glbs = local_demo_room(settings.safetwin_demo_room_dir)
+    for glb in local_glbs:
         app.state.assets.put(glb)
     app.state.reconstructor = Reconstructor(
         sessions=app.state.store,

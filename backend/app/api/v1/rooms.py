@@ -35,7 +35,7 @@ async def analyze_room(request: Request, store: Store) -> dict[str, Any]:
     if scanned:
         # The demo room keeps its own sessionId (#127): the app recognises it and sends the
         # exact requests its runs were recorded with, so they are served cached.
-        session_id = fixture(SCANNED_ROOM)["sessionId"]
+        session_id = _demo_twin(request)["sessionId"]
     elif not (session_id and re.match(SESSION_ID, session_id) and store.get(session_id)):
         session_id = new_session_id()
     if store.twin(session_id) is None or scanned:
@@ -116,9 +116,15 @@ async def get_room_assets(session_id: SessionIdPath, store: Store) -> dict[str, 
     }
 
 
+def _demo_twin(request: Request) -> dict[str, Any]:
+    """demo-v3, or the room in SAFETWIN_DEMO_ROOM_DIR when that is set."""
+    local = getattr(request.app.state, "local_demo_room", None)
+    return copy.deepcopy(local) if local is not None else fixture(SCANNED_ROOM)
+
+
 def _scanned_room(request: Request) -> dict[str, Any]:
     """The scanned demo room (#80). A mesh missing from the asset store becomes a box."""
-    twin = fixture(SCANNED_ROOM)
+    twin = _demo_twin(request)
     assets = request.app.state.assets
     for obj in twin["objects"]:
         url = (obj.get("asset") or {}).get("url") or ""

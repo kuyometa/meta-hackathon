@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     glimmer_record_timeout_s: float = 600.0
     glimmer_max_tokens: int = 1500
     glimmer_recordings_dir: Path | None = None
+    # Another room for "Use the demo room" (SAFETWIN_DEMO_ROOM_DIR): a folder outside the
+    # repo with room-session.json and glb/<objectId>.glb. Unset -> demo-v3. Its runs are
+    # computed live (and then cached); demo-v3's recordings never apply to it.
+    safetwin_demo_room_dir: Path | None = None
     # Meta Model API key (SAM 3.1, #16). Unset -> demo fixture.
     model_api_key: SecretStr | None = None
     # SAM 3D key. Unset -> cached / demo assets.
