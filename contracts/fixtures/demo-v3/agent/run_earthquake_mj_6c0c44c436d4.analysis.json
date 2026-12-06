@@ -1,0 +1,88 @@
+{
+  "runKey": "e12ddec24fa83ec8961357e20c0ef94153330b6f50e03a6ac29c7f3fe53bb85f",
+  "moduleId": "earthquake",
+  "recordedAt": "2026-12-06T00:10:21+00:00",
+  "latencyMs": 308837,
+  "model": "muse-glimmer",
+  "runId": "run_earthquake_mj_6c0c44c436d4",
+  "payload": {
+    "headline": "Shake simulation observations",
+    "observations": [
+      {
+        "objectId": "obj_04",
+        "text": "In this scenario the wooden chair collided with the curtain with medium severity.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      },
+      {
+        "objectId": "obj_04",
+        "text": "In this scenario the wooden chair tipped with medium severity.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      },
+      {
+        "objectId": "obj_03",
+        "text": "In this scenario the desk collided with the office chair with low severity.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      },
+      {
+        "objectId": "obj_05",
+        "text": "In this scenario the armchair slid with low severity.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      },
+      {
+        "objectId": "obj_02",
+        "text": "In this scenario the bed wobbled with low severity.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      },
+      {
+        "objectId": "obj_10",
+        "text": "In this scenario the skateboard wobbled with low severity.",
+        "basis": "simulation_event",
+        "confidence": "high"
+      }
+    ],
+    "recommendations": [
+      {
+        "id": "rec_01",
+        "title": "Move loose skateboard",
+        "why": "In this scenario the skateboard wobbled during shake.",
+        "actionType": "move_object",
+        "targetObjectId": "obj_10",
+        "priority": "medium",
+        "uncertainty": "low",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_02",
+        "title": "Keep exit clear",
+        "why": "In this scenario the wooden chair moved and collided with nearby items.",
+        "actionType": "keep_exit_clear",
+        "targetObjectId": "obj_04",
+        "priority": "medium",
+        "uncertainty": "low",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_03",
+        "title": "Learn home preparedness",
+        "why": "In this scenario multiple low severity wobbles and collisions occurred.",
+        "actionType": "learn_source",
+        "targetObjectId": null,
+        "priority": "low",
+        "uncertainty": "low",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      }
+    ],
+    "followUpQuestion": null
+  }
+}

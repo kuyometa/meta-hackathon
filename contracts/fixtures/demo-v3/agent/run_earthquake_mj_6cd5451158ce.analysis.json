@@ -1,0 +1,93 @@
+{
+  "runKey": "3c4635ebea575dc9a9f45889f89250b6947bde058070d8397217f5ee43576516",
+  "moduleId": "earthquake",
+  "recordedAt": "2026-12-05T23:48:50+00:00",
+  "latencyMs": 273185,
+  "model": "muse-glimmer",
+  "runId": "run_earthquake_mj_6cd5451158ce",
+  "payload": {
+    "headline": "Shake simulation observations",
+    "observations": [
+      {
+        "objectId": "obj_04",
+        "text": "In this scenario the wooden chair wobbled with low severity.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      },
+      {
+        "objectId": "obj_01",
+        "text": "In this scenario the bookshelf wobbled with low severity.",
+        "basis": "simulation_event",
+        "confidence": "low",
+        "verification": "uncertain"
+      },
+      {
+        "objectId": "obj_01",
+        "text": "In this scenario the bookshelf collided with the desk with low severity.",
+        "basis": "simulation_event",
+        "confidence": "low",
+        "verification": "uncertain"
+      },
+      {
+        "objectId": "obj_03",
+        "text": "In this scenario the desk wobbled with low severity.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      },
+      {
+        "objectId": "obj_10",
+        "text": "In this scenario the skateboard fell with medium severity.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      },
+      {
+        "objectId": "obj_10",
+        "text": "In this scenario the skateboard collided with the desk with medium severity.",
+        "basis": "simulation_event",
+        "confidence": "medium"
+      }
+    ],
+    "recommendations": [
+      {
+        "id": "rec_01",
+        "title": "Anchor tall storage",
+        "why": "The bookshelf wobbled and collided with the desk in this scenario.",
+        "actionType": "anchor",
+        "targetObjectId": "obj_01",
+        "priority": "medium",
+        "uncertainty": "The tip risk for the bookshelf is uncertain.",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_02",
+        "title": "Relocate loose item",
+        "why": "The skateboard fell and hit the desk in this scenario.",
+        "actionType": "move_object",
+        "targetObjectId": "obj_10",
+        "priority": "medium",
+        "uncertainty": ".",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      },
+      {
+        "id": "rec_03",
+        "title": "Reduce top-heavy load",
+        "why": "The bookshelf is partly full and wobbled in this scenario.",
+        "actionType": "lower_heavy_items",
+        "targetObjectId": "obj_01",
+        "priority": "medium",
+        "uncertainty": ".",
+        "sourceRefs": [
+          "src_afad_home_preparedness"
+        ]
+      }
+    ],
+    "followUpQuestion": "Do you want a plan to anchor the bookshelf and store the skateboard?"
+  },
+  "edits": [
+    "rec_01 priority high -> medium: at Severe the bookshelf stayed up and the verifier is uncertain, which the text does not say (leader, #160)"
+  ]
+}
